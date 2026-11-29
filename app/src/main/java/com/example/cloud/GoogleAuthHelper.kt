@@ -47,7 +47,8 @@ object GoogleAuthHelper {
         credentialManager: CredentialManager = CredentialManager.create(context),
         scope: CoroutineScope,
         onAuthSuccess: (FirebaseUser) -> Unit,
-        onUnauthenticated: () -> Unit
+        onUnauthenticated: () -> Unit,
+        onGooglePhotoResolved: (uid: String, photoUrl: String) -> Unit = { _, _ -> }
     ) {
         val auth = resolveAuth(context)
         if (auth == null) {
@@ -85,12 +86,32 @@ object GoogleAuthHelper {
                 val activityOrContext = context.findActivityOrNull() ?: context
                 val credential = credentialManager.getCredential(activityOrContext, request).credential
                 if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                    val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+                    val token = googleCred.idToken
+                    val googlePhotoUri = googleCred.profilePictureUri
                     val result = auth.signInWithCredential(
                         GoogleAuthProvider.getCredential(token, null)
                     ).await()
                     val user = result.user ?: auth.currentUser
-                    if (user != null) onAuthSuccess(user) else onUnauthenticated()
+                    if (user != null) {
+                        if (googlePhotoUri != null && user.photoUrl == null) {
+                            runCatching {
+                                user.updateProfile(
+                                    UserProfileChangeRequest.Builder()
+                                        .setPhotoUri(googlePhotoUri)
+                                        .build()
+                                ).await()
+                            }
+                        }
+                        val resolvedUser = auth.currentUser ?: user
+                        val photoStr = (resolvedUser.photoUrl ?: googlePhotoUri)?.toString()?.trim().orEmpty()
+                        if (photoStr.isNotEmpty()) {
+                            onGooglePhotoResolved(resolvedUser.uid, photoStr)
+                        }
+                        onAuthSuccess(resolvedUser)
+                    } else {
+                        onUnauthenticated()
+                    }
                 } else {
                     onUnauthenticated()
                 }
@@ -109,7 +130,8 @@ object GoogleAuthHelper {
         isArabic: Boolean = false,
         onAuthSuccess: (FirebaseUser) -> Unit,
         onAuthError: (String) -> Unit,
-        onAuthCancelled: () -> Unit = {}
+        onAuthCancelled: () -> Unit = {},
+        onGooglePhotoResolved: (uid: String, photoUrl: String) -> Unit = { _, _ -> }
     ) {
         val auth = resolveAuth(context)
         if (auth == null) {
@@ -138,13 +160,29 @@ object GoogleAuthHelper {
                 val credentialContext: Context = hostActivity ?: context
                 val credential = credentialManager.getCredential(credentialContext, request).credential
                 if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                    val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+                    val token = googleCred.idToken
+                    val googlePhotoUri = googleCred.profilePictureUri
                     val result = auth.signInWithCredential(
                         GoogleAuthProvider.getCredential(token, null)
                     ).await()
                     val user = result.user ?: auth.currentUser
                     if (user != null) {
-                        onAuthSuccess(user)
+                        if (googlePhotoUri != null && user.photoUrl == null) {
+                            runCatching {
+                                user.updateProfile(
+                                    UserProfileChangeRequest.Builder()
+                                        .setPhotoUri(googlePhotoUri)
+                                        .build()
+                                ).await()
+                            }
+                        }
+                        val resolvedUser = auth.currentUser ?: user
+                        val photoStr = (resolvedUser.photoUrl ?: googlePhotoUri)?.toString()?.trim().orEmpty()
+                        if (photoStr.isNotEmpty()) {
+                            onGooglePhotoResolved(resolvedUser.uid, photoStr)
+                        }
+                        onAuthSuccess(resolvedUser)
                     } else {
                         onAuthError("Firebase sign-in returned no authenticated user.")
                     }

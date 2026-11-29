@@ -835,6 +835,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     private var lastSyncedArchivedSmsHash: Int = 0
     @Volatile
     private var lastSyncedAvatarBase64: String = ""
+    private val lastGoogleCredentialPhotoUrlByUid = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private val firebaseAuth: FirebaseAuth? by lazy {
         runCatching {
@@ -3006,7 +3007,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         uid = activeUser.uid,
                         displayName = fullDisplayName,
                         email = activeUser.email.orEmpty(),
-                        photoUrl = activeUser.photoUrl?.toString()
+                        photoUrl = resolveUserPhotoUrl(activeUser)
                     )
                 }
                 val syncResult = performImmediateCloudSyncStep(
@@ -3073,6 +3074,21 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     // ==================== Google Sign-In & Cloud Firestore Sync (Cloud-Only Realm) ====================
 
+    private fun resolveUserPhotoUrl(user: FirebaseUser): String? {
+        val direct = user.photoUrl?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        if (direct != null) return direct
+        val googleProviderPhoto = runCatching {
+            user.providerData
+                .firstOrNull { it.providerId == com.google.firebase.auth.GoogleAuthProvider.PROVIDER_ID }
+                ?.photoUrl
+                ?.toString()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
+        if (googleProviderPhoto != null) return googleProviderPhoto
+        return lastGoogleCredentialPhotoUrlByUid[user.uid]?.takeIf { it.isNotEmpty() }
+    }
+
     private fun updateGoogleAuthFromFirebaseUser(user: FirebaseUser?) {
         if (user != null) {
             val resolvedName = user.displayName?.trim()?.takeIf { it.isNotEmpty() }
@@ -3082,7 +3098,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 uid = user.uid,
                 displayName = resolvedName,
                 email = user.email.orEmpty(),
-                photoUrl = user.photoUrl?.toString()
+                photoUrl = resolveUserPhotoUrl(user)
             )
             if (_storageRealm.value == StorageRealm.CLOUD_MEMORY &&
                 settings.value.hasLocalAccount &&
@@ -3333,6 +3349,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             GoogleAuthHelper.attemptAutoSignIn(
                 context = context,
                 scope = viewModelScope,
+                onGooglePhotoResolved = { uid, photoUrl ->
+                    lastGoogleCredentialPhotoUrlByUid[uid] = photoUrl
+                },
                 onAuthSuccess = { user ->
                     viewModelScope.launch {
                         establishAuthenticatedCloudSession(user = user)
@@ -3356,6 +3375,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             context = context,
             scope = viewModelScope,
             isArabic = isAr,
+            onGooglePhotoResolved = { uid, photoUrl ->
+                lastGoogleCredentialPhotoUrlByUid[uid] = photoUrl
+            },
             onAuthSuccess = { user ->
                 val resolvedName = user.displayName?.trim()?.takeIf { it.isNotEmpty() }
                     ?: user.email?.substringBefore('@')?.trim().orEmpty()

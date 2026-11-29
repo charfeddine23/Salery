@@ -4,10 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -76,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -108,6 +111,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -201,11 +205,16 @@ fun CardsHubScreen(
     var draggedSlot by remember { mutableStateOf<CardHubSlot?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     val slotHeights = remember { mutableStateMapOf<CardHubSlot, Float>() }
+    var keepReorderItemAnim by remember { mutableStateOf(false) }
 
     LaunchedEffect(isReorderMode) {
-        if (!isReorderMode) {
+        if (isReorderMode) {
+            keepReorderItemAnim = true
+        } else {
             draggedSlot = null
             dragOffsetY = 0f
+            kotlinx.coroutines.delay(420L)
+            keepReorderItemAnim = false
         }
     }
 
@@ -536,40 +545,54 @@ fun CardsHubScreen(
 
                 Spacer(modifier = Modifier.width(dimens.spacingSm))
 
-                // Merged Active Cards Count + Sort Arrows Toggle Pill (smoothly animated)
+                // Merged Active Cards Count + Sort Arrows Toggle Pill (ultra-smooth spring & haptic)
+                val toggleInteraction = remember { MutableInteractionSource() }
+                val isTogglePressed by toggleInteraction.collectIsPressedAsState()
+                val togglePressScale by animateFloatAsState(
+                    targetValue = if (isTogglePressed) 0.94f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.72f,
+                        stiffness = 500f
+                    ),
+                    label = "reorder_toggle_press_scale"
+                )
                 val toggleBgColor by animateColorAsState(
                     targetValue = if (isReorderMode) {
                         CyanNeon.copy(alpha = if (isDark) 0.24f else 0.16f)
                     } else {
                         if (isDark) colors.glassCard else Color.White.copy(alpha = 0.9f)
                     },
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_bg"
                 )
                 val toggleBorderColor by animateColorAsState(
                     targetValue = if (isReorderMode) CyanNeon.copy(alpha = 0.72f) else colors.glassBorderSubtle,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_border"
                 )
                 val toggleTintColor by animateColorAsState(
                     targetValue = if (isReorderMode) CyanNeon else colors.textPrimary,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_tint"
                 )
                 val toggleDividerColor by animateColorAsState(
                     targetValue = if (isReorderMode) CyanNeon.copy(alpha = 0.45f) else colors.glassBorderSubtle,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_divider"
                 )
                 val toggleBorderWidth by animateDpAsState(
                     targetValue = if (isReorderMode) 1.3.dp else 1.dp,
-                    animationSpec = tween(durationMillis = 220),
+                    animationSpec = tween(durationMillis = 240),
                     label = "reorder_toggle_border_w"
                 )
 
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .graphicsLayer {
+                            scaleX = togglePressScale
+                            scaleY = togglePressScale
+                        }
                         .clip(RoundedCornerShape(12.dp))
                         .background(toggleBgColor)
                         .border(
@@ -577,12 +600,22 @@ fun CardsHubScreen(
                             color = toggleBorderColor,
                             shape = RoundedCornerShape(12.dp)
                         )
-                        .clickable {
+                        .clickable(
+                            interactionSource = toggleInteraction,
+                            indication = ripple(bounded = true, color = CyanNeon)
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             draggedSlot = null
                             dragOffsetY = 0f
                             isReorderMode = !isReorderMode
                         }
                         .testTag("cards_hub_reorder_toggle")
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.85f,
+                                stiffness = 420f
+                            )
+                        )
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -596,8 +629,8 @@ fun CardsHubScreen(
                             AnimatedContent(
                                 targetState = isReorderMode,
                                 transitionSpec = {
-                                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.8f, animationSpec = tween(180)))
-                                        .togetherWith(fadeOut(tween(130)) + scaleOut(targetScale = 0.8f, animationSpec = tween(130)))
+                                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.78f, animationSpec = spring(0.75f, 450f)))
+                                        .togetherWith(fadeOut(tween(130)) + scaleOut(targetScale = 0.78f, animationSpec = tween(130)))
                                 },
                                 label = "reorder_toggle_icon"
                             ) { active ->
@@ -696,31 +729,27 @@ fun CardsHubScreen(
                 val currentOrdered by rememberUpdatedState(orderedSlots)
                 val currentOnUpdateOrder by rememberUpdatedState(onUpdateCardOrder)
 
-                val animatedSlotScale by animateFloatAsState(
-                    targetValue = when {
-                        isBeingDragged -> 1.02f
-                        isReorderMode -> 0.985f
-                        else -> 1f
-                    },
+                val animatedLiftScale by animateFloatAsState(
+                    targetValue = if (isBeingDragged) 1.025f else 1f,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
+                        dampingRatio = 0.84f,
+                        stiffness = 380f
                     ),
-                    label = "card_reorder_scale_${slot.id}"
+                    label = "card_drag_lift_scale_${slot.id}"
                 )
 
                 val itemBaseModifier = Modifier
                     .fillMaxWidth()
-                    .then(if (isReorderMode) Modifier.widthIn(max = 560.dp) else Modifier)
+                    .widthIn(max = 560.dp)
                     .zIndex(if (isBeingDragged) 2f else 0f)
                     .onSizeChanged { slotHeights[slot] = it.height.toFloat() }
                     .graphicsLayer {
                         translationY = if (isBeingDragged) dragOffsetY else 0f
-                        scaleX = animatedSlotScale
-                        scaleY = animatedSlotScale
+                        scaleX = animatedLiftScale
+                        scaleY = animatedLiftScale
                     }
                     .then(
-                        if (isReorderMode) {
+                        if (keepReorderItemAnim) {
                             Modifier.animateItem(
                                 placementSpec = spring(
                                     dampingRatio = Spring.DampingRatioNoBouncy,
@@ -2996,59 +3025,25 @@ private fun ReorderableCardSlotFrame(
         CardHubSlot.THIRD -> if (isArabic) "البطاقة الثالثة" else "Third Card"
     }
 
-    val frameBgColor by animateColorAsState(
-        targetValue = when {
-            !isReorderMode -> Color.Transparent
-            isDark -> Color(0xFF0B1324).copy(alpha = 0.72f)
-            else -> Color.White.copy(alpha = 0.78f)
-        },
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-        label = "reorder_frame_bg"
-    )
-
-    val frameBorderColor by animateColorAsState(
-        targetValue = when {
-            !isReorderMode -> Color.Transparent
-            isDragging -> EmeraldNeon
-            else -> CyanNeon.copy(alpha = if (isDark) 0.48f else 0.42f)
-        },
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-        label = "reorder_frame_border"
-    )
-
-    val framePadding by animateDpAsState(
-        targetValue = if (isReorderMode) 10.dp else 0.dp,
+    // Single unified critically-damped spring progress so frame background, border stroke,
+    // card GPU scale, and header controls move in exact lockstep at 120fps without re-measuring Canvas cards.
+    val reorderProgress by animateFloatAsState(
+        targetValue = if (isReorderMode) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = 0.88f,
+            stiffness = 320f
         ),
-        label = "reorder_frame_padding"
+        label = "reorder_frame_progress"
     )
 
-    val frameBorderWidth by animateDpAsState(
-        targetValue = when {
-            !isReorderMode -> 0.dp
-            isDragging -> 2.dp
-            else -> 1.2.dp
-        },
-        animationSpec = tween(durationMillis = 220),
-        label = "reorder_frame_border_width"
+    val dragBorderColor by animateColorAsState(
+        targetValue = if (isDragging) EmeraldNeon else CyanNeon.copy(alpha = if (isDark) 0.50f else 0.44f),
+        animationSpec = tween(durationMillis = 180),
+        label = "reorder_drag_border_color"
     )
 
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isReorderMode) 24.dp else 0.dp,
-        animationSpec = tween(durationMillis = 220),
-        label = "reorder_frame_corner"
-    )
-
-    val controlBarGap by animateDpAsState(
-        targetValue = if (isReorderMode) 8.dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "reorder_frame_gap"
-    )
+    val frameBaseBg = if (isDark) Color(0xFF0B1324).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f)
+    val frameCornerShape = remember { RoundedCornerShape(24.dp) }
 
     Column(
         modifier = modifier
@@ -3056,149 +3051,198 @@ private fun ReorderableCardSlotFrame(
                 if (isDragging) {
                     Modifier.shadow(
                         elevation = 18.dp,
-                        shape = RoundedCornerShape(cornerRadius),
+                        shape = frameCornerShape,
                         spotColor = EmeraldNeon.copy(alpha = 0.45f)
                     )
                 } else {
                     Modifier
                 }
             )
-            .then(
-                if (cornerRadius > 0.dp) Modifier.clip(RoundedCornerShape(cornerRadius))
-                else Modifier
-            )
-            .background(frameBgColor)
-            .then(
-                if (frameBorderWidth > 0.dp) {
-                    Modifier.border(
-                        width = frameBorderWidth,
-                        color = frameBorderColor,
-                        shape = RoundedCornerShape(cornerRadius)
+            .drawBehind {
+                if (reorderProgress > 0.005f) {
+                    val cornerPx = 24.dp.toPx()
+                    val strokePx = (if (isDragging) 2.dp else 1.25.dp).toPx()
+                    val halfStroke = strokePx * 0.5f
+                    drawRoundRect(
+                        color = frameBaseBg.copy(alpha = frameBaseBg.alpha * reorderProgress),
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = CornerRadius(cornerPx, cornerPx)
                     )
-                } else {
-                    Modifier
+                    drawRoundRect(
+                        color = dragBorderColor.copy(alpha = dragBorderColor.alpha * reorderProgress),
+                        topLeft = Offset(halfStroke, halfStroke),
+                        size = Size(
+                            (size.width - strokePx).coerceAtLeast(0f),
+                            (size.height - strokePx).coerceAtLeast(0f)
+                        ),
+                        cornerRadius = CornerRadius(
+                            (cornerPx - halfStroke).coerceAtLeast(0f),
+                            (cornerPx - halfStroke).coerceAtLeast(0f)
+                        ),
+                        style = Stroke(width = strokePx)
+                    )
                 }
-            )
-            .padding(framePadding)
+            }
     ) {
         AnimatedVisibility(
             visible = isReorderMode,
-            enter = fadeIn(tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
+            enter = fadeIn(tween(durationMillis = 220, delayMillis = 25, easing = FastOutSlowInEasing)) +
                 expandVertically(
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
+                        dampingRatio = 0.88f,
+                        stiffness = 320f,
+                        visibilityThreshold = IntSize.VisibilityThreshold
                     ),
                     expandFrom = Alignment.Top
+                ) +
+                scaleIn(
+                    initialScale = 0.96f,
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 320f)
                 ),
             exit = fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing)) +
                 shrinkVertically(
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
+                        dampingRatio = 0.90f,
+                        stiffness = 340f,
+                        visibilityThreshold = IntSize.VisibilityThreshold
                     ),
                     shrinkTowards = Alignment.Top
+                ) +
+                scaleOut(
+                    targetScale = 0.96f,
+                    animationSpec = tween(durationMillis = 150)
                 )
         ) {
-            Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CyanNeon.copy(alpha = 0.18f))
+                            .border(1.dp, CyanNeon.copy(alpha = 0.50f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(CyanNeon.copy(alpha = 0.18f))
-                                .border(1.dp, CyanNeon.copy(alpha = 0.50f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "#${index + 1}",
-                                color = CyanNeon,
-                                fontSize = typo.caption,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
                         Text(
-                            text = slotLabel,
-                            color = colors.textPrimary,
-                            fontSize = typo.bodySm,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "#${index + 1}",
+                            color = CyanNeon,
+                            fontSize = typo.caption,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text(
+                        text = slotLabel,
+                        color = colors.textPrimary,
+                        fontSize = typo.bodySm,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = onMoveUp,
+                        enabled = index > 0,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("card_move_up_${slot.id}")
                     ) {
-                        IconButton(
-                            onClick = onMoveUp,
-                            enabled = index > 0,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("card_move_up_${slot.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowUp,
-                                contentDescription = if (isArabic) "نقل للأعلى" else "Move up",
-                                tint = if (index > 0) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = if (isArabic) "نقل للأعلى" else "Move up",
+                            tint = if (index > 0) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
+                        )
+                    }
 
-                        IconButton(
-                            onClick = onMoveDown,
-                            enabled = index < totalCount - 1,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("card_move_down_${slot.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = if (isArabic) "نقل للأسفل" else "Move down",
-                                tint = if (index < totalCount - 1) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
-                            )
-                        }
+                    IconButton(
+                        onClick = onMoveDown,
+                        enabled = index < totalCount - 1,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("card_move_down_${slot.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isArabic) "نقل للأسفل" else "Move down",
+                            tint = if (index < totalCount - 1) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
+                        )
+                    }
 
-                        Box(
-                            modifier = dragHandleModifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isDragging) EmeraldNeon.copy(alpha = 0.24f)
-                                    else CyanNeon.copy(alpha = 0.14f)
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isDragging) EmeraldNeon else CyanNeon.copy(alpha = 0.42f),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .testTag("card_drag_handle_${slot.id}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DragHandle,
-                                contentDescription = if (isArabic) "اسحب لإعادة الترتيب" else "Drag to reorder",
-                                tint = if (isDragging) EmeraldNeon else CyanNeon,
-                                modifier = Modifier.size(22.dp)
+                    Box(
+                        modifier = dragHandleModifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isDragging) EmeraldNeon.copy(alpha = 0.24f)
+                                else CyanNeon.copy(alpha = 0.14f)
                             )
-                        }
+                            .border(
+                                width = 1.dp,
+                                color = if (isDragging) EmeraldNeon else CyanNeon.copy(alpha = 0.42f),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .testTag("card_drag_handle_${slot.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DragHandle,
+                            contentDescription = if (isArabic) "اسحب لإعادة الترتيب" else "Drag to reorder",
+                            tint = if (isDragging) EmeraldNeon else CyanNeon,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
-                Spacer(modifier = Modifier.height(controlBarGap))
             }
         }
 
-        content()
+        // Scale the card purely on the GPU so its Canvas width never changes during animation.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val s = 1f - (0.055f * reorderProgress)
+                    scaleX = s
+                    scaleY = s
+                }
+        ) {
+            content()
+        }
+
+        AnimatedVisibility(
+            visible = isReorderMode,
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.88f,
+                    stiffness = 320f,
+                    visibilityThreshold = IntSize.VisibilityThreshold
+                )
+            ),
+            exit = shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.90f,
+                    stiffness = 340f,
+                    visibilityThreshold = IntSize.VisibilityThreshold
+                )
+            )
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }
 

@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.Gravity
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +73,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -86,7 +90,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -95,7 +102,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
+import kotlinx.coroutines.delay
 import com.example.cloud.CloudSyncUiState
 import com.example.cloud.GoogleAuthUiState
 import com.example.data.UserSettings
@@ -186,6 +195,10 @@ fun AccountSettingsScreen(
         }
     }
 
+    val googleAvatarBitmap by rememberResolvedAvatarBitmap(
+        localAvatarPath = "",
+        remotePhotoUrl = signedIn?.photoUrl
+    )
     val avatarBitmap by rememberResolvedAvatarBitmap(
         localAvatarPath = userSettings.profileAvatarPath,
         remotePhotoUrl = signedIn?.photoUrl
@@ -465,6 +478,7 @@ fun AccountSettingsScreen(
             initialUsername = userSettings.localUsername,
             hasCustomPhoto = userSettings.profileAvatarPath.isNotBlank(),
             currentAvatarBitmap = avatarBitmap,
+            googleAvatarBitmap = googleAvatarBitmap,
             onBeforeExternalFlow = onBeforeExternalFlow,
             onDismiss = { showEditProfileDialog = false },
             onSave = { first, last, username, pickedUri, removePhoto ->
@@ -511,17 +525,25 @@ private fun rememberResolvedAvatarBitmap(
                 }
             }
             if (!remotePhotoUrl.isNullOrBlank()) {
-                runCatching {
-                    val req = Request.Builder().url(remotePhotoUrl).build()
-                    avatarHttpClient.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            val bytes = resp.body?.bytes()
-                            if (bytes != null && bytes.isNotEmpty()) {
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                val cleanUrl = remotePhotoUrl.trim()
+                repeat(2) { attempt ->
+                    val decoded = runCatching {
+                        val req = Request.Builder()
+                            .url(cleanUrl)
+                            .header("Accept", "image/*")
+                            .build()
+                        avatarHttpClient.newCall(req).execute().use { resp ->
+                            if (resp.isSuccessful) {
+                                val bytes = resp.body?.bytes()
+                                if (bytes != null && bytes.isNotEmpty()) {
+                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                                } else null
                             } else null
-                        } else null
-                    }
-                }.getOrNull()?.let { return@withContext it }
+                        }
+                    }.getOrNull()
+                    if (decoded != null) return@withContext decoded
+                    if (attempt == 0) delay(450L)
+                }
             }
             null
         }
@@ -539,6 +561,7 @@ private fun ProfileAvatarCircle(
     Box(
         modifier = Modifier
             .size(size)
+            .semantics { contentDescription = displayName }
             .clip(CircleShape)
             .background(ringColor.copy(alpha = 0.14f))
             .border(2.dp, ringColor.copy(alpha = 0.85f), CircleShape)
@@ -546,12 +569,21 @@ private fun ProfileAvatarCircle(
             .clip(CircleShape)
             .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        ringColor.copy(alpha = 0.28f),
-                        colors.glassSurface
+                if (bitmap != null) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            ringColor.copy(alpha = 0.28f),
+                            colors.glassSurface
+                        )
                     )
-                )
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            colors.glassSurface.copy(alpha = 0.50f),
+                            colors.glassSurface.copy(alpha = 0.30f)
+                        )
+                    )
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -564,27 +596,6 @@ private fun ProfileAvatarCircle(
                     .fillMaxSize()
                     .clip(CircleShape)
             )
-        } else {
-            val initials = displayName
-                .split(" ")
-                .filter { it.isNotBlank() }
-                .take(2)
-                .joinToString("") { it.first().uppercaseChar().toString() }
-            if (initials.isNotEmpty()) {
-                Text(
-                    text = initials,
-                    color = colors.textPrimary,
-                    fontSize = (size.value * 0.30f).sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = displayName,
-                    tint = ringColor,
-                    modifier = Modifier.size(size * 0.45f)
-                )
-            }
         }
     }
 }
@@ -1009,6 +1020,7 @@ private fun EditAccountProfileDialog(
     initialUsername: String,
     hasCustomPhoto: Boolean,
     currentAvatarBitmap: ImageBitmap?,
+    googleAvatarBitmap: ImageBitmap?,
     onBeforeExternalFlow: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (firstName: String, lastName: String, username: String, pickedPhotoUri: Uri?, removeCustomPhoto: Boolean) -> Unit
@@ -1027,10 +1039,11 @@ private fun EditAccountProfileDialog(
         initialValue = currentAvatarBitmap,
         pickedPhotoUri,
         removeCustomPhoto,
-        currentAvatarBitmap
+        currentAvatarBitmap,
+        googleAvatarBitmap
     ) {
         value = when {
-            removeCustomPhoto -> null
+            removeCustomPhoto -> googleAvatarBitmap
             pickedPhotoUri != null -> withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(pickedPhotoUri!!)?.use { stream ->
@@ -1261,24 +1274,56 @@ private fun SignOutAccountDialog(
     val isScreenshotProtected = LocalScreenshotProtection.current
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (!isSigningOut) onDismiss()
+        },
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             dismissOnBackPress = !isSigningOut,
             dismissOnClickOutside = !isSigningOut,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
+        val dialogView = LocalView.current
+        SideEffect {
+            (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
+                window.setGravity(Gravity.CENTER)
+                window.setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+        }
+        val backdropInteraction = remember { MutableInteractionSource() }
+        val cardInteraction = remember { MutableInteractionSource() }
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            GlassCard(
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 460.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                shape = RoundedCornerShape(24.dp),
-                backgroundColor = colors.dialogBackground
+                    .fillMaxSize()
+                    .clickable(
+                        enabled = !isSigningOut,
+                        interactionSource = backdropInteraction,
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = null,
+                            onClick = {}
+                        ),
+                    shape = RoundedCornerShape(24.dp),
+                    backgroundColor = colors.dialogBackground
+                ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1382,6 +1427,7 @@ private fun SignOutAccountDialog(
                         onClick = onConfirmSignOut
                     )
                 }
+            }
             }
         }
     }
