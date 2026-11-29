@@ -498,7 +498,10 @@ fun EditCardDialog(
                                     "MM / YY"
                                 }
                                 val previewCvc = cvcDigits.ifBlank { "•••" }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = if (isMcaFan) Modifier.padding(end = 18.dp) else Modifier,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Text(
                                         text = "EXP $previewExp",
                                         color = bankSecondaryText,

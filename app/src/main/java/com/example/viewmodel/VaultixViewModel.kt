@@ -406,6 +406,30 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
     )
 
+    private val _activeCloudUid = MutableStateFlow(
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY) {
+            SessionMetaStore.getLastCloudUid(application)
+        } else {
+            ""
+        }
+    )
+
+    val activeVaultSessionKey: StateFlow<String> = combine(_storageRealm, _activeCloudUid) { realm, uid ->
+        when (realm) {
+            StorageRealm.CLOUD_MEMORY -> "cloud_${uid.ifBlank { "session" }}"
+            StorageRealm.GUEST -> "guest_local"
+            StorageRealm.SIGNED_OUT -> "signed_out"
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        when (_storageRealm.value) {
+            StorageRealm.CLOUD_MEMORY -> "cloud_${SessionMetaStore.getLastCloudUid(application).ifBlank { "session" }}"
+            StorageRealm.GUEST -> "guest_local"
+            StorageRealm.SIGNED_OUT -> "signed_out"
+        }
+    )
+
     private fun activeDatabase(): AppDatabase =
         if (_storageRealm.value == StorageRealm.GUEST) guestDatabase else cloudSessionDatabase
 
@@ -855,9 +879,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             if (initialRealm == StorageRealm.CLOUD_MEMORY) {
                 val user = auth?.currentUser
                 if (user != null) {
+                    _activeCloudUid.value = user.uid
                     updateGoogleAuthFromFirebaseUser(user)
                     try {
-                        val completed = withTimeoutOrNull(12_000L) {
+                        val completed = withTimeoutOrNull(8_000L) {
                             restoreCloudSessionOnLaunch(user)
                             true
                         }
@@ -866,6 +891,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         }
                     } finally {
                         _isInitialCloudLaunchSyncPending.value = false
+                        updateGoogleAuthFromFirebaseUser(user)
                     }
                     if (settings.value.biometricEnabled) {
                         _isAppLocked.value = true
@@ -876,6 +902,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     clearCloudSessionInMemoryStorage(appCtx)
                     SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
+                    _activeCloudUid.value = ""
                     _storageRealm.value = StorageRealm.SIGNED_OUT
                     prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
                     _isInitialCloudLaunchSyncPending.value = false
@@ -2623,6 +2650,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             )
             SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_CLOUD, user.uid)
             SessionMetaStore.resetAuthUiPreferences(appCtx)
+            _activeCloudUid.value = user.uid
             _storageRealm.value = StorageRealm.CLOUD_MEMORY
             prefsManager.switchToCloudMemoryMode(cleanCloudSettings)
             _cloudUserProfile.value = null
@@ -2653,6 +2681,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
 
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_GUEST)
+        _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.GUEST
         prefsManager.switchToGuestMode(activateAccount = null)
 
@@ -2754,6 +2783,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         _lastCloudSyncMillis.value = 0L
         SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
+        _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.SIGNED_OUT
         prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
 
@@ -2966,9 +2996,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 email = user.email.orEmpty(),
                 photoUrl = user.photoUrl?.toString()
             )
-            if (_storageRealm.value == StorageRealm.CLOUD_MEMORY && settings.value.hasLocalAccount) {
+            if (_storageRealm.value == StorageRealm.CLOUD_MEMORY &&
+                settings.value.hasLocalAccount &&
+                !_isRestoringCloudSession.value &&
+                !_isInitialCloudLaunchSyncPending.value
+            ) {
                 startCloudProfileListener(user.uid)
-            } else {
+            } else if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) {
                 stopCloudProfileListener()
             }
         } else {
@@ -3213,19 +3247,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 scope = viewModelScope,
                 onAuthSuccess = { user ->
                     viewModelScope.launch {
-                        _isRestoringCloudSession.value = true
-                        try {
-                            withTimeoutOrNull(4_000L) { activeCloudTransitionJob?.join() }
-                            prepareCleanCloudSessionForUser(user)
-                            activateGoogleConnectedAccount(user)
-                            updateGoogleAuthFromFirebaseUser(user)
-                            syncAfterCloudSignIn(user, showFeedback = false)
-                        } finally {
-                            _isRestoringCloudSession.value = false
-                        }
-                        withContext(Dispatchers.IO) {
-                            runActiveRealmMaintenanceAndSmsScan()
-                        }
+                        establishAuthenticatedCloudSession(user = user)
                     }
                 },
                 onUnauthenticated = {
@@ -3256,19 +3278,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
                 viewModelScope.launch {
-                    _isRestoringCloudSession.value = true
-                    try {
-                        withTimeoutOrNull(4_000L) { activeCloudTransitionJob?.join() }
-                        prepareCleanCloudSessionForUser(user)
-                        activateGoogleConnectedAccount(user)
-                        updateGoogleAuthFromFirebaseUser(user)
-                        syncAfterCloudSignIn(user, showFeedback = false)
-                    } finally {
-                        _isRestoringCloudSession.value = false
-                    }
-                    withContext(Dispatchers.IO) {
-                        runActiveRealmMaintenanceAndSmsScan()
-                    }
+                    establishAuthenticatedCloudSession(user = user)
                 }
             },
             onAuthCancelled = {
@@ -3326,18 +3336,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         kind = AuthTransitionKind.SIGN_IN,
                         displayName = resolvedName
                     )
-                    _isRestoringCloudSession.value = true
-                    try {
-                        prepareCleanCloudSessionForUser(res.user)
-                        activateGoogleConnectedAccount(res.user)
-                        updateGoogleAuthFromFirebaseUser(res.user)
-                        syncAfterCloudSignIn(res.user, showFeedback = false)
-                    } finally {
-                        _isRestoringCloudSession.value = false
-                    }
-                    withContext(Dispatchers.IO) {
-                        runActiveRealmMaintenanceAndSmsScan()
-                    }
+                    establishAuthenticatedCloudSession(user = res.user)
                 }
                 is EmailAuthResult.Error -> {
                     _googleAuthState.value = GoogleAuthUiState.Error(
@@ -3402,23 +3401,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         kind = AuthTransitionKind.SIGN_UP,
                         displayName = fullName
                     )
-                    _isRestoringCloudSession.value = true
-                    try {
-                        prepareCleanCloudSessionForUser(res.user)
-                        activateRegisteredCloudProfile(
-                            user = res.user,
-                            firstName = cleanFirst,
-                            lastName = cleanLast,
-                            username = cleanUser
-                        )
-                        updateGoogleAuthFromFirebaseUser(res.user)
-                        syncAfterCloudSignIn(res.user, showFeedback = false)
-                    } finally {
-                        _isRestoringCloudSession.value = false
-                    }
-                    withContext(Dispatchers.IO) {
-                        runActiveRealmMaintenanceAndSmsScan()
-                    }
+                    establishAuthenticatedCloudSession(
+                        user = res.user,
+                        firstName = cleanFirst,
+                        lastName = cleanLast,
+                        username = cleanUser
+                    )
                 }
                 is EmailAuthResult.Error -> {
                     _googleAuthState.value = GoogleAuthUiState.Error(res.message)
@@ -3510,14 +3498,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     withTimeoutOrNull(4_000L) { activeCloudTransitionJob?.join() }
                     val activeUser = firebaseAuth?.currentUser
                     if (activeUser != null) {
-                        prepareCleanCloudSessionForUser(activeUser)
-                        activateGoogleConnectedAccount(activeUser)
-                        updateGoogleAuthFromFirebaseUser(activeUser)
-                        syncAfterCloudSignIn(activeUser, showFeedback = false)
-                        _isRestoringCloudSession.value = false
-                        withContext(Dispatchers.IO) {
-                            runActiveRealmMaintenanceAndSmsScan()
-                        }
+                        establishAuthenticatedCloudSession(user = activeUser)
                     } else {
                         clearAuthTransition()
                     }
@@ -3539,6 +3520,33 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     else "Please sign in again to restore your Cloud account"
                 )
             }
+        }
+    }
+
+    private suspend fun establishAuthenticatedCloudSession(
+        user: FirebaseUser,
+        firstName: String? = null,
+        lastName: String? = null,
+        username: String? = null
+    ) {
+        _isRestoringCloudSession.value = true
+        try {
+            withTimeoutOrNull(4_000L) { activeCloudTransitionJob?.join() }
+            prepareCleanCloudSessionForUser(user)
+            updateGoogleAuthFromFirebaseUser(user)
+            syncAfterCloudSignIn(
+                user = user,
+                showFeedback = false,
+                registrationFirstName = firstName,
+                registrationLastName = lastName,
+                registrationUsername = username
+            )
+        } finally {
+            _isRestoringCloudSession.value = false
+            updateGoogleAuthFromFirebaseUser(user)
+        }
+        withContext(Dispatchers.IO) {
+            runActiveRealmMaintenanceAndSmsScan()
         }
     }
 
@@ -3613,6 +3621,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         _lastCloudSyncMillis.value = 0L
         SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
+        _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.SIGNED_OUT
         prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
 
@@ -3762,17 +3771,34 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun syncAfterCloudSignIn(
         user: FirebaseUser,
-        showFeedback: Boolean
+        showFeedback: Boolean,
+        registrationFirstName: String? = null,
+        registrationLastName: String? = null,
+        registrationUsername: String? = null
     ) {
         val repo = cloudRepository ?: return
         val isAr = settings.value.language == "ar"
         _cloudSyncState.value = CloudSyncUiState.Syncing
+
+        fun applyDefaultProfileFields() {
+            if (!registrationUsername.isNullOrBlank()) {
+                activateRegisteredCloudProfile(
+                    user = user,
+                    firstName = registrationFirstName.orEmpty(),
+                    lastName = registrationLastName.orEmpty(),
+                    username = registrationUsername
+                )
+            } else {
+                activateGoogleConnectedAccount(user)
+            }
+        }
 
         cloudSyncPushMutex.withLock {
             val pullResult = withContext(Dispatchers.IO) {
                 repo.pullVaultFromCloud()
             }
             pullResult.onFailure { err ->
+                applyDefaultProfileFields()
                 needsInitialCloudPullBeforePushForUid = user.uid
                 val msg = friendlyCloudErrorMessage(err, isAr)
                 _cloudSyncState.value = CloudSyncUiState.Error(msg)
@@ -3792,6 +3818,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     pulled = pulled,
                     forceApplySettings = true
                 )
+                if (pulled.settings == null) {
+                    applyDefaultProfileFields()
+                }
                 val resolvedDisplayName = listOf(settings.value.firstName, settings.value.lastName)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
@@ -3823,7 +3852,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 return@withLock
             }
 
-            // Brand-new Cloud account with no remote vault yet -> push initial clean Cloud state ONLY
+            // Brand-new Cloud account with no remote vault yet -> apply profile defaults and push initial clean Cloud state ONLY
+            applyDefaultProfileFields()
             val latestSettings = settings.value
             val txList = emptyList<TransactionEntity>()
             val debtList = emptyList<DebtEntity>()
@@ -4154,6 +4184,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
 
+            val currentBeforeMerge = settings.value
             val effectiveCloudSettings = pulled.settings ?: CloudVaultSettings(
                 firstName = pulled.profile?.firstName,
                 lastName = pulled.profile?.lastName,
@@ -4161,9 +4192,20 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 localWilayaCode = pulled.profile?.localWilayaCode,
                 localWilayaName = pulled.profile?.localWilayaName,
                 localCommuneName = pulled.profile?.localCommuneName,
-                language = pulled.profile?.language ?: settings.value.language,
-                themeMode = pulled.profile?.themeMode ?: settings.value.themeMode,
-                designStyle = pulled.profile?.designStyle ?: settings.value.designStyle,
+                language = pulled.profile?.language ?: currentBeforeMerge.language,
+                themeMode = pulled.profile?.themeMode ?: currentBeforeMerge.themeMode,
+                designStyle = pulled.profile?.designStyle ?: currentBeforeMerge.designStyle,
+                cardHubOrderJson = currentBeforeMerge.cardHubOrderJson,
+                classicCardBankStyle = currentBeforeMerge.classicCardBankStyle,
+                classicCardHolderName = currentBeforeMerge.classicCardHolderName,
+                classicCardExpiry = currentBeforeMerge.classicCardExpiry,
+                visaCardProvider = currentBeforeMerge.visaCardProvider,
+                visaCardHolderName = currentBeforeMerge.visaCardHolderName,
+                visaCardExpiry = currentBeforeMerge.visaCardExpiry,
+                thirdCardEnabled = currentBeforeMerge.thirdCardEnabled,
+                thirdCardProvider = currentBeforeMerge.thirdCardProvider,
+                thirdCardHolderName = currentBeforeMerge.thirdCardHolderName,
+                thirdCardExpiry = currentBeforeMerge.thirdCardExpiry,
                 salaryAutoCredit = false,
                 hasCompletedPermissionsOnboarding = false
             )

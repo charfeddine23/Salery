@@ -164,6 +164,7 @@ fun MainAppScreen(
     val savedAuthAccount by viewModel.savedAuthAccount.collectAsState()
     val authTransitionState by viewModel.authTransitionState.collectAsState()
     val isRestoringCloudSession by viewModel.isRestoringCloudSession.collectAsState()
+    val activeVaultSessionKey by viewModel.activeVaultSessionKey.collectAsState()
 
     val isArabic = userSettings.language == "ar"
     val activeStrings = if (isArabic) ArabicStrings else EnglishStrings
@@ -269,13 +270,15 @@ fun MainAppScreen(
         } else if (isRestoringCloudSession) {
             CloudSessionRestoringScreen(isArabic = isArabic)
         } else {
-            AuthenticatedVaultContent(
-                viewModel = viewModel,
-                userSettings = userSettings,
-                googleAuthState = googleAuthState,
-                isArabic = isArabic,
-                layoutDirection = layoutDirection
-            )
+            androidx.compose.runtime.key(activeVaultSessionKey) {
+                AuthenticatedVaultContent(
+                    viewModel = viewModel,
+                    userSettings = userSettings,
+                    googleAuthState = googleAuthState,
+                    isArabic = isArabic,
+                    layoutDirection = layoutDirection
+                )
+            }
         }
     }
 }
@@ -697,6 +700,7 @@ private fun AuthenticatedVaultContent(
                                 "cards" -> CardsHubScreen(
                                     summary = summary,
                                     userSettings = userSettings,
+                                    isCloudSyncPending = isInitialCloudLaunchSyncPending,
                                     binancePortfolioTotalUsd = binancePortfolioTotalUsd,
                                     binanceHoldingsCount = binanceHoldings.size,
                                     onOpenDashboard = { currentRoute = "dashboard_details" },

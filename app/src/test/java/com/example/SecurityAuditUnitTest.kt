@@ -749,6 +749,55 @@ class SecurityAuditUnitTest {
         )
         val vm = com.example.viewmodel.VaultixViewModel(app)
         assertFalse(vm.isRestoringCloudSession.value)
+        assertEquals("cloud_cold_launch_test_uid", vm.activeVaultSessionKey.value)
+    }
+
+    @Test
+    fun cardHubOrder_preservesExactThreeSlotOrderingAcrossCloudSerialization() {
+        val customOrder = listOf(
+            com.example.data.CardHubSlot.THIRD,
+            com.example.data.CardHubSlot.CLASSIC,
+            com.example.data.CardHubSlot.VISA
+        )
+        val encoded = com.example.data.CardHubOrder.encode(customOrder)
+        val parsed = com.example.data.CardHubOrder.parse(encoded)
+        assertEquals(customOrder, parsed)
+
+        val partialParsed = com.example.data.CardHubOrder.parse("""["THIRD"]""")
+        assertEquals(
+            listOf(
+                com.example.data.CardHubSlot.THIRD,
+                com.example.data.CardHubSlot.CLASSIC,
+                com.example.data.CardHubSlot.VISA
+            ),
+            partialParsed
+        )
+    }
+
+    @Test
+    fun activeVaultSessionKey_isolatesGuestAndSignedOutRealms() {
+        kotlinx.coroutines.runBlocking {
+            val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+            val metaPrefs = app.getSharedPreferences("vaultix_session_meta", android.content.Context.MODE_PRIVATE)
+            val guestPrefs = app.getSharedPreferences("vaultix_guest_prefs", android.content.Context.MODE_PRIVATE)
+            metaPrefs.edit().clear().commit()
+            guestPrefs.edit().clear().commit()
+
+            com.example.data.SessionMetaStore.setSessionRealm(app, com.example.data.SessionMetaStore.REALM_NONE)
+            val vm = com.example.viewmodel.VaultixViewModel(app)
+            assertEquals("signed_out", vm.activeVaultSessionKey.value)
+
+            vm.activateLocalAccount(username = "guest_user")
+            kotlinx.coroutines.delay(150L)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertEquals("guest_local", vm.activeVaultSessionKey.value)
+
+            vm.signOutToAuthScreen()
+            kotlinx.coroutines.delay(150L)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            assertEquals("signed_out", vm.activeVaultSessionKey.value)
+        }
     }
 }
+
 

@@ -296,28 +296,22 @@ fun CcpsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(CyanNeon.copy(alpha = 0.14f))
-                        .border(1.dp, CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}",
-                        color = CyanNeon,
-                        fontSize = typo.caption,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (isArabic) "الحسابات البريدية • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}"
+                    else "CCP Vault • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}",
+                    color = colors.textPrimary,
+                    fontSize = typo.body,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = if (isArabic) "اضغط مطولاً 0.5 ث على أي بطاقة للتعديل أو الحذف"
-                    else "Hold any CCP card 0.5s to edit or delete",
+                    else "Hold any card 0.5s to edit or delete",
                     color = colors.textMuted,
                     fontSize = typo.caption,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -325,7 +319,7 @@ fun CcpsScreen(
             Spacer(modifier = Modifier.width(8.dp))
 
             GlassButton(
-                text = if (isArabic) "إضافة شخص" else "Add Person",
+                text = if (isArabic) "إضافة حساب" else "Add Profile",
                 icon = Icons.Default.Add,
                 containerColor = CyanNeon,
                 contentColor = Color(0xFF04202C),
@@ -334,18 +328,22 @@ fun CcpsScreen(
                     editingAccount = null
                     showAddOrEditDialog = true
                 },
-                modifier = Modifier.testTag("add_ccp_button")
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 124.dp)
+                    .testTag("add_ccp_button")
             )
         }
     }
 
     val ccpSummaryCard: @Composable () -> Unit = {
+        val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
+        val ripPercent = (ripRatio * 100).toInt()
         val dirAccent = when {
             accounts.isEmpty() -> CyanNeon
-            pinnedCount > 0 -> AmberNeon
-            else -> EmeraldNeon
+            ripPercent >= 80 -> EmeraldNeon
+            ripPercent > 0 -> CyanNeon
+            else -> AmberNeon
         }
-        val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
 
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
@@ -386,12 +384,28 @@ fun CcpsScreen(
                                 if (isArabic) "أضف حساباتك البريدية واختر نمط البطاقة لتتحول بأشكال وألوان متناسقة"
                                 else "Pick a card theme to transform each CCP container dynamically"
                             } else {
-                                if (isArabic) "${accounts.size} ملف محفوظ • تغطية الهوية البريدية الكاملة ${formatPercent((ripRatio * 100).toInt(), true)}"
-                                else "${accounts.size} saved profiles • ${formatPercent((ripRatio * 100).toInt(), false)} complete RIP"
+                                if (isArabic) "${accounts.size} ملف محفوظ • تغطية الهوية البريدية ${formatPercent(ripPercent, true)}"
+                                else "${accounts.size} saved profiles • Complete RIP coverage ${formatPercent(ripPercent, false)}"
                             },
                             color = colors.textMuted,
                             fontSize = typo.bodyXs
                         )
+                    }
+                    if (accounts.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(dirAccent.copy(alpha = 0.16f))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = formatPercent(ripPercent, isArabic),
+                                color = dirAccent,
+                                fontSize = typo.bodySm,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
                     }
                 }
 
@@ -443,7 +457,8 @@ fun CcpsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -948,6 +963,26 @@ private fun CcpAccountCard(
                         modifier = Modifier.weight(1f)
                     )
 
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    val hasRip = account.ripFull.isNotBlank()
+                    val statusBadgeColor = if (hasRip) EmeraldNeon else CyanNeon
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(statusBadgeColor.copy(alpha = if (colors.isDark) 0.16f else 0.13f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (hasRip) "RIP ✓" else "CCP",
+                            color = statusBadgeColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
                     Spacer(modifier = Modifier.width(4.dp))
 
                     IconButton(
@@ -1065,7 +1100,7 @@ private fun CcpAccountCard(
                                         copiedCcpRecently = true
                                         onCopyCcp()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1144,7 +1179,7 @@ private fun CcpAccountCard(
                                         copiedRipRecently = true
                                         onCopyRip()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

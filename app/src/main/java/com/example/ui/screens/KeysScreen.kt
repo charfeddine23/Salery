@@ -335,12 +335,13 @@ fun KeysScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isArabic) "اضغط مطولاً 0.5 ث على أي حاوية للتعديل أو الحذف"
-                    else "Hold any app card 0.5s to edit or delete",
+                    text = if (isArabic) "اضغط مطولاً 0.5 ث على أي بطاقة للتعديل أو الحذف"
+                    else "Hold any card 0.5s to edit or delete",
                     color = colors.textMuted,
                     fontSize = typo.caption,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -350,13 +351,15 @@ fun KeysScreen(
             GlassButton(
                 text = if (isArabic) "إضافة حساب" else "Add Account",
                 icon = Icons.Default.Add,
-                containerColor = AmberNeon,
-                contentColor = Color(0xFF0F172A),
+                containerColor = CyanNeon,
+                contentColor = Color(0xFF04202C),
                 onClick = {
                     editingKey = null
                     showAddOrEditDialog = true
                 },
-                modifier = Modifier.testTag("add_vault_key_button")
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 124.dp)
+                    .testTag("add_vault_key_button")
             )
         }
     }
@@ -481,13 +484,14 @@ fun KeysScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = AmberNeon,
+                        tint = CyanNeon,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -511,7 +515,7 @@ fun KeysScreen(
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Medium
                             ),
-                            cursorBrush = SolidColor(AmberNeon),
+                            cursorBrush = SolidColor(CyanNeon),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -617,7 +621,7 @@ fun KeysScreen(
                                 else "Adjust your search or filter to see more entries."
                             },
                             icon = Icons.Default.Key,
-                            iconColor = AmberNeon
+                            iconColor = CyanNeon
                         )
                     }
                 } else {
@@ -698,7 +702,7 @@ fun KeysScreen(
                             else "Adjust your search or filter to see more entries."
                         },
                         icon = Icons.Default.Key,
-                        iconColor = AmberNeon
+                        iconColor = CyanNeon
                     )
                 }
             } else {
