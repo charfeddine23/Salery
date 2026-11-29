@@ -758,6 +758,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     val authTransitionState: StateFlow<AuthTransitionState> = _authTransitionState.asStateFlow()
     private var authTransitionJob: Job? = null
 
+    private val _isSigningOutWithCloudSync = MutableStateFlow(false)
+    val isSigningOutWithCloudSync: StateFlow<Boolean> = _isSigningOutWithCloudSync.asStateFlow()
+
     private fun triggerAuthSuccessTransition(
         kind: AuthTransitionKind,
         displayName: String
@@ -2726,52 +2729,184 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun signOutToAuthScreen() {
+    fun signOutToAuthScreen(onComplete: (() -> Unit)? = null) {
+        if (_isSigningOutWithCloudSync.value) return
         clearAuthTransition()
         val appCtx = getApplication<Application>()
-        val currentSettings = settings.value
+        val isAr = settings.value.language == "ar"
         val wasCloudRealm = _storageRealm.value == StorageRealm.CLOUD_MEMORY
         val activeUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
+        val repo = cloudRepository
 
-        if (wasCloudRealm && activeUser != null) {
-            val resolvedName = listOf(currentSettings.firstName, currentSettings.lastName)
-                .filter { it.isNotBlank() }
-                .joinToString(" ")
-                .ifBlank { currentSettings.localUsername }
-                .ifBlank { activeUser.displayName?.trim().orEmpty() }
-                .ifBlank { activeUser.email?.substringBefore('@').orEmpty() }
-            persistSavedQuickAccount(
-                displayName = resolvedName,
-                email = activeUser.email.orEmpty(),
-                isCloudLinked = true,
-                uid = activeUser.uid
-            )
-        } else {
-            val localDisplayName = listOf(currentSettings.firstName, currentSettings.lastName)
-                .filter { it.isNotBlank() }
-                .joinToString(" ")
-                .ifBlank { currentSettings.localUsername }
-            if (localDisplayName.isNotBlank()) {
-                persistSavedQuickAccount(
-                    displayName = localDisplayName,
-                    email = "",
-                    isCloudLinked = false,
-                    uid = ""
-                )
+        if (wasCloudRealm && activeUser != null && repo != null) {
+            _isSigningOutWithCloudSync.value = true
+            _cloudSyncState.value = CloudSyncUiState.Syncing
+            val priorTransitionJob = activeCloudTransitionJob
+
+            activeCloudTransitionJob = viewModelScope.launch {
+                var signOutSucceeded = false
+                withContext(NonCancellable + Dispatchers.IO) {
+                    withTimeoutOrNull(4_000L) { priorTransitionJob?.join() }
+                    cloudSyncPushMutex.withLock {
+                        val liveUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
+                        if (liveUser == null || liveUser.uid != activeUser.uid) {
+                            val msg = if (isAr) "تعذّر التحقق من جلسة الحساب السحابي" else "Unable to verify Cloud session"
+                            _cloudSyncState.value = CloudSyncUiState.Error(msg)
+                            _toastEvent.emit(
+                                if (isAr) "تعذّرت المزامنة الإجبارية مع السحابة قبل تسجيل الخروج: $msg"
+                                else "Mandatory Cloud sync failed before sign out: $msg"
+                            )
+                            return@withLock
+                        }
+
+                        // If initial launch pull hadn't completed yet, pull first so empty RAM never overwrites Cloud
+                        if (needsInitialCloudPullBeforePushForUid == activeUser.uid ||
+                            initialCloudHandshakeDoneForUid != activeUser.uid
+                        ) {
+                            val prePushPull = withTimeoutOrNull(10_000L) {
+                                repo.pullVaultFromCloud()
+                            }
+                            if (prePushPull == null || prePushPull.isFailure) {
+                                val err = prePushPull?.exceptionOrNull()
+                                val msg = if (err != null) {
+                                    friendlyCloudErrorMessage(err, isAr)
+                                } else {
+                                    if (isAr) "انتهت مهلة الاتصال بالسحابة" else "Cloud connection timed out"
+                                }
+                                _cloudSyncState.value = CloudSyncUiState.Error(msg)
+                                _toastEvent.emit(
+                                    if (isAr) "تعذّرت المزامنة الإجبارية مع السحابة قبل تسجيل الخروج: $msg"
+                                    else "Mandatory Cloud sync failed before sign out: $msg"
+                                )
+                                return@withLock
+                            }
+                            val pulled = prePushPull.getOrNull()
+                            if (pulled != null && pulled.hasExistingCloudData()) {
+                                val localTxEmpty = runCatching {
+                                    cloudSessionDatabase.appDao().getAllTransactionsList().isEmpty()
+                                }.getOrDefault(true)
+                                val localDebtEmpty = runCatching {
+                                    cloudSessionDatabase.appDao().getAllDebtsList().isEmpty()
+                                }.getOrDefault(true)
+                                if (localTxEmpty && localDebtEmpty) {
+                                    replaceActiveRealmWithCloudPull(
+                                        uid = activeUser.uid,
+                                        pulled = pulled,
+                                        forceApplySettings = false
+                                    )
+                                }
+                            }
+                            initialCloudHandshakeDoneForUid = activeUser.uid
+                            needsInitialCloudPullBeforePushForUid = null
+                        }
+
+                        val freshSettings = settings.value
+                        val txList = runCatching {
+                            cloudSessionDatabase.appDao().getAllTransactionsList()
+                        }.getOrDefault(emptyList())
+                        val debtList = runCatching {
+                            cloudSessionDatabase.appDao().getAllDebtsList()
+                        }.getOrDefault(emptyList())
+                        val smsList = runCatching {
+                            cloudSessionDatabase.appDao().getAllArchivedAlgPosteSmsList()
+                        }.getOrDefault(emptyList())
+                        val avatarB64 = encodeAvatarFileToBase64(freshSettings.profileAvatarPath)
+
+                        val pushOutcome = withTimeoutOrNull(15_000L) {
+                            repo.pushVaultToCloud(
+                                user = liveUser,
+                                settings = freshSettings,
+                                transactions = txList,
+                                debts = debtList,
+                                archivedSms = smsList,
+                                avatarBase64 = avatarB64,
+                                syncSettings = true,
+                                syncTransactions = true,
+                                syncDebts = true,
+                                syncSecrets = true,
+                                syncArchivedSms = true
+                            )
+                        }
+
+                        if (pushOutcome != null && pushOutcome.isSuccess) {
+                            lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(freshSettings)
+                            lastSyncedTxHash = txList.hashCode()
+                            lastSyncedDebtHash = debtList.hashCode()
+                            lastSyncedArchivedSmsHash = smsList.hashCode()
+                            lastSyncedAvatarBase64 = avatarB64
+                            val syncedAt = System.currentTimeMillis()
+                            recordLastCloudSyncMillis(syncedAt)
+                            _cloudSyncState.value = CloudSyncUiState.Success(
+                                syncedAtMillis = syncedAt,
+                                transactionCount = txList.size,
+                                debtCount = debtList.size
+                            )
+
+                            val resolvedName = listOf(freshSettings.firstName, freshSettings.lastName)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ")
+                                .ifBlank { freshSettings.localUsername }
+                                .ifBlank { liveUser.displayName?.trim().orEmpty() }
+                                .ifBlank { liveUser.email?.substringBefore('@').orEmpty() }
+                            persistSavedQuickAccount(
+                                displayName = resolvedName,
+                                email = liveUser.email.orEmpty(),
+                                isCloudLinked = true,
+                                uid = liveUser.uid
+                            )
+
+                            stopCloudProfileListener()
+                            resetSessionUiEphemeralState()
+                            cloudSessionMutex.withLock {
+                                clearCloudSessionInMemoryStorage(appCtx)
+                            }
+                            _cloudUserProfile.value = null
+                            _isAppLocked.value = false
+                            _isRestoringCloudSession.value = false
+                            _isInitialCloudLaunchSyncPending.value = false
+                            _lastCloudSyncMillis.value = 0L
+                            SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
+                            SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
+                            _activeCloudUid.value = ""
+                            _storageRealm.value = StorageRealm.SIGNED_OUT
+                            prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
+                            signOutSucceeded = true
+                        } else {
+                            val err = pushOutcome?.exceptionOrNull()
+                            val msg = if (err != null) {
+                                friendlyCloudErrorMessage(err, isAr)
+                            } else {
+                                if (isAr) "انتهت مهلة الاتصال بالسحابة" else "Cloud sync timed out"
+                            }
+                            _cloudSyncState.value = CloudSyncUiState.Error(msg)
+                            _toastEvent.emit(
+                                if (isAr) "تعذّرت المزامنة الإجبارية مع السحابة قبل تسجيل الخروج: $msg"
+                                else "Mandatory Cloud sync failed before sign out: $msg"
+                            )
+                        }
+                    }
+                }
+                _isSigningOutWithCloudSync.value = false
+                if (signOutSucceeded) {
+                    onComplete?.invoke()
+                }
             }
+            return
         }
 
-        val repo = cloudRepository
-        val shouldFlushCloud = wasCloudRealm &&
-            activeUser != null &&
-            repo != null &&
-            initialCloudHandshakeDoneForUid == activeUser.uid &&
-            needsInitialCloudPullBeforePushForUid != activeUser.uid
-        val prevSettingsHash = lastSyncedSettingsHash
-        val prevTxHash = lastSyncedTxHash
-        val prevDebtHash = lastSyncedDebtHash
-        val prevArchivedHash = lastSyncedArchivedSmsHash
-        val prevAvatarB64 = lastSyncedAvatarBase64
+        val currentSettings = settings.value
+        val localDisplayName = listOf(currentSettings.firstName, currentSettings.lastName)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+            .ifBlank { currentSettings.localUsername }
+        if (localDisplayName.isNotBlank()) {
+            persistSavedQuickAccount(
+                displayName = localDisplayName,
+                email = "",
+                isCloudLinked = false,
+                uid = ""
+            )
+        }
 
         stopCloudProfileListener()
         resetSessionUiEphemeralState()
@@ -2789,59 +2924,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         activeCloudTransitionJob = viewModelScope.launch {
             withContext(NonCancellable + Dispatchers.IO) {
-                val txList = if (shouldFlushCloud) {
-                    runCatching { cloudSessionDatabase.appDao().getAllTransactionsList() }.getOrDefault(emptyList())
-                } else emptyList()
-                val debtList = if (shouldFlushCloud) {
-                    runCatching { cloudSessionDatabase.appDao().getAllDebtsList() }.getOrDefault(emptyList())
-                } else emptyList()
-                val smsList = if (shouldFlushCloud) {
-                    runCatching { cloudSessionDatabase.appDao().getAllArchivedAlgPosteSmsList() }.getOrDefault(emptyList())
-                } else emptyList()
-                val avatarB64 = if (shouldFlushCloud) {
-                    encodeAvatarFileToBase64(currentSettings.profileAvatarPath)
-                } else ""
-
-                // Immediately clear RAM records & session avatars before any network I/O
                 cloudSessionMutex.withLock {
                     clearCloudSessionInMemoryStorage(appCtx)
                 }
-
-                if (shouldFlushCloud && activeUser != null && repo != null) {
-                    cloudSyncPushMutex.withLock {
-                        val stillSameUser = runCatching {
-                            firebaseAuth?.currentUser?.uid == activeUser.uid
-                        }.getOrDefault(false)
-                        if (stillSameUser) {
-                            val sChanged = computeCloudSyncedSettingsFingerprint(currentSettings) != prevSettingsHash
-                            val aChanged = avatarB64 != prevAvatarB64
-                            val tChanged = txList.hashCode() != prevTxHash
-                            val dChanged = debtList.hashCode() != prevDebtHash
-                            val sSmsChanged = smsList.hashCode() != prevArchivedHash
-                            if (sChanged || aChanged || tChanged || dChanged || sSmsChanged) {
-                                withTimeoutOrNull(8_000L) {
-                                    runCatching {
-                                        repo.pushVaultToCloud(
-                                            user = activeUser,
-                                            settings = currentSettings,
-                                            transactions = txList,
-                                            debts = debtList,
-                                            archivedSms = smsList,
-                                            avatarBase64 = avatarB64,
-                                            syncSettings = sChanged,
-                                            syncTransactions = tChanged,
-                                            syncDebts = dChanged,
-                                            syncSecrets = sChanged || aChanged,
-                                            syncArchivedSms = sSmsChanged
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
+        onComplete?.invoke()
     }
 
     fun updateAccountProfile(

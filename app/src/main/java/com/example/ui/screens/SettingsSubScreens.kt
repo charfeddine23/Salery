@@ -149,12 +149,11 @@ fun AccountSettingsScreen(
     cloudSyncState: CloudSyncUiState,
     lastCloudSyncMillis: Long,
     recordsCount: Int = 0,
+    isSigningOutWithCloudSync: Boolean = false,
     onGoogleSignIn: () -> Unit,
-    onGoogleSignOut: () -> Unit,
     onCloudSyncNow: () -> Unit,
-    onRestoreFromCloud: () -> Unit,
     onOpenBackupRestore: () -> Unit,
-    onSignOutToAuthScreen: () -> Unit,
+    onSignOutToAuthScreen: (onComplete: () -> Unit) -> Unit,
     onUpdateAccountProfile: (firstName: String, lastName: String, username: String, pickedPhotoUri: Uri?, removeCustomPhoto: Boolean) -> Unit,
     onBeforeExternalFlow: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -442,8 +441,7 @@ fun AccountSettingsScreen(
                 recordsCount = recordsCount,
                 onGoogleSignIn = onGoogleSignIn,
                 onCloudSyncNow = onCloudSyncNow,
-                onOpenSignOutDialog = { showSignOutDialog = true },
-                onSwitchToAuthScreen = onSignOutToAuthScreen
+                onOpenSignOutDialog = { showSignOutDialog = true }
             )
         }
 
@@ -481,18 +479,17 @@ fun AccountSettingsScreen(
             isArabic = isArabic,
             isLinked = signedIn != null,
             signedInEmail = signedIn?.email,
-            onDismiss = { showSignOutDialog = false },
-            onSignOutCloudOnly = {
-                showSignOutDialog = false
-                onGoogleSignOut()
+            isSigningOut = isSigningOutWithCloudSync,
+            syncErrorMessage = (cloudSyncState as? CloudSyncUiState.Error)?.message,
+            onDismiss = {
+                if (!isSigningOutWithCloudSync) {
+                    showSignOutDialog = false
+                }
             },
-            onSignOutAndSwitchAccount = {
-                showSignOutDialog = false
-                onSignOutToAuthScreen()
-            },
-            onRestoreFromCloud = {
-                showSignOutDialog = false
-                onRestoreFromCloud()
+            onConfirmSignOut = {
+                onSignOutToAuthScreen {
+                    showSignOutDialog = false
+                }
             }
         )
     }
@@ -601,8 +598,7 @@ private fun AccountCloudSyncCard(
     recordsCount: Int,
     onGoogleSignIn: () -> Unit,
     onCloudSyncNow: () -> Unit,
-    onOpenSignOutDialog: () -> Unit,
-    onSwitchToAuthScreen: () -> Unit
+    onOpenSignOutDialog: () -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
     val signedIn = googleAuthState as? GoogleAuthUiState.SignedIn
@@ -825,7 +821,7 @@ private fun AccountCloudSyncCard(
                         }
                     }
 
-                    // Right Button: Switch / Sign Out to Auth Screen
+                    // Right Button: Sign Out (opens confirmation dialog)
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -833,7 +829,7 @@ private fun AccountCloudSyncCard(
                             .clip(RoundedCornerShape(14.dp))
                             .background(RoseNeon.copy(alpha = 0.13f))
                             .border(1.dp, RoseNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
-                            .clickable(onClick = onSwitchToAuthScreen)
+                            .clickable(onClick = onOpenSignOutDialog)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("open_auth_screen_drawer_button"),
                         contentAlignment = Alignment.Center
@@ -1256,10 +1252,10 @@ private fun SignOutAccountDialog(
     isArabic: Boolean,
     isLinked: Boolean,
     signedInEmail: String?,
+    isSigningOut: Boolean,
+    syncErrorMessage: String?,
     onDismiss: () -> Unit,
-    onSignOutCloudOnly: () -> Unit,
-    onSignOutAndSwitchAccount: () -> Unit,
-    onRestoreFromCloud: () -> Unit
+    onConfirmSignOut: () -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
     val isScreenshotProtected = LocalScreenshotProtection.current
@@ -1267,6 +1263,8 @@ private fun SignOutAccountDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            dismissOnBackPress = !isSigningOut,
+            dismissOnClickOutside = !isSigningOut,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -1291,16 +1289,20 @@ private fun SignOutAccountDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isArabic) "إدارة الجلسة السحابية" else "Account Session",
+                            text = if (isArabic) "تأكيد تسجيل الخروج" else "Confirm Sign Out",
                             color = colors.textPrimary,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        IconButton(
+                            onClick = onDismiss,
+                            enabled = !isSigningOut,
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = null,
-                                tint = colors.textSecondary
+                                contentDescription = if (isArabic) "إغلاق" else "Close",
+                                tint = if (isSigningOut) colors.textMuted else colors.textSecondary
                             )
                         }
                     }
@@ -1317,37 +1319,67 @@ private fun SignOutAccountDialog(
                         )
                     }
 
-                    if (isLinked) {
-                        GlassButton(
-                            text = if (isArabic) "جلب واستعادة من السحابة" else "Pull & Restore from Cloud",
-                            icon = Icons.Default.Sync,
-                            containerColor = EmeraldNeon.copy(alpha = 0.16f),
-                            contentColor = EmeraldNeon,
+                    Text(
+                        text = if (isLinked) {
+                            if (isArabic) {
+                                "سيتم مزامنة جميع بياناتك مع السحابة إجبارياً قبل تسجيل الخروج والعودة إلى شاشة الدخول."
+                            } else {
+                                "All your data will be synced to the Cloud before signing out to the login screen."
+                            }
+                        } else {
+                            if (isArabic) {
+                                "هل تريد تسجيل الخروج والعودة إلى شاشة الدخول؟"
+                            } else {
+                                "Sign out and return to the login screen?"
+                            }
+                        },
+                        color = colors.textMuted,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    )
+
+                    if (!isSigningOut && !syncErrorMessage.isNullOrBlank()) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("drawer_cloud_restore_button"),
-                            onClick = onRestoreFromCloud
-                        )
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RoseNeon.copy(alpha = 0.12f))
+                                .border(1.dp, RoseNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = syncErrorMessage,
+                                color = RoseNeon,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
 
-                        GlassButton(
-                            text = if (isArabic) "تسجيل الخروج وإزالة الحساب" else "Full Sign Out (Remove Account)",
-                            icon = Icons.AutoMirrored.Filled.Logout,
-                            containerColor = AmberNeon.copy(alpha = 0.14f),
-                            contentColor = AmberNeon,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = onSignOutCloudOnly
+                    AnimatedVisibility(visible = isSigningOut) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape),
+                            color = EmeraldNeon,
+                            trackColor = colors.glassSurface
                         )
                     }
 
                     GlassButton(
-                        text = if (isArabic) "تسجيل الخروج لشاشة الدخول" else "Sign Out & Switch Account",
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        containerColor = RoseNeon.copy(alpha = 0.15f),
+                        text = when {
+                            isSigningOut -> if (isArabic) "جاري المزامنة مع السحابة..." else "Syncing to Cloud..."
+                            else -> if (isArabic) "تأكيد تسجيل الخروج" else "Confirm Sign Out"
+                        },
+                        icon = if (isSigningOut) Icons.Default.Sync else Icons.AutoMirrored.Filled.Logout,
+                        containerColor = RoseNeon.copy(alpha = 0.16f),
                         contentColor = RoseNeon,
+                        enabled = !isSigningOut,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("open_auth_screen_drawer_button"),
-                        onClick = onSignOutAndSwitchAccount
+                        onClick = onConfirmSignOut
                     )
                 }
             }

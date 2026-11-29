@@ -383,6 +383,7 @@ private fun AuthenticatedVaultContent(
     val cloudSyncState by viewModel.cloudSyncState.collectAsState()
     val lastCloudSyncMillis by viewModel.lastCloudSyncMillis.collectAsState()
     val isInitialCloudLaunchSyncPending by viewModel.isInitialCloudLaunchSyncPending.collectAsState()
+    val isSigningOutWithCloudSync by viewModel.isSigningOutWithCloudSync.collectAsState()
     val binancePortfolioTotalUsd = remember(binanceHoldings, binancePrices) {
         com.example.crypto.BinanceCryptoCatalog.calculatePortfolioTotalUsd(binanceHoldings, binancePrices)
     }
@@ -873,12 +874,13 @@ private fun AuthenticatedVaultContent(
                                     cloudSyncState = cloudSyncState,
                                     lastCloudSyncMillis = lastCloudSyncMillis,
                                     recordsCount = transactions.size + debts.size,
+                                    isSigningOutWithCloudSync = isSigningOutWithCloudSync,
                                     onGoogleSignIn = { viewModel.signInWithGoogle(context) },
-                                    onGoogleSignOut = { viewModel.signOutGoogleAccount(context, clearQuickResume = true) },
                                     onCloudSyncNow = { viewModel.syncNowWithCloud(showFeedback = true) },
-                                    onRestoreFromCloud = { viewModel.restoreFromCloud(showFeedback = true) },
                                     onOpenBackupRestore = { showBackupRestoreDialog = true },
-                                    onSignOutToAuthScreen = { viewModel.signOutToAuthScreen() },
+                                    onSignOutToAuthScreen = { onDone ->
+                                        viewModel.signOutToAuthScreen(onComplete = onDone)
+                                    },
                                     onUpdateAccountProfile = { firstName, lastName, username, pickedPhotoUri, removeCustomPhoto ->
                                         viewModel.updateAccountProfile(
                                             firstName = firstName,
