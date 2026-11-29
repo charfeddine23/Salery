@@ -379,6 +379,7 @@ private fun AuthenticatedVaultContent(
     val squareMarketError by viewModel.squareMarketError.collectAsState()
     val cloudSyncState by viewModel.cloudSyncState.collectAsState()
     val lastCloudSyncMillis by viewModel.lastCloudSyncMillis.collectAsState()
+    val isInitialCloudLaunchSyncPending by viewModel.isInitialCloudLaunchSyncPending.collectAsState()
     val binancePortfolioTotalUsd = remember(binanceHoldings, binancePrices) {
         com.example.crypto.BinanceCryptoCatalog.calculatePortfolioTotalUsd(binanceHoldings, binancePrices)
     }
@@ -1245,6 +1246,7 @@ private fun AuthenticatedVaultContent(
             }
 
             if (allowOnboardingWindow &&
+                !isInitialCloudLaunchSyncPending &&
                 !updateDialogVisible &&
                 (!userSettings.hasCompletedPermissionsOnboarding || forceShowPermissionsOnboarding)
             ) {

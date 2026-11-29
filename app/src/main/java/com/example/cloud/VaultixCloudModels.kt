@@ -250,7 +250,8 @@ data class CloudPulledVault(
     val archivedSms: List<com.example.data.ArchivedAlgPosteSmsEntity> = emptyList()
 ) {
     fun hasExistingCloudData(): Boolean =
-        settings != null ||
+        profile != null ||
+            settings != null ||
             assets != null ||
             smsSync != null ||
             secrets != null ||

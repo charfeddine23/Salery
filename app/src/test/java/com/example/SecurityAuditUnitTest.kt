@@ -651,4 +651,104 @@ class SecurityAuditUnitTest {
             assertEquals(1, guestDb.appDao().getAllTransactionsList().size)
         }
     }
+
+    @Test
+    fun cloudPulledVault_detectsProfileOnlyAsExistingCloudData() {
+        val emptyPull = com.example.cloud.CloudPulledVault(
+            profile = null,
+            settings = null,
+            assets = null,
+            smsSync = null,
+            secrets = null,
+            transactions = emptyList(),
+            debts = emptyList(),
+            archivedSms = emptyList()
+        )
+        assertFalse(emptyPull.hasExistingCloudData())
+
+        val profileOnlyPull = emptyPull.copy(
+            profile = com.example.cloud.CloudUserProfile(
+                userId = "uid_profile_only",
+                firstName = "Charfeddine",
+                lastName = "Kaddouri",
+                localUsername = "charfeddine"
+            )
+        )
+        assertTrue(profileOnlyPull.hasExistingCloudData())
+    }
+
+    @Test
+    fun computeCloudSyncedSettingsFingerprint_changesForAllSensitiveAndProfileFields() {
+        val baseline = com.example.data.UserSettings()
+        val baselineHash = com.example.viewmodel.computeCloudSyncedSettingsFingerprint(baseline)
+
+        val variants = listOf(
+            baseline.copy(vaultKeysJson = """[{"id":"k1","label":"Gmail","secret":"Abc#123"}]"""),
+            baseline.copy(ccpAccountsJson = """[{"id":"c1","rip":"00799999001234567890","label":"CCP"}]"""),
+            baseline.copy(firstName = "Charfeddine"),
+            baseline.copy(lastName = "Kaddouri"),
+            baseline.copy(localUsername = "charfeddine_dz"),
+            baseline.copy(localWilayaCode = "16"),
+            baseline.copy(localWilayaName = "Alger"),
+            baseline.copy(localCommuneName = "Hydra"),
+            baseline.copy(classicCardNumber = "6280111122223333"),
+            baseline.copy(visaCardNumber = "4152111122223333"),
+            baseline.copy(thirdCardNumber = "5316111122223333"),
+            baseline.copy(themeMode = "LIGHT"),
+            baseline.copy(language = "ar"),
+            baseline.copy(designStyle = "MINIMAL_MONO")
+        )
+
+        variants.forEach { modified ->
+            assertNotEquals(
+                baselineHash,
+                com.example.viewmodel.computeCloudSyncedSettingsFingerprint(modified)
+            )
+        }
+    }
+
+    @Test
+    fun buildEncryptedSecretsEnvelope_roundTripsKeysCcpsAndArabicLabelsPerUid() {
+        val uid = "uid_secrets_arabic_test"
+        val richKeys = """[{"id":"vk1","service":"حساب البريد","username":"user@dz.com","secret":"P@ss#2026!"}]"""
+        val richCcps = """[{"id":"ccp1","holder":"شرف الدين","rip":"00799999004455667788","key":"42"}]"""
+        val settings = com.example.data.UserSettings(
+            classicCardNumber = "6280111122223333",
+            classicCardCvc = "321",
+            visaCardNumber = "4152444455556666",
+            visaCardCvc = "654",
+            thirdCardNumber = "5316777788889999",
+            thirdCardCvc = "987",
+            vaultKeysJson = richKeys,
+            ccpAccountsJson = richCcps,
+            latestSmsBalanceRawSnippet = "الرصيد الجديد: 120000.00 دج"
+        )
+
+        val envelope = com.example.cloud.VaultixCloudRepository.buildEncryptedSecretsEnvelope(uid, settings, avatarBase64 = "avatar_b64_sample")
+        assertTrue(VaultCryptoManager.isCloudSecretsEnvelope(envelope))
+        val plain = VaultCryptoManager.decryptCloudVaultSecrets(envelope, uid)
+        assertNotNull(plain)
+        val obj = org.json.JSONObject(plain!!)
+        assertEquals(richKeys, obj.getString("vaultKeysJson"))
+        assertEquals(richCcps, obj.getString("ccpAccountsJson"))
+        assertEquals("6280111122223333", obj.getString("classicCardNumber"))
+        assertEquals("321", obj.getString("classicCardCvc"))
+        assertEquals("4152444455556666", obj.getString("visaCardNumber"))
+        assertEquals("987", obj.getString("thirdCardCvc"))
+        assertEquals("avatar_b64_sample", obj.getString("avatarBase64"))
+        assertNull(VaultCryptoManager.decryptCloudVaultSecrets(envelope, "other_uid"))
+    }
+
+    @Test
+    fun cloudSessionColdLaunch_neverShowsRestoringOverlayByDefault() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        com.example.data.SessionMetaStore.setSessionRealm(
+            app,
+            com.example.data.SessionMetaStore.REALM_CLOUD,
+            "cold_launch_test_uid"
+        )
+        val vm = com.example.viewmodel.VaultixViewModel(app)
+        assertFalse(vm.isRestoringCloudSession.value)
+    }
 }
+

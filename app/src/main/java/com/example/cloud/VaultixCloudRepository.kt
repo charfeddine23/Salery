@@ -1,6 +1,7 @@
 package com.example.cloud
 
 import android.content.Context
+import android.util.Log
 import com.example.R
 import com.example.data.ArchivedAlgPosteSmsEntity
 import com.example.data.DebtEntity
@@ -22,12 +23,15 @@ import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.util.Collections
 
 class VaultixCloudRepository(
     private val db: FirebaseFirestore,
@@ -40,6 +44,7 @@ class VaultixCloudRepository(
 
     companion object {
         private const val BATCH_LIMIT = 400
+        private const val MAX_SECRETS_ENVELOPE_CHARS = 940_000
         private val configuredFirestoreKeys = HashSet<String>()
 
         fun resolveFirestore(context: Context): FirebaseFirestore {
@@ -62,6 +67,39 @@ class VaultixCloudRepository(
                 }
             }
             return instance
+        }
+
+        internal fun buildEncryptedSecretsEnvelope(
+            uid: String,
+            settings: UserSettings,
+            avatarBase64: String = ""
+        ): String {
+            val keysJson = settings.vaultKeysJson.ifBlank { "[]" }
+            val ccpsJson = settings.ccpAccountsJson.ifBlank { "[]" }
+            fun buildPlainJson(avatar: String): String = JSONObject().apply {
+                put("classicCardNumber", settings.classicCardNumber)
+                put("classicCardCvc", settings.classicCardCvc)
+                put("visaCardNumber", settings.visaCardNumber)
+                put("visaCardCvc", settings.visaCardCvc)
+                put("thirdCardNumber", settings.thirdCardNumber)
+                put("thirdCardCvc", settings.thirdCardCvc)
+                put("vaultKeysJson", keysJson)
+                put("ccpAccountsJson", ccpsJson)
+                put("latestSmsBalanceRawSnippet", settings.latestSmsBalanceRawSnippet.take(1_000))
+                put("avatarBase64", avatar)
+            }.toString()
+
+            val candidateAvatar = if (avatarBase64.length <= 260_000) avatarBase64 else ""
+            val withAvatar = VaultCryptoManager.encryptCloudVaultSecrets(buildPlainJson(candidateAvatar), uid)
+            if (withAvatar.length <= MAX_SECRETS_ENVELOPE_CHARS) {
+                return withAvatar
+            }
+            // Prioritize passwords, CCP accounts, and card secrets over avatar image if near document limit
+            val withoutAvatar = VaultCryptoManager.encryptCloudVaultSecrets(buildPlainJson(""), uid)
+            require(withoutAvatar.length <= MAX_SECRETS_ENVELOPE_CHARS) {
+                "Encrypted cloud secrets envelope exceeds Firestore safety limit."
+            }
+            return withoutAvatar
         }
     }
 
@@ -103,6 +141,46 @@ class VaultixCloudRepository(
         )
     }
 
+    private val knownValidDocPaths: MutableSet<String> = Collections.synchronizedSet(HashSet())
+
+    private suspend fun upsertDocSafely(
+        ref: DocumentReference,
+        uid: String,
+        mutableFields: Map<String, Any>
+    ) {
+        val cacheKey = "${uid}:${ref.path}"
+        if (knownValidDocPaths.contains(cacheKey)) {
+            try {
+                ref.update(mutableFields).await()
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                knownValidDocPaths.remove(cacheKey)
+            }
+        }
+        val existingSnap = ref.get().await()
+        if (existingSnap.exists()) {
+            val repairMeta = buildMap<String, Any> {
+                putAll(mutableFields)
+                if (!existingSnap.contains("userId")) {
+                    put("userId", uid)
+                }
+                if (!existingSnap.contains("createdAt")) {
+                    put("createdAt", FieldValue.serverTimestamp())
+                }
+            }
+            ref.update(repairMeta).await()
+        } else {
+            val createPayload = mutableFields + mapOf(
+                "userId" to uid,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+            ref.set(createPayload).await()
+        }
+        knownValidDocPaths.add(cacheKey)
+    }
+
     suspend fun upsertUserProfile(
         user: FirebaseUser,
         settings: UserSettings
@@ -112,7 +190,6 @@ class VaultixCloudRepository(
             val uid = requireUserId()
             check(uid == user.uid) { "Signed-in user changed; refusing cross-user profile write." }
             val ref = userDocRef(uid)
-            val existingSnap = ref.get().await()
 
             val combinedFullName = listOf(settings.firstName.trim(), settings.lastName.trim())
                 .filter { it.isNotEmpty() }
@@ -138,15 +215,7 @@ class VaultixCloudRepository(
                 put("updatedAt", FieldValue.serverTimestamp())
             }
 
-            if (existingSnap.exists()) {
-                ref.update(mutableFields).await()
-            } else {
-                val createPayload = mutableFields + mapOf(
-                    "userId" to uid,
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
-                ref.set(createPayload).await()
-            }
+            upsertDocSafely(ref, uid, mutableFields)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -157,15 +226,15 @@ class VaultixCloudRepository(
     }
 
     /**
-     * Pushes ALL non-secret data across the entire app strictly under users/{uid}/...:
+     * Pushes ALL data across the entire app strictly under users/{uid}/... in parallel:
      * - Profile (`users/{uid}`)
      * - Core Settings, Salary, Savings, Card Styles (`vault_settings/primary`)
      * - Gold, Binance Crypto, Square Market Assets (`vault_settings/assets`)
      * - BaridiMob SMS Sync, Balance History, Caught Taxes, Failed Ops (`vault_settings/sms_sync`)
+     * - Encrypted Secrets Envelope (`vault_settings/secrets`: Card PANs/CVCs, Vault Keys/Passwords, CCPs, Avatar)
      * - Income & Expenses (`transactions/{txId}`)
      * - Debts & Installments (`debts/{debtId}`)
-     *
-     * Never writes passwords, raw card PANs/CVCs, vaultKeysJson, ccpAccountsJson, or raw SMS snippets.
+     * - Encrypted Archived SMS (`archived_sms/{smsDocId}`)
      */
     suspend fun pushVaultToCloud(
         user: FirebaseUser,
@@ -189,14 +258,29 @@ class VaultixCloudRepository(
             return Result.failure(e)
         }
 
-        if (syncSettings) {
-            upsertUserProfile(user, settings).onFailure { return Result.failure(it) }
-            pushPrimarySettings(uid, settings).onFailure { return Result.failure(it) }
-            pushAssetsSettings(uid, settings).onFailure { return Result.failure(it) }
-            pushSmsSyncSettings(uid, settings).onFailure { return Result.failure(it) }
+        val firstFailure = coroutineScope {
+            val tasks = buildList {
+                if (syncSettings) {
+                    add(async { upsertUserProfile(user, settings) })
+                    add(async { pushPrimarySettings(uid, settings) })
+                    add(async { pushAssetsSettings(uid, settings) })
+                    add(async { pushSmsSyncSettings(uid, settings) })
+                }
+                if (syncSecrets) {
+                    add(async { pushSecretsSettings(uid, settings, avatarBase64) })
+                }
+            }
+            var err: Throwable? = null
+            for (task in tasks) {
+                val res = task.await()
+                if (err == null && res.isFailure) {
+                    err = res.exceptionOrNull()
+                }
+            }
+            err
         }
-        if (syncSecrets) {
-            pushSecretsSettings(uid, settings, avatarBase64).onFailure { return Result.failure(it) }
+        if (firstFailure != null) {
+            return Result.failure(firstFailure)
         }
 
         val userRef = userDocRef(uid)
@@ -368,7 +452,6 @@ class VaultixCloudRepository(
     ): Result<Unit> {
         val settingsRef = userDocRef(uid).collection("vault_settings").document("primary")
         return try {
-            val existingSnap = settingsRef.get().await()
             val mutableFields = buildMap<String, Any> {
                 put("salaryAmount", settings.salaryAmount.coerceAtLeast(0.0).let { if (it.isFinite()) it else 0.0 })
                 put("salaryPayday", settings.salaryPayday.coerceIn(1, 31))
@@ -410,17 +493,7 @@ class VaultixCloudRepository(
                 put("lastBackupTimestamp", settings.lastBackupTimestamp.coerceAtLeast(0L))
                 put("updatedAt", FieldValue.serverTimestamp())
             }
-
-            if (existingSnap.exists()) {
-                settingsRef.update(mutableFields).await()
-            } else {
-                settingsRef.set(
-                    mutableFields + mapOf(
-                        "userId" to uid,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
+            upsertDocSafely(settingsRef, uid, mutableFields)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -436,7 +509,6 @@ class VaultixCloudRepository(
     ): Result<Unit> {
         val assetsRef = userDocRef(uid).collection("vault_settings").document("assets")
         return try {
-            val existingSnap = assetsRef.get().await()
             val mutableFields = mapOf<String, Any>(
                 "goldAssetHoldingsJson" to boundedJson(settings.goldAssetHoldingsJson, 100_000, "[]"),
                 "binanceHoldingsJson" to boundedJson(settings.binanceHoldingsJson, 100_000, "[]"),
@@ -450,16 +522,7 @@ class VaultixCloudRepository(
                 "squareEnabledSourceIdsJson" to boundedJson(settings.squareEnabledSourceIdsJson, 5_000, ""),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (existingSnap.exists()) {
-                assetsRef.update(mutableFields).await()
-            } else {
-                assetsRef.set(
-                    mutableFields + mapOf(
-                        "userId" to uid,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
+            upsertDocSafely(assetsRef, uid, mutableFields)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -475,7 +538,6 @@ class VaultixCloudRepository(
     ): Result<Unit> {
         val smsRef = userDocRef(uid).collection("vault_settings").document("sms_sync")
         return try {
-            val existingSnap = smsRef.get().await()
             val mutableFields = mapOf<String, Any>(
                 "baridiMobSmsSyncEnabled" to settings.baridiMobSmsSyncEnabled,
                 "pendingSmsSuggestionsJson" to boundedJson(settings.pendingSmsSuggestionsJson, 180_000, "[]"),
@@ -493,16 +555,7 @@ class VaultixCloudRepository(
                 "autoAddTaxesBaselineMillis" to settings.autoAddTaxesBaselineMillis.coerceAtLeast(0L),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (existingSnap.exists()) {
-                smsRef.update(mutableFields).await()
-            } else {
-                smsRef.set(
-                    mutableFields + mapOf(
-                        "userId" to uid,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
+            upsertDocSafely(smsRef, uid, mutableFields)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -512,6 +565,7 @@ class VaultixCloudRepository(
         }
     }
 
+
     private suspend fun pushSecretsSettings(
         uid: String,
         settings: UserSettings,
@@ -519,39 +573,13 @@ class VaultixCloudRepository(
     ): Result<Unit> {
         val secretsRef = userDocRef(uid).collection("vault_settings").document("secrets")
         return try {
-            val safeAvatar = if (avatarBase64.length <= 320_000) avatarBase64 else ""
-            val plainSecretsJson = JSONObject().apply {
-                put("classicCardNumber", settings.classicCardNumber)
-                put("classicCardCvc", settings.classicCardCvc)
-                put("visaCardNumber", settings.visaCardNumber)
-                put("visaCardCvc", settings.visaCardCvc)
-                put("thirdCardNumber", settings.thirdCardNumber)
-                put("thirdCardCvc", settings.thirdCardCvc)
-                put("vaultKeysJson", boundedJson(settings.vaultKeysJson, 180_000, "[]"))
-                put("ccpAccountsJson", boundedJson(settings.ccpAccountsJson, 180_000, "[]"))
-                put("latestSmsBalanceRawSnippet", settings.latestSmsBalanceRawSnippet.take(1_000))
-                put("avatarBase64", safeAvatar)
-            }.toString()
-            val envelope = VaultCryptoManager.encryptCloudVaultSecrets(plainSecretsJson, uid)
-            require(envelope.length <= 750_000) {
-                "Encrypted cloud secrets envelope exceeds Firestore safety limit."
-            }
-            val existingSnap = secretsRef.get().await()
+            val envelope = buildEncryptedSecretsEnvelope(uid, settings, avatarBase64)
             val mutableFields = mapOf<String, Any>(
                 "format" to "VAULTIX_CLOUD_SECRETS_V1",
                 "envelopeJson" to envelope,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            if (existingSnap.exists()) {
-                secretsRef.update(mutableFields).await()
-            } else {
-                secretsRef.set(
-                    mutableFields + mapOf(
-                        "userId" to uid,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
-            }
+            upsertDocSafely(secretsRef, uid, mutableFields)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -665,63 +693,102 @@ class VaultixCloudRepository(
 
         val userRef = userDocRef(uid)
         return try {
-            val profile = userRef.get().await()
-                .toObject(CloudUserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            val settings = userRef.collection("vault_settings").document("primary").get().await()
-                .toObject(CloudVaultSettings::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            val assets = runCatching {
-                userRef.collection("vault_settings").document("assets").get().await()
-                    .toObject(CloudVaultAssets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            }.getOrNull()
-            val smsSync = runCatching {
-                userRef.collection("vault_settings").document("sms_sync").get().await()
-                    .toObject(CloudVaultSmsSync::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            }.getOrNull()
-            val secretsDoc = runCatching {
-                userRef.collection("vault_settings").document("secrets").get().await()
-                    .toObject(CloudVaultSecrets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            }.getOrNull()
-            val decryptedSecrets = decryptSecretsEnvelope(secretsDoc, uid)
-            val transactions = userRef.collection("transactions").get().await()
-                .toObjects(CloudTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            val debts = userRef.collection("debts").get().await()
-                .toObjects(CloudDebt::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            val archivedSmsDocs = runCatching {
-                userRef.collection("archived_sms").get().await()
+            coroutineScope {
+                val profileDef = async { userRef.get().await() }
+                val primaryDef = async { userRef.collection("vault_settings").document("primary").get().await() }
+                val assetsDef = async { userRef.collection("vault_settings").document("assets").get().await() }
+                val smsSyncDef = async { userRef.collection("vault_settings").document("sms_sync").get().await() }
+                val secretsDef = async { userRef.collection("vault_settings").document("secrets").get().await() }
+                val txDef = async { userRef.collection("transactions").get().await() }
+                val debtsDef = async { userRef.collection("debts").get().await() }
+                val archivedDef = async { userRef.collection("archived_sms").get().await() }
+
+                val profileSnap = profileDef.await()
+                val primarySnap = primaryDef.await()
+                val assetsSnap = assetsDef.await()
+                val smsSyncSnap = smsSyncDef.await()
+                val secretsSnap = secretsDef.await()
+
+                val profile = if (profileSnap.exists()) {
+                    if (profileSnap.contains("userId") && profileSnap.contains("createdAt")) {
+                        knownValidDocPaths.add("${uid}:${userRef.path}")
+                    }
+                    profileSnap.toObject(CloudUserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+
+                val settings = if (primarySnap.exists()) {
+                    if (primarySnap.contains("userId") && primarySnap.contains("createdAt")) {
+                        knownValidDocPaths.add("${uid}:${primarySnap.reference.path}")
+                    }
+                    primarySnap.toObject(CloudVaultSettings::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+
+                val assets = if (assetsSnap.exists()) {
+                    if (assetsSnap.contains("userId") && assetsSnap.contains("createdAt")) {
+                        knownValidDocPaths.add("${uid}:${assetsSnap.reference.path}")
+                    }
+                    assetsSnap.toObject(CloudVaultAssets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+
+                val smsSync = if (smsSyncSnap.exists()) {
+                    if (smsSyncSnap.contains("userId") && smsSyncSnap.contains("createdAt")) {
+                        knownValidDocPaths.add("${uid}:${smsSyncSnap.reference.path}")
+                    }
+                    smsSyncSnap.toObject(CloudVaultSmsSync::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+
+                val secretsDoc = if (secretsSnap.exists()) {
+                    if (secretsSnap.contains("userId") && secretsSnap.contains("createdAt")) {
+                        knownValidDocPaths.add("${uid}:${secretsSnap.reference.path}")
+                    }
+                    secretsSnap.toObject(CloudVaultSecrets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                } else null
+
+                val decryptedSecrets = decryptSecretsEnvelope(secretsDoc, uid)
+                if (secretsDoc != null && secretsDoc.envelopeJson.isNotBlank() && decryptedSecrets == null) {
+                    Log.e("VaultixCloudRepo", "Failed to decrypt secrets envelope for uid=$uid")
+                }
+
+                val transactions = txDef.await()
+                    .toObjects(CloudTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val debts = debtsDef.await()
+                    .toObjects(CloudDebt::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                val archivedSmsDocs = archivedDef.await()
                     .toObjects(CloudArchivedSms::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-            }.getOrDefault(emptyList())
-            val archivedSms = archivedSmsDocs.mapNotNull { doc ->
-                val rawBody = VaultCryptoManager.decryptCloudText(doc.encryptedRawBody, uid) ?: return@mapNotNull null
-                val cleanId = doc.smsId.ifBlank { doc.id }
-                if (cleanId.isBlank()) return@mapNotNull null
-                ArchivedAlgPosteSmsEntity(
-                    id = cleanId,
-                    sender = doc.sender,
-                    rawBody = rawBody,
-                    receivedAtMillis = doc.receivedAtMillis.coerceAtLeast(0L),
-                    capturedAtMillis = doc.capturedAtMillis.coerceAtLeast(0L),
-                    captureSource = doc.captureSource.ifBlank { "INBOX" },
-                    extractedBalance = doc.extractedBalance,
-                    extractedTxAmount = doc.extractedTxAmount,
-                    extractedIsExpense = doc.extractedExpense,
-                    hasExplicitFeeKeyword = doc.hasExplicitFeeKeyword,
-                    matchedRule = doc.matchedRule.ifBlank { "UNRECOGNIZED" },
-                    studyStatus = doc.studyStatus.ifBlank { "NEEDS_STUDY" }
+
+                val archivedSms = archivedSmsDocs.mapNotNull { doc ->
+                    val rawBody = VaultCryptoManager.decryptCloudText(doc.encryptedRawBody, uid) ?: return@mapNotNull null
+                    val cleanId = doc.smsId.ifBlank { doc.id }
+                    if (cleanId.isBlank()) return@mapNotNull null
+                    ArchivedAlgPosteSmsEntity(
+                        id = cleanId,
+                        sender = doc.sender,
+                        rawBody = rawBody,
+                        receivedAtMillis = doc.receivedAtMillis.coerceAtLeast(0L),
+                        capturedAtMillis = doc.capturedAtMillis.coerceAtLeast(0L),
+                        captureSource = doc.captureSource.ifBlank { "INBOX" },
+                        extractedBalance = doc.extractedBalance,
+                        extractedTxAmount = doc.extractedTxAmount,
+                        extractedIsExpense = doc.extractedExpense,
+                        hasExplicitFeeKeyword = doc.hasExplicitFeeKeyword,
+                        matchedRule = doc.matchedRule.ifBlank { "UNRECOGNIZED" },
+                        studyStatus = doc.studyStatus.ifBlank { "NEEDS_STUDY" }
+                    )
+                }
+
+                Result.success(
+                    CloudPulledVault(
+                        profile = profile,
+                        settings = settings,
+                        assets = assets,
+                        smsSync = smsSync,
+                        secrets = decryptedSecrets,
+                        transactions = transactions,
+                        debts = debts,
+                        archivedSms = archivedSms
+                    )
                 )
             }
-
-            Result.success(
-                CloudPulledVault(
-                    profile = profile,
-                    settings = settings,
-                    assets = assets,
-                    smsSync = smsSync,
-                    secrets = decryptedSecrets,
-                    transactions = transactions,
-                    debts = debts,
-                    archivedSms = archivedSms
-                )
-            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
