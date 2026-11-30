@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.ContentCopy
@@ -90,6 +91,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -119,7 +121,6 @@ import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
-import com.example.ui.components.VaultHoldActionDialog
 import com.example.ui.components.openAppContactsPermissionSettings
 import com.example.ui.components.primaryColor
 import com.example.ui.components.rememberContactPickerFlow
@@ -149,6 +150,10 @@ fun CcpsScreen(
     userSettings: UserSettings,
     expandedCcpIds: Set<String> = emptySet(),
     hiddenCcpIds: Set<String> = emptySet(),
+    selectedCcpId: String? = null,
+    onSelectCcpForActions: (String?) -> Unit = {},
+    editRequestedCcpId: String? = null,
+    onConsumeEditRequest: () -> Unit = {},
     onToggleExpandCcp: (String) -> Unit = {},
     onToggleHideCcp: (String) -> Unit = {},
     onCollapseAllCcps: () -> Unit = {},
@@ -228,37 +233,17 @@ fun CcpsScreen(
 
     var showAddOrEditDialog by remember { mutableStateOf(false) }
     var editingAccount by remember { mutableStateOf<CcpAccountEntry?>(null) }
-    var holdActionTargetAccount by remember { mutableStateOf<CcpAccountEntry?>(null) }
 
-    holdActionTargetAccount?.let { targetAcc ->
-        val preset = remember(targetAcc.appPresetId, targetAcc.displayFullName, targetAcc.agencyNote) {
-            VaultAppPresets.resolveForCcpEntry(targetAcc)
-        }
-        VaultHoldActionDialog(
-            title = targetAcc.displayFullName,
-            subtitle = buildString {
-                append(if (isArabic) preset.nameAr else preset.nameEn)
-                if (targetAcc.ccpNumber.isNotBlank()) {
-                    append(" • ${targetAcc.ccpNumber}")
-                }
-            },
-            preset = preset,
-            isPinned = targetAcc.isPinned,
-            isArabic = isArabic,
-            onPinToggle = {
-                onTogglePinCcpAccount(targetAcc.id)
-            },
-            onEdit = {
-                editingAccount = targetAcc
+    LaunchedEffect(editRequestedCcpId, accounts) {
+        val requestedId = editRequestedCcpId
+        if (requestedId != null) {
+            val match = accounts.find { it.id == requestedId }
+            if (match != null) {
+                editingAccount = match
                 showAddOrEditDialog = true
-            },
-            onDelete = {
-                onDeleteCcpAccount(targetAcc.id)
-            },
-            onDismiss = {
-                holdActionTargetAccount = null
             }
-        )
+            onConsumeEditRequest()
+        }
     }
 
     if (showAddOrEditDialog) {
@@ -307,8 +292,8 @@ fun CcpsScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isArabic) "اضغط مطولاً 0.5 ث على أي بطاقة للتعديل أو الحذف"
-                    else "Hold any card 0.5s to edit or delete",
+                    text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
+                    else "Hold any card to edit or delete from top bar",
                     color = colors.textMuted,
                     fontSize = typo.caption,
                     maxLines = 1,
@@ -325,6 +310,7 @@ fun CcpsScreen(
                 contentColor = Color(0xFF04202C),
                 enabled = accounts.size < HubVaultCodec.MAX_CCP_PROFILES,
                 onClick = {
+                    onSelectCcpForActions(null)
                     editingAccount = null
                     showAddOrEditDialog = true
                 },
@@ -603,6 +589,7 @@ fun CcpsScreen(
                     items(filteredAccounts, key = { it.id }) { acc ->
                         val isExpanded = acc.id in expandedCcpIds
                         val isDigitsVisible = !isStealth && (acc.id !in hiddenCcpIds)
+                        val isSelected = selectedCcpId == acc.id
                         Box(
                             modifier = Modifier.animateItem(
                                 placementSpec = spring(
@@ -614,13 +601,22 @@ fun CcpsScreen(
                             CcpAccountCard(
                             account = acc,
                             isExpanded = isExpanded,
+                            isSelected = isSelected,
                             isDigitsVisible = isDigitsVisible,
                             isStealth = isStealth,
                             isArabic = isArabic,
-                            onToggleExpand = { onToggleExpandCcp(acc.id) },
+                            onToggleExpand = {
+                                if (selectedCcpId != null) {
+                                    onSelectCcpForActions(if (isSelected) null else acc.id)
+                                } else {
+                                    onToggleExpandCcp(acc.id)
+                                }
+                            },
                             onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
                             onTogglePin = { onTogglePinCcpAccount(acc.id) },
-                            onHoldActions = { holdActionTargetAccount = acc },
+                            onHoldActions = {
+                                onSelectCcpForActions(if (isSelected) null else acc.id)
+                            },
                             onCopyName = {
                                 copyText(
                                     label = "Name",
@@ -715,6 +711,7 @@ fun CcpsScreen(
                 items(filteredAccounts, key = { it.id }) { acc ->
                     val isExpanded = acc.id in expandedCcpIds
                     val isDigitsVisible = !isStealth && (acc.id !in hiddenCcpIds)
+                    val isSelected = selectedCcpId == acc.id
                     Box(
                         modifier = Modifier.animateItem(
                             placementSpec = spring(
@@ -726,13 +723,22 @@ fun CcpsScreen(
                         CcpAccountCard(
                         account = acc,
                         isExpanded = isExpanded,
+                        isSelected = isSelected,
                         isDigitsVisible = isDigitsVisible,
                         isStealth = isStealth,
                         isArabic = isArabic,
-                        onToggleExpand = { onToggleExpandCcp(acc.id) },
+                        onToggleExpand = {
+                            if (selectedCcpId != null) {
+                                onSelectCcpForActions(if (isSelected) null else acc.id)
+                            } else {
+                                onToggleExpandCcp(acc.id)
+                            }
+                        },
                         onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
                         onTogglePin = { onTogglePinCcpAccount(acc.id) },
-                        onHoldActions = { holdActionTargetAccount = acc },
+                        onHoldActions = {
+                            onSelectCcpForActions(if (isSelected) null else acc.id)
+                        },
                         onCopyName = {
                             copyText(
                                 label = "Name",
@@ -824,6 +830,7 @@ private fun CcpSummaryChip(
 private fun CcpAccountCard(
     account: CcpAccountEntry,
     isExpanded: Boolean,
+    isSelected: Boolean,
     isDigitsVisible: Boolean,
     isStealth: Boolean,
     isArabic: Boolean,
@@ -893,10 +900,20 @@ private fun CcpAccountCard(
         }
     }
 
-    val borderCol = when {
-        holdAnim.value > 0.05f -> brandPrimary
-        account.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
-        else -> colors.glassBorder
+    val borderCol by animateColorAsState(
+        targetValue = when {
+            isSelected -> brandPrimary
+            holdAnim.value > 0.05f -> brandPrimary
+            account.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
+            else -> colors.glassBorder
+        },
+        animationSpec = tween(220),
+        label = "ccp_card_border"
+    )
+    val cardBackground = if (isSelected) {
+        brandPrimary.copy(alpha = if (colors.isDark) 0.14f else 0.08f).compositeOver(colors.glassCard)
+    } else {
+        colors.glassCard
     }
 
     GlassCard(
@@ -910,9 +927,13 @@ private fun CcpAccountCard(
             .testTag("ccp_vault_card_${account.id}"),
         shape = RoundedCornerShape(18.dp),
         cornerRadius = 18.dp,
-        backgroundColor = colors.glassCard,
+        backgroundColor = cardBackground,
         borderColor = borderCol,
-        borderWidth = if (account.isPinned || holdAnim.value > 0.05f) 1.35.dp else 1.dp,
+        borderWidth = when {
+            isSelected -> 1.85.dp
+            account.isPinned || holdAnim.value > 0.05f -> 1.35.dp
+            else -> 1.dp
+        },
         breathingGlow = false
     ) {
         Column(
@@ -962,6 +983,18 @@ private fun CcpAccountCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+
+                    AnimatedVisibility(visible = isSelected) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = if (isArabic) "محدد" else "Selected",
+                                tint = brandPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.width(8.dp))
 

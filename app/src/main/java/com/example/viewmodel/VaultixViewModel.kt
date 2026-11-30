@@ -516,9 +516,33 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, FinancialSummary())
 
-    // App lock state
-    private val _isAppLocked = MutableStateFlow(false)
+    private val initialStartupRealm: StorageRealm = _storageRealm.value
+    private val initialStartupCloudUid: String = if (initialStartupRealm == StorageRealm.CLOUD_MEMORY) {
+        SessionMetaStore.getLastCloudUid(application)
+    } else {
+        ""
+    }
+    private val hasStartupCloudBiometricGate: Boolean =
+        initialStartupRealm != StorageRealm.CLOUD_MEMORY ||
+            SessionMetaStore.hasCloudBiometricGate(application, initialStartupCloudUid)
+
+    @Volatile
+    private var userInteractedWithLockThisLaunch: Boolean = false
+
+    // App lock state (resolved synchronously on Frame 0 for BOTH Guest and Cloud sessions)
+    private val _isAppLocked = MutableStateFlow(
+        when (initialStartupRealm) {
+            StorageRealm.GUEST -> settings.value.biometricEnabled
+            StorageRealm.CLOUD_MEMORY -> SessionMetaStore.isCloudBiometricGateEnabled(application, initialStartupCloudUid)
+            StorageRealm.SIGNED_OUT -> false
+        }
+    )
     val isAppLocked: StateFlow<Boolean> = _isAppLocked.asStateFlow()
+
+    private val _isAwaitingUnknownCloudLockGate = MutableStateFlow(
+        initialStartupRealm == StorageRealm.CLOUD_MEMORY && !hasStartupCloudBiometricGate
+    )
+    val isAwaitingUnknownCloudLockGate: StateFlow<Boolean> = _isAwaitingUnknownCloudLockGate.asStateFlow()
 
     // Session-scoped expand & reveal states for Keys and CCPs:
     // Preserved across screen switches inside the app, and auto-collapsed when exiting the app.
@@ -862,10 +886,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
-        val initialRealm = _storageRealm.value
-        if (initialRealm == StorageRealm.GUEST && settings.value.biometricEnabled) {
-            _isAppLocked.value = true
-        }
+        val initialRealm = initialStartupRealm
 
         // Safely clean legacy shared storage, warm Guest secrets, or silently sync Cloud-only RAM session off Main Thread
         viewModelScope.launch {
@@ -894,24 +915,31 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             needsInitialCloudPullBeforePushForUid = user.uid
                         }
                     } finally {
+                        val resolvedBio = settings.value.biometricEnabled
+                        SessionMetaStore.setCloudBiometricGate(appCtx, user.uid, resolvedBio)
                         _isInitialCloudLaunchSyncPending.value = false
+                        _isAwaitingUnknownCloudLockGate.value = false
+                        if (!userInteractedWithLockThisLaunch) {
+                            _isAppLocked.value = resolvedBio
+                        }
                         updateGoogleAuthFromFirebaseUser(user)
-                    }
-                    if (settings.value.biometricEnabled) {
-                        _isAppLocked.value = true
                     }
                     viewModelScope.launch(Dispatchers.IO) {
                         runActiveRealmMaintenanceAndSmsScan()
                     }
                 } else {
                     clearCloudSessionInMemoryStorage(appCtx)
+                    SessionMetaStore.clearCloudBiometricGate(appCtx, initialStartupCloudUid)
                     SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                     _activeCloudUid.value = ""
                     _storageRealm.value = StorageRealm.SIGNED_OUT
                     prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
+                    _isAppLocked.value = false
+                    _isAwaitingUnknownCloudLockGate.value = false
                     _isInitialCloudLaunchSyncPending.value = false
                 }
             } else {
+                _isAwaitingUnknownCloudLockGate.value = false
                 _isInitialCloudLaunchSyncPending.value = false
             }
 
@@ -1742,6 +1770,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setBiometricEnabled(enabled: Boolean) {
         prefsManager.updateSettings { it.copy(biometricEnabled = enabled) }
+        val uid = _activeCloudUid.value
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY && uid.isNotBlank()) {
+            SessionMetaStore.setCloudBiometricGate(getApplication(), uid, enabled)
+        }
     }
 
     fun setAutoLockTimeoutSeconds(seconds: Int) {
@@ -1753,13 +1785,19 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun unlockAppByBiometrics() {
+        userInteractedWithLockThisLaunch = true
         backgroundedAtMillis = 0L
         _isAppLocked.value = false
     }
 
     fun disableBiometricsAndUnlock() {
+        userInteractedWithLockThisLaunch = true
         backgroundedAtMillis = 0L
         prefsManager.updateSettings { it.copy(biometricEnabled = false) }
+        val uid = _activeCloudUid.value
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY && uid.isNotBlank()) {
+            SessionMetaStore.setCloudBiometricGate(getApplication(), uid, false)
+        }
         _isAppLocked.value = false
     }
 
@@ -2862,10 +2900,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                                 clearCloudSessionInMemoryStorage(appCtx)
                             }
                             _cloudUserProfile.value = null
+                            userInteractedWithLockThisLaunch = true
                             _isAppLocked.value = false
+                            _isAwaitingUnknownCloudLockGate.value = false
                             _isRestoringCloudSession.value = false
                             _isInitialCloudLaunchSyncPending.value = false
                             _lastCloudSyncMillis.value = 0L
+                            SessionMetaStore.clearCloudBiometricGate(appCtx, liveUser.uid)
                             SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
                             SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                             _activeCloudUid.value = ""
@@ -2913,7 +2954,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         resetSessionUiEphemeralState()
         _cloudUserProfile.value = null
         _cloudSyncState.value = CloudSyncUiState.Idle
+        userInteractedWithLockThisLaunch = true
         _isAppLocked.value = false
+        _isAwaitingUnknownCloudLockGate.value = false
         _isRestoringCloudSession.value = false
         _isInitialCloudLaunchSyncPending.value = false
         _lastCloudSyncMillis.value = 0L
@@ -3725,10 +3768,15 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         resetSessionUiEphemeralState()
         _cloudUserProfile.value = null
         _cloudSyncState.value = CloudSyncUiState.Idle
+        userInteractedWithLockThisLaunch = true
         _isAppLocked.value = false
+        _isAwaitingUnknownCloudLockGate.value = false
         _isRestoringCloudSession.value = false
         _isInitialCloudLaunchSyncPending.value = false
         _lastCloudSyncMillis.value = 0L
+        if (activeUser != null) {
+            SessionMetaStore.clearCloudBiometricGate(appCtx, activeUser.uid)
+        }
         SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
         _activeCloudUid.value = ""
@@ -4359,6 +4407,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             lastSyncedDebtHash = latestDebts.hashCode()
             lastSyncedArchivedSmsHash = latestSms.hashCode()
             lastSyncedAvatarBase64 = pulled.secrets?.avatarBase64.orEmpty()
+            SessionMetaStore.setCloudBiometricGate(appCtx, uid, settings.value.biometricEnabled)
         } finally {
             isApplyingCloudPull = false
         }

@@ -675,8 +675,9 @@ fun CardsHubScreen(
         }
 
         if (isCloudSyncPending) {
+            val skeletonCount = if (userSettings.thirdCardEnabled) 3 else 2
             itemsIndexed(
-                items = listOf(0, 1, 2),
+                items = (0 until skeletonCount).toList(),
                 key = { _, idx -> "cloud_card_skeleton_$idx" }
             ) { _, _ ->
                 Box(

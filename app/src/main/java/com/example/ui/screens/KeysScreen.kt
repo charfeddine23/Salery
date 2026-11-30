@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -92,6 +93,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -125,7 +127,6 @@ import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
-import com.example.ui.components.VaultHoldActionDialog
 import com.example.ui.components.primaryColor
 import com.example.ui.components.secondaryColor
 import com.example.ui.i18n.AppStrings
@@ -155,6 +156,10 @@ fun KeysScreen(
     userSettings: UserSettings,
     expandedKeyIds: Set<String> = emptySet(),
     revealedKeyIds: Set<String> = emptySet(),
+    selectedKeyId: String? = null,
+    onSelectKeyForActions: (String?) -> Unit = {},
+    editRequestedKeyId: String? = null,
+    onConsumeEditRequest: () -> Unit = {},
     onToggleExpandKey: (String) -> Unit = {},
     onToggleRevealKey: (String) -> Unit = {},
     onCollapseAllKeys: () -> Unit = {},
@@ -239,34 +244,17 @@ fun KeysScreen(
 
     var showAddOrEditDialog by remember { mutableStateOf(false) }
     var editingKey by remember { mutableStateOf<VaultKeyEntry?>(null) }
-    var holdActionTargetKey by remember { mutableStateOf<VaultKeyEntry?>(null) }
 
-    holdActionTargetKey?.let { targetKey ->
-        val preset = remember(targetKey.appPresetId, targetKey.label) {
-            VaultAppPresets.resolveForEntry(targetKey)
-        }
-        VaultHoldActionDialog(
-            title = targetKey.label,
-            subtitle = if (preset.id == "custom") localizedKeyCategory(targetKey.category, isArabic) else {
-                if (isArabic) preset.nameAr else preset.nameEn
-            },
-            preset = preset,
-            isPinned = targetKey.isPinned,
-            isArabic = isArabic,
-            onPinToggle = {
-                onTogglePinKey(targetKey.id)
-            },
-            onEdit = {
-                editingKey = targetKey
+    LaunchedEffect(editRequestedKeyId, keys) {
+        val requestedId = editRequestedKeyId
+        if (requestedId != null) {
+            val match = keys.find { it.id == requestedId }
+            if (match != null) {
+                editingKey = match
                 showAddOrEditDialog = true
-            },
-            onDelete = {
-                onDeleteKey(targetKey.id)
-            },
-            onDismiss = {
-                holdActionTargetKey = null
             }
-        )
+            onConsumeEditRequest()
+        }
     }
 
     if (showAddOrEditDialog) {
@@ -337,8 +325,8 @@ fun KeysScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = if (isArabic) "اضغط مطولاً 0.5 ث على أي بطاقة للتعديل أو الحذف"
-                    else "Hold any card 0.5s to edit or delete",
+                    text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
+                    else "Hold any card to edit or delete from top bar",
                     color = colors.textMuted,
                     fontSize = typo.caption,
                     maxLines = 1,
@@ -354,6 +342,7 @@ fun KeysScreen(
                 containerColor = CyanNeon,
                 contentColor = Color(0xFF04202C),
                 onClick = {
+                    onSelectKeyForActions(null)
                     editingKey = null
                     showAddOrEditDialog = true
                 },
@@ -628,6 +617,7 @@ fun KeysScreen(
                     items(filteredItems, key = { it.first.id }) { (entry, analysis) ->
                         val isVisible = !isStealth && (entry.id in revealedKeyIds)
                         val isExpanded = entry.id in expandedKeyIds
+                        val isSelected = selectedKeyId == entry.id
                         Box(
                             modifier = Modifier.animateItem(
                                 placementSpec = spring(
@@ -641,12 +631,21 @@ fun KeysScreen(
                             analysis = analysis,
                             isVisible = isVisible,
                             isExpanded = isExpanded,
+                            isSelected = isSelected,
                             isStealth = isStealth,
                             isArabic = isArabic,
-                            onToggleExpand = { onToggleExpandKey(entry.id) },
+                            onToggleExpand = {
+                                if (selectedKeyId != null) {
+                                    onSelectKeyForActions(if (isSelected) null else entry.id)
+                                } else {
+                                    onToggleExpandKey(entry.id)
+                                }
+                            },
                             onToggleReveal = { toggleRevealWithStepUp(entry.id) },
                             onTogglePin = { onTogglePinKey(entry.id) },
-                            onHoldActions = { holdActionTargetKey = entry },
+                            onHoldActions = {
+                                onSelectKeyForActions(if (isSelected) null else entry.id)
+                            },
                             onCopyUsername = {
                                 if (entry.username.isNotBlank()) {
                                     copyToClipboard(
@@ -709,6 +708,7 @@ fun KeysScreen(
                 items(filteredItems, key = { it.first.id }) { (entry, analysis) ->
                     val isVisible = !isStealth && (entry.id in revealedKeyIds)
                     val isExpanded = entry.id in expandedKeyIds
+                    val isSelected = selectedKeyId == entry.id
                     Box(
                         modifier = Modifier.animateItem(
                             placementSpec = spring(
@@ -722,12 +722,21 @@ fun KeysScreen(
                             analysis = analysis,
                             isVisible = isVisible,
                             isExpanded = isExpanded,
+                            isSelected = isSelected,
                             isStealth = isStealth,
                             isArabic = isArabic,
-                            onToggleExpand = { onToggleExpandKey(entry.id) },
+                            onToggleExpand = {
+                                if (selectedKeyId != null) {
+                                    onSelectKeyForActions(if (isSelected) null else entry.id)
+                                } else {
+                                    onToggleExpandKey(entry.id)
+                                }
+                            },
                             onTogglePin = { onTogglePinKey(entry.id) },
                             onToggleReveal = { toggleRevealWithStepUp(entry.id) },
-                            onHoldActions = { holdActionTargetKey = entry },
+                            onHoldActions = {
+                                onSelectKeyForActions(if (isSelected) null else entry.id)
+                            },
                             onCopyUsername = {
                                 if (entry.username.isNotBlank()) {
                                     copyToClipboard(
@@ -789,6 +798,7 @@ private fun VaultKeyRowCard(
     analysis: PasswordAnalysis,
     isVisible: Boolean,
     isExpanded: Boolean,
+    isSelected: Boolean,
     isStealth: Boolean,
     isArabic: Boolean,
     onToggleExpand: () -> Unit,
@@ -848,10 +858,20 @@ private fun VaultKeyRowCard(
         }
     }
 
-    val borderCol = when {
-        holdAnim.value > 0.05f -> brandPrimary
-        entry.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
-        else -> colors.glassBorder
+    val borderCol by animateColorAsState(
+        targetValue = when {
+            isSelected -> brandPrimary
+            holdAnim.value > 0.05f -> brandPrimary
+            entry.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
+            else -> colors.glassBorder
+        },
+        animationSpec = tween(220),
+        label = "key_card_border"
+    )
+    val cardBackground = if (isSelected) {
+        brandPrimary.copy(alpha = if (colors.isDark) 0.14f else 0.08f).compositeOver(colors.glassCard)
+    } else {
+        colors.glassCard
     }
 
     GlassCard(
@@ -865,9 +885,13 @@ private fun VaultKeyRowCard(
             .testTag("vault_key_card_${preset.id}"),
         shape = RoundedCornerShape(18.dp),
         cornerRadius = 18.dp,
-        backgroundColor = colors.glassCard,
+        backgroundColor = cardBackground,
         borderColor = borderCol,
-        borderWidth = if (entry.isPinned || holdAnim.value > 0.05f) 1.35.dp else 1.dp,
+        borderWidth = when {
+            isSelected -> 1.85.dp
+            entry.isPinned || holdAnim.value > 0.05f -> 1.35.dp
+            else -> 1.dp
+        },
         breathingGlow = false
     ) {
         Column(
@@ -917,6 +941,18 @@ private fun VaultKeyRowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+
+                    AnimatedVisibility(visible = isSelected) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = if (isArabic) "محدد" else "Selected",
+                                tint = brandPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.width(8.dp))
 

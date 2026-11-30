@@ -130,6 +130,26 @@ object SessionMetaStore {
         metaPrefs(context).edit().putLong("last_cloud_sync_millis", millis).apply()
     }
 
+    fun hasCloudBiometricGate(context: Context, uid: String): Boolean {
+        if (uid.isBlank()) return false
+        return metaPrefs(context).contains("cloud_biometric_gate_$uid")
+    }
+
+    fun isCloudBiometricGateEnabled(context: Context, uid: String): Boolean {
+        if (uid.isBlank()) return false
+        return metaPrefs(context).getBoolean("cloud_biometric_gate_$uid", false)
+    }
+
+    fun setCloudBiometricGate(context: Context, uid: String, enabled: Boolean) {
+        if (uid.isBlank()) return
+        metaPrefs(context).edit().putBoolean("cloud_biometric_gate_$uid", enabled).apply()
+    }
+
+    fun clearCloudBiometricGate(context: Context, uid: String) {
+        if (uid.isBlank()) return
+        metaPrefs(context).edit().remove("cloud_biometric_gate_$uid").apply()
+    }
+
     fun getQuickAccountActive(context: Context): Boolean =
         metaPrefs(context).getBoolean("saved_quick_account_active", false)
 
@@ -247,6 +267,10 @@ class PreferencesManager(context: Context) {
             PrefsPersistenceMode.GUEST_LOCAL -> loadSettings(decryptSecrets = false)
             PrefsPersistenceMode.CLOUD_MEMORY -> UserSettings(
                 hasLocalAccount = true,
+                biometricEnabled = SessionMetaStore.isCloudBiometricGateEnabled(
+                    appContext,
+                    SessionMetaStore.getLastCloudUid(appContext)
+                ),
                 language = SessionMetaStore.readAuthUiLanguage(appContext),
                 themeMode = SessionMetaStore.readAuthUiThemeMode(appContext)
             )

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.view.WindowManager
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -22,6 +23,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,9 +53,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -108,20 +113,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import com.example.data.CcpAccountEntry
 import com.example.data.DebtType
+import com.example.data.HubVaultCodec
 import com.example.data.TransactionType
+import com.example.data.VaultAppPresets
+import com.example.data.VaultKeyEntry
 import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddTransactionDialog
 import com.example.ui.components.BackupRestoreDialog
 import com.example.ui.components.DynamicMoneyBag
 import com.example.ui.components.FadeToBlurLiquidGlassHost
 import com.example.ui.components.GlassBackground
+import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LocalEdgeFadeOuterPadding
 import com.example.ui.components.SalarySchedulerDialog
 import com.example.ui.components.ScreenshotProtectionDialog
 import com.example.ui.components.SidebarDrawer
+import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.VaultixLogoContainer
+import com.example.ui.components.primaryColor
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -160,6 +175,7 @@ fun MainAppScreen(
     val context = LocalContext.current
     val userSettings by viewModel.settings.collectAsState()
     val isAppLocked by viewModel.isAppLocked.collectAsState()
+    val isAwaitingUnknownCloudLockGate by viewModel.isAwaitingUnknownCloudLockGate.collectAsState()
     val googleAuthState by viewModel.googleAuthState.collectAsState()
     val savedAuthAccount by viewModel.savedAuthAccount.collectAsState()
     val authTransitionState by viewModel.authTransitionState.collectAsState()
@@ -227,6 +243,8 @@ fun MainAppScreen(
                     viewModel.disableBiometricsAndUnlock()
                 }
             )
+        } else if (isAwaitingUnknownCloudLockGate) {
+            GlassBackground(modifier = Modifier.fillMaxSize()) {}
         } else if (authTransitionState is AuthTransitionState.Active) {
             AuthTransitionLuxuryScreen(
                 state = authTransitionState as AuthTransitionState.Active,
@@ -537,6 +555,56 @@ private fun AuthenticatedVaultContent(
         scope.launch { drawerState.close() }
     }
 
+    // Contextual selection state for Keys & CCP screens (actions rendered in TopBar trailing slot)
+    var selectedKeyIdForActions by remember { mutableStateOf<String?>(null) }
+    var editRequestedKeyId by remember { mutableStateOf<String?>(null) }
+    var deleteConfirmTargetKey by remember { mutableStateOf<VaultKeyEntry?>(null) }
+
+    var selectedCcpIdForActions by remember { mutableStateOf<String?>(null) }
+    var editRequestedCcpId by remember { mutableStateOf<String?>(null) }
+    var deleteConfirmTargetCcp by remember { mutableStateOf<CcpAccountEntry?>(null) }
+
+    val parsedKeysForSelection = remember(userSettings.vaultKeysJson) {
+        HubVaultCodec.parseVaultKeys(userSettings.vaultKeysJson)
+    }
+    val parsedCcpsForSelection = remember(userSettings.ccpAccountsJson) {
+        HubVaultCodec.parseCcpAccounts(userSettings.ccpAccountsJson)
+    }
+    val selectedKeyEntry = remember(currentRoute, selectedKeyIdForActions, parsedKeysForSelection) {
+        if (currentRoute == "keys" && selectedKeyIdForActions != null) {
+            parsedKeysForSelection.find { it.id == selectedKeyIdForActions }
+        } else null
+    }
+    val selectedCcpEntry = remember(currentRoute, selectedCcpIdForActions, parsedCcpsForSelection) {
+        if (currentRoute == "ccps" && selectedCcpIdForActions != null) {
+            parsedCcpsForSelection.find { it.id == selectedCcpIdForActions }
+        } else null
+    }
+
+    LaunchedEffect(currentRoute, selectedKeyEntry, selectedCcpEntry) {
+        if (currentRoute != "keys" && selectedKeyIdForActions != null) {
+            selectedKeyIdForActions = null
+            editRequestedKeyId = null
+        } else if (currentRoute == "keys" && selectedKeyIdForActions != null && selectedKeyEntry == null) {
+            selectedKeyIdForActions = null
+        }
+        if (currentRoute != "ccps" && selectedCcpIdForActions != null) {
+            selectedCcpIdForActions = null
+            editRequestedCcpId = null
+        } else if (currentRoute == "ccps" && selectedCcpIdForActions != null && selectedCcpEntry == null) {
+            selectedCcpIdForActions = null
+        }
+    }
+
+    val hasContextualVaultActions =
+        (currentRoute == "keys" && selectedKeyEntry != null) ||
+            (currentRoute == "ccps" && selectedCcpEntry != null)
+
+    BackHandler(enabled = hasContextualVaultActions && !drawerState.isOpen) {
+        selectedKeyIdForActions = null
+        selectedCcpIdForActions = null
+    }
+
     // Dialog States
     var showAddTransactionDialog by remember { mutableStateOf(false) }
     var addTransactionType by remember { mutableStateOf(TransactionType.EXPENSE) }
@@ -653,6 +721,33 @@ private fun AuthenticatedVaultContent(
                                             onUpdateIndicatorClick = { viewModel.openUpdateDialogFromIndicator() },
                                             isStealthMode = userSettings.stealthMode,
                                             onToggleStealth = { viewModel.toggleStealthMode() },
+                                            hasContextualActions = hasContextualVaultActions,
+                                            onContextualEdit = {
+                                                when (currentRoute) {
+                                                    "keys" -> selectedKeyEntry?.let { entry ->
+                                                        editRequestedKeyId = entry.id
+                                                        selectedKeyIdForActions = null
+                                                    }
+                                                    "ccps" -> selectedCcpEntry?.let { acc ->
+                                                        editRequestedCcpId = acc.id
+                                                        selectedCcpIdForActions = null
+                                                    }
+                                                }
+                                            },
+                                            onContextualDelete = {
+                                                when (currentRoute) {
+                                                    "keys" -> selectedKeyEntry?.let { entry ->
+                                                        deleteConfirmTargetKey = entry
+                                                    }
+                                                    "ccps" -> selectedCcpEntry?.let { acc ->
+                                                        deleteConfirmTargetCcp = acc
+                                                    }
+                                                }
+                                            },
+                                            onClearContextualActions = {
+                                                selectedKeyIdForActions = null
+                                                selectedCcpIdForActions = null
+                                            },
                                             frameless = true
                                         )
                                     },
@@ -727,6 +822,10 @@ private fun AuthenticatedVaultContent(
                                     userSettings = userSettings,
                                     expandedKeyIds = expandedKeyIds,
                                     revealedKeyIds = revealedKeyIds,
+                                    selectedKeyId = selectedKeyIdForActions,
+                                    onSelectKeyForActions = { selectedKeyIdForActions = it },
+                                    editRequestedKeyId = editRequestedKeyId,
+                                    onConsumeEditRequest = { editRequestedKeyId = null },
                                     onToggleExpandKey = { viewModel.toggleKeyExpanded(it) },
                                     onToggleRevealKey = { viewModel.toggleKeyRevealed(it) },
                                     onCollapseAllKeys = { viewModel.collapseAllKeys() },
@@ -747,6 +846,10 @@ private fun AuthenticatedVaultContent(
                                     userSettings = userSettings,
                                     expandedCcpIds = expandedCcpIds,
                                     hiddenCcpIds = hiddenCcpIds,
+                                    selectedCcpId = selectedCcpIdForActions,
+                                    onSelectCcpForActions = { selectedCcpIdForActions = it },
+                                    editRequestedCcpId = editRequestedCcpId,
+                                    onConsumeEditRequest = { editRequestedCcpId = null },
                                     onToggleExpandCcp = { viewModel.toggleCcpExpanded(it) },
                                     onToggleHideCcp = { viewModel.toggleCcpHidden(it) },
                                     onCollapseAllCcps = { viewModel.collapseAllCcps() },
@@ -1270,6 +1373,46 @@ private fun AuthenticatedVaultContent(
                     }
                 )
             }
+            deleteConfirmTargetKey?.let { targetKey ->
+                val preset = remember(targetKey.appPresetId, targetKey.label) {
+                    VaultAppPresets.resolveForEntry(targetKey)
+                }
+                ContextualVaultItemDeleteDialog(
+                    title = targetKey.label,
+                    subtitle = if (preset.id == "custom") targetKey.category else if (isArabic) preset.nameAr else preset.nameEn,
+                    preset = preset,
+                    isArabic = isArabic,
+                    onConfirmDelete = {
+                        viewModel.deleteVaultKey(targetKey.id)
+                        deleteConfirmTargetKey = null
+                        selectedKeyIdForActions = null
+                    },
+                    onDismiss = { deleteConfirmTargetKey = null }
+                )
+            }
+
+            deleteConfirmTargetCcp?.let { targetAcc ->
+                val preset = remember(targetAcc.appPresetId, targetAcc.displayFullName, targetAcc.agencyNote) {
+                    VaultAppPresets.resolveForCcpEntry(targetAcc)
+                }
+                ContextualVaultItemDeleteDialog(
+                    title = targetAcc.displayFullName,
+                    subtitle = buildString {
+                        append(if (isArabic) preset.nameAr else preset.nameEn)
+                        if (targetAcc.ccpNumber.isNotBlank()) {
+                            append(" • ${targetAcc.ccpNumber}")
+                        }
+                    },
+                    preset = preset,
+                    isArabic = isArabic,
+                    onConfirmDelete = {
+                        viewModel.deleteCcpAccount(targetAcc.id)
+                        deleteConfirmTargetCcp = null
+                        selectedCcpIdForActions = null
+                    },
+                    onDismiss = { deleteConfirmTargetCcp = null }
+                )
+            }
     }
 }
 
@@ -1287,6 +1430,10 @@ fun MainTopAppBar(
     onUpdateIndicatorClick: () -> Unit = {},
     isStealthMode: Boolean = false,
     onToggleStealth: () -> Unit = {},
+    hasContextualActions: Boolean = false,
+    onContextualEdit: () -> Unit = {},
+    onContextualDelete: () -> Unit = {},
+    onClearContextualActions: () -> Unit = {},
     canGoBack: Boolean = false,
     onBackClick: () -> Unit = {},
     frameless: Boolean = false
@@ -1410,94 +1557,337 @@ fun MainTopAppBar(
 
             Spacer(modifier = Modifier.width(dimens.spacingSm))
 
-            if (showMoneyBag) {
-                DynamicMoneyBag(
-                    totalBalance = totalBalance,
-                    onClick = onOpenInsights,
-                    size = (dimens.buttonHeight - 4.dp).coerceAtLeast(44.dp)
-                )
+            AnimatedContent(
+                targetState = hasContextualActions,
+                transitionSpec = {
+                    (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.84f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
+                        (fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                            scaleOut(targetScale = 0.84f, animationSpec = tween(150, easing = FastOutSlowInEasing)))
+                },
+                label = "top_bar_trailing_actions"
+            ) { showContextual ->
+                if (showContextual) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        val editDesc = if (isArabic) "تعديل العنصر المحدد" else "Edit selected item"
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(bounded = false, radius = 24.dp, color = CyanNeon),
+                                    role = Role.Button,
+                                    onClickLabel = editDesc,
+                                    onClick = onContextualEdit
+                                )
+                                .testTag("top_bar_contextual_edit_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(CyanNeon.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
+                                    .border(
+                                        width = 1.dp,
+                                        color = CyanNeon.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = editDesc,
+                                    tint = if (colors.isDark) CyanNeon else colors.primaryNeon,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
 
-                Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
-            }
+                        val deleteDesc = if (isArabic) "حذف العنصر المحدد" else "Delete selected item"
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(bounded = false, radius = 24.dp, color = RoseNeon),
+                                    role = Role.Button,
+                                    onClickLabel = deleteDesc,
+                                    onClick = onContextualDelete
+                                )
+                                .testTag("top_bar_contextual_delete_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(RoseNeon.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
+                                    .border(
+                                        width = 1.dp,
+                                        color = RoseNeon.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = deleteDesc,
+                                    tint = RoseNeon,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
 
-            AnimatedVisibility(
-                visible = updateUiState.hasVisibleTopIndicator,
-                enter = fadeIn(tween(260)) + scaleIn(initialScale = 0.72f, animationSpec = tween(280)) + expandHorizontally(),
-                exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.72f, animationSpec = tween(200)) + shrinkHorizontally()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LuxuriousUpdateArrowButton(
-                        state = updateUiState,
-                        onClick = onUpdateIndicatorClick
-                    )
-                    Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
+                        val clearDesc = if (isArabic) "إلغاء التحديد" else "Clear selection"
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(bounded = false, radius = 24.dp, color = colors.textMuted),
+                                    role = Role.Button,
+                                    onClickLabel = clearDesc,
+                                    onClick = onClearContextualActions
+                                )
+                                .testTag("top_bar_contextual_close_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.glassSurface.copy(alpha = 0.85f))
+                                    .border(1.dp, colors.glassBorderSubtle, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = clearDesc,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showMoneyBag) {
+                            DynamicMoneyBag(
+                                totalBalance = totalBalance,
+                                onClick = onOpenInsights,
+                                size = (dimens.buttonHeight - 4.dp).coerceAtLeast(44.dp)
+                            )
+
+                            Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
+                        }
+
+                        AnimatedVisibility(
+                            visible = updateUiState.hasVisibleTopIndicator,
+                            enter = fadeIn(tween(260)) + scaleIn(initialScale = 0.72f, animationSpec = tween(280)) + expandHorizontally(),
+                            exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.72f, animationSpec = tween(200)) + shrinkHorizontally()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LuxuriousUpdateArrowButton(
+                                    state = updateUiState,
+                                    onClick = onUpdateIndicatorClick
+                                )
+                                Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
+                            }
+                        }
+
+                        if (showScreenshotShield) {
+                            ScreenshotShieldTopButton(
+                                isProtected = isScreenshotProtected,
+                                onClick = onShieldClick
+                            )
+
+                            Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
+                        }
+
+                        // Stealth Mode / Privacy Toggle Action Button (min touch target 48dp)
+                        if (frameless) {
+                            val stealthDesc = if (isArabic) "تبديل وضع التخفي" else "Stealth Mode Toggle"
+                            Box(
+                                modifier = Modifier
+                                    .size(navButtonSize)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (isStealthMode) {
+                                            Modifier.background(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        colors.primaryNeon.copy(alpha = 0.24f),
+                                                        Color.Transparent
+                                                    )
+                                                )
+                                            )
+                                        } else Modifier
+                                    )
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = false, radius = 24.dp, color = colors.primaryNeon),
+                                        role = Role.Button,
+                                        onClickLabel = stealthDesc,
+                                        onClick = onToggleStealth
+                                    )
+                                    .testTag("top_bar_stealth_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isStealthMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = stealthDesc,
+                                    tint = if (isStealthMode) colors.primaryNeon else colors.textPrimary.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(dimens.iconSizeMd)
+                                )
+                            }
+                        } else {
+                            GlassCard(
+                                modifier = Modifier.size(navButtonSize),
+                                shape = RoundedCornerShape(dimens.cornerRadiusMd),
+                                backgroundColor = if (isStealthMode) {
+                                    colors.primaryNeon.copy(alpha = 0.22f).compositeOver(colors.glassCard.copy(alpha = 1f))
+                                } else {
+                                    colors.glassCard.copy(alpha = 1f)
+                                },
+                                breathingGlow = false,
+                                onClick = onToggleStealth
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isStealthMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (isArabic) "تبديل وضع التخفي" else "Stealth Mode Toggle",
+                                        tint = if (isStealthMode) colors.primaryNeon else colors.textSecondary,
+                                        modifier = Modifier.size(dimens.iconSizeMd - 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+}
 
-            if (showScreenshotShield) {
-                ScreenshotShieldTopButton(
-                    isProtected = isScreenshotProtected,
-                    onClick = onShieldClick
-                )
+@Composable
+private fun ContextualVaultItemDeleteDialog(
+    title: String,
+    subtitle: String,
+    preset: com.example.data.VaultAppPreset,
+    isArabic: Boolean,
+    onConfirmDelete: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LiquidGlassTheme.colors
+    val primary = preset.primaryColor()
+    val isScreenshotProtected = LocalScreenshotProtection.current
 
-                Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
-            }
-
-            // Stealth Mode / Privacy Toggle Action Button (min touch target 48dp)
-            if (frameless) {
-                val stealthDesc = if (isArabic) "تبديل وضع التخفي" else "Stealth Mode Toggle"
-                Box(
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
+        )
+    ) {
+        CompositionLocalProvider(
+            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlassCard(
                     modifier = Modifier
-                        .size(navButtonSize)
-                        .clip(CircleShape)
-                        .then(
-                            if (isStealthMode) {
-                                Modifier.background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            colors.primaryNeon.copy(alpha = 0.24f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                            } else Modifier
-                        )
+                        .widthIn(max = 400.dp)
+                        .fillMaxWidth()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = false, radius = 24.dp, color = colors.primaryNeon),
-                            role = Role.Button,
-                            onClickLabel = stealthDesc,
-                            onClick = onToggleStealth
+                            indication = null,
+                            onClick = {}
                         )
-                        .testTag("top_bar_stealth_button"),
-                    contentAlignment = Alignment.Center
+                        .testTag("contextual_vault_delete_dialog"),
+                    shape = RoundedCornerShape(24.dp),
+                    backgroundColor = colors.dialogBackground,
+                    borderColor = RoseNeon.copy(alpha = 0.55f)
                 ) {
-                    Icon(
-                        imageVector = if (isStealthMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = stealthDesc,
-                        tint = if (isStealthMode) colors.primaryNeon else colors.textPrimary.copy(alpha = 0.85f),
-                        modifier = Modifier.size(dimens.iconSizeMd)
-                    )
-                }
-            } else {
-                GlassCard(
-                    modifier = Modifier.size(navButtonSize),
-                    shape = RoundedCornerShape(dimens.cornerRadiusMd),
-                    backgroundColor = if (isStealthMode) {
-                        colors.primaryNeon.copy(alpha = 0.22f).compositeOver(colors.glassCard.copy(alpha = 1f))
-                    } else {
-                        colors.glassCard.copy(alpha = 1f)
-                    },
-                    breathingGlow = false,
-                    onClick = onToggleStealth
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isStealthMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = if (isArabic) "تبديل وضع التخفي" else "Stealth Mode Toggle",
-                            tint = if (isStealthMode) colors.primaryNeon else colors.textSecondary,
-                            modifier = Modifier.size(dimens.iconSizeMd - 2.dp)
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            VaultAppEmblemBadge(preset = preset, size = 44.dp, isArabic = isArabic)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    color = colors.textPrimary,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(
+                                        text = subtitle,
+                                        color = primary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Text(
+                            text = if (isArabic) "هل أنت متأكد من حذف \"$title\" نهائياً؟"
+                            else "Permanently delete \"$title\"?",
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GlassButton(
+                                text = if (isArabic) "إلغاء" else "Cancel",
+                                containerColor = colors.textMuted.copy(alpha = 0.24f),
+                                contentColor = colors.textPrimary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("contextual_delete_cancel_button"),
+                                onClick = onDismiss
+                            )
+                            GlassButton(
+                                text = if (isArabic) "تأكيد الحذف" else "Delete",
+                                containerColor = RoseNeon,
+                                contentColor = Color.White,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("contextual_delete_confirm_button"),
+                                onClick = onConfirmDelete
+                            )
+                        }
                     }
                 }
             }
