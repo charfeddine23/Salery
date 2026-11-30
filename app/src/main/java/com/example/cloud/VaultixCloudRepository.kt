@@ -377,7 +377,12 @@ class VaultixCloudRepository(
                     put("updatedAt", FieldValue.serverTimestamp())
                 }
                 if (docId in existingDebtIds) {
-                    pendingOps.add(BatchOp.Update(debtRef, mutableFields))
+                    val updateFields = if (debt.paidDateMillis == null || debt.paidDateMillis < 0L) {
+                        mutableFields + ("paidDateMillis" to FieldValue.delete())
+                    } else {
+                        mutableFields
+                    }
+                    pendingOps.add(BatchOp.Update(debtRef, updateFields))
                 } else {
                     pendingOps.add(
                         BatchOp.Set(

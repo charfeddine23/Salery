@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +78,8 @@ fun DebtScreen(
     onPayDebtNow: (DebtEntity) -> Unit,
     onDeleteDebt: (DebtEntity) -> Unit,
     onClearSettledDebts: () -> Unit,
+    highlightedDebtId: Long? = null,
+    onConsumeHighlightedDebt: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
@@ -91,6 +95,8 @@ fun DebtScreen(
     var sortMode by remember { mutableStateOf(DebtSortMode.SOONEST) }
     var searchQuery by remember { mutableStateOf("") }
     var expandedDebtIds by remember { mutableStateOf(setOf<Long>()) }
+    val phoneListState = rememberLazyListState()
+    val tabletRightListState = rememberLazyListState()
 
     // Dialog States
     var partialPaymentDebt by remember { mutableStateOf<DebtEntity?>(null) }
@@ -181,6 +187,34 @@ fun DebtScreen(
 
     val hasActiveFilterOrSearch = searchQuery.isNotBlank() || effectiveFilter != DebtStatusFilter.ALL
 
+    LaunchedEffect(highlightedDebtId, debts) {
+        val targetId = highlightedDebtId ?: return@LaunchedEffect
+        val targetDebt = debts.firstOrNull { it.id == targetId } ?: return@LaunchedEffect
+        activeTab = targetDebt.type
+        statusFilter = DebtStatusFilter.ALL
+        searchQuery = ""
+        expandedDebtIds = expandedDebtIds + targetDebt.id
+        val sortedForTarget = debts
+            .filter { it.type == targetDebt.type }
+            .let { list ->
+                when (sortMode) {
+                    DebtSortMode.SOONEST -> list.sortedWith(compareBy<DebtEntity> { it.isPaid }.thenBy { it.dueDateMillis })
+                    DebtSortMode.HIGHEST -> list.sortedWith(compareBy<DebtEntity> { it.isPaid }.thenByDescending { it.remainingAmount })
+                    DebtSortMode.RECENT -> list.sortedWith(compareBy<DebtEntity> { it.isPaid }.thenByDescending { it.createdDateMillis })
+                }
+            }
+        val idxInTab = sortedForTarget.indexOfFirst { it.id == targetDebt.id }
+        if (idxInTab >= 0) {
+            kotlinx.coroutines.delay(90L)
+            if (layoutInfo.columns >= 2) {
+                tabletRightListState.animateScrollToItem(idxInTab + 2)
+            } else {
+                phoneListState.animateScrollToItem(idxInTab + 3)
+            }
+        }
+        onConsumeHighlightedDebt()
+    }
+
     if (layoutInfo.columns >= 2) {
         // Adaptive 2-column layout for Tablets & Landscape
         Row(
@@ -224,6 +258,7 @@ fun DebtScreen(
             }
 
             LazyColumn(
+                state = tabletRightListState,
                 modifier = Modifier
                     .weight(1.08f)
                     .fillMaxHeight(),
@@ -295,6 +330,7 @@ fun DebtScreen(
     } else {
         // Single-column smooth vertical flow for Phones
         LazyColumn(
+            state = phoneListState,
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = dimens.screenPaddingH),

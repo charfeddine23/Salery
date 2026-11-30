@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
@@ -168,9 +169,20 @@ import com.example.update.AppUpdateManager
 import com.example.update.AppUpdateUiState
 import com.example.update.hasVisibleTopIndicator
 
+private enum class AppRootStage {
+    LOCKED,
+    AWAITING_LOCK_GATE,
+    AUTH_TRANSITION,
+    AUTH_WELCOME,
+    RESTORING_CLOUD,
+    AUTHENTICATED_VAULT
+}
+
 @Composable
 fun MainAppScreen(
-    viewModel: VaultixViewModel
+    viewModel: VaultixViewModel,
+    launchIntent: Intent? = null,
+    onConsumeLaunchIntent: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val userSettings by viewModel.settings.collectAsState()
@@ -180,6 +192,7 @@ fun MainAppScreen(
     val savedAuthAccount by viewModel.savedAuthAccount.collectAsState()
     val authTransitionState by viewModel.authTransitionState.collectAsState()
     val isRestoringCloudSession by viewModel.isRestoringCloudSession.collectAsState()
+    val isInitialCloudLaunchSyncPending by viewModel.isInitialCloudLaunchSyncPending.collectAsState()
     val activeVaultSessionKey by viewModel.activeVaultSessionKey.collectAsState()
 
     val isArabic = userSettings.language == "ar"
@@ -227,6 +240,15 @@ fun MainAppScreen(
         }
     }
 
+    val rootStage = when {
+        isAppLocked -> AppRootStage.LOCKED
+        isAwaitingUnknownCloudLockGate -> AppRootStage.AWAITING_LOCK_GATE
+        authTransitionState is AuthTransitionState.Active -> AppRootStage.AUTH_TRANSITION
+        !userSettings.hasLocalAccount -> AppRootStage.AUTH_WELCOME
+        isRestoringCloudSession || isInitialCloudLaunchSyncPending -> AppRootStage.RESTORING_CLOUD
+        else -> AppRootStage.AUTHENTICATED_VAULT
+    }
+
     CompositionLocalProvider(
         LocalStrings provides activeStrings,
         LocalLayoutDirection provides layoutDirection,
@@ -234,68 +256,94 @@ fun MainAppScreen(
         LocalBreathingGlowEnabled provides userSettings.breathingGlowEnabled,
         LocalScreenshotProtection provides isScreenshotProtected
     ) {
-        if (isAppLocked) {
-            LockScreen(
-                onBiometricUnlock = {
-                    viewModel.unlockAppByBiometrics()
-                },
-                onFallbackDisableLock = {
-                    viewModel.disableBiometricsAndUnlock()
+        AnimatedContent(
+            targetState = rootStage,
+            transitionSpec = {
+                (fadeIn(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)))
+                    .togetherWith(
+                        fadeOut(tween(durationMillis = 190, easing = FastOutSlowInEasing))
+                    )
+            },
+            label = "app_root_stage_transition"
+        ) { stage ->
+            when (stage) {
+                AppRootStage.LOCKED -> {
+                    LockScreen(
+                        onBiometricUnlock = {
+                            viewModel.unlockAppByBiometrics()
+                        },
+                        onFallbackDisableLock = {
+                            viewModel.disableBiometricsAndUnlock()
+                        }
+                    )
                 }
-            )
-        } else if (isAwaitingUnknownCloudLockGate) {
-            GlassBackground(modifier = Modifier.fillMaxSize()) {}
-        } else if (authTransitionState is AuthTransitionState.Active) {
-            AuthTransitionLuxuryScreen(
-                state = authTransitionState as AuthTransitionState.Active,
-                isArabic = activeStrings is ArabicStrings
-            )
-        } else if (!userSettings.hasLocalAccount) {
-            LaunchedEffect(Unit) {
-                viewModel.attemptSilentGoogleSignIn(context)
-            }
-            val isAuthDarkTheme = when (userSettings.themeMode) {
-                "DARK" -> true
-                "LIGHT" -> false
-                else -> isSystemInDarkTheme()
-            }
-            AuthWelcomeScreen(
-                isArabic = activeStrings is ArabicStrings,
-                isDarkTheme = isAuthDarkTheme,
-                googleAuthState = googleAuthState,
-                savedAccount = savedAuthAccount,
-                onToggleLanguage = { lang -> viewModel.setLanguage(lang) },
-                onToggleTheme = {
-                    viewModel.setThemeMode(if (isAuthDarkTheme) "LIGHT" else "DARK")
-                },
-                onGoogleSignIn = { viewModel.signInWithGoogle(context) },
-                onEmailSignIn = { email, password ->
-                    viewModel.signInWithEmailAccount(context, email, password)
-                },
-                onEmailSignUp = { firstName, lastName, username, email, password ->
-                    viewModel.signUpWithEmailAccount(context, firstName, lastName, username, email, password)
-                },
-                onSendPasswordReset = { email, onResult ->
-                    viewModel.sendPasswordResetEmail(context, email, onResult)
-                },
-                onClearAuthError = { viewModel.clearAuthError() },
-                onContinueSignedInGoogle = { viewModel.continueWithSignedInGoogleAccount() },
-                onGoogleSignOut = { viewModel.signOutGoogleAccount(context, clearQuickResume = true) },
-                onCreateGuestAccount = { guestUsername ->
-                    viewModel.activateLocalAccount(username = guestUsername)
+                AppRootStage.AWAITING_LOCK_GATE -> {
+                    GlassBackground(modifier = Modifier.fillMaxSize()) {}
                 }
-            )
-        } else if (isRestoringCloudSession) {
-            CloudSessionRestoringScreen(isArabic = isArabic)
-        } else {
-            androidx.compose.runtime.key(activeVaultSessionKey) {
-                AuthenticatedVaultContent(
-                    viewModel = viewModel,
-                    userSettings = userSettings,
-                    googleAuthState = googleAuthState,
-                    isArabic = isArabic,
-                    layoutDirection = layoutDirection
-                )
+                AppRootStage.AUTH_TRANSITION -> {
+                    val activeTransition = authTransitionState as? AuthTransitionState.Active
+                    if (activeTransition != null) {
+                        AuthTransitionLuxuryScreen(
+                            state = activeTransition,
+                            isArabic = activeStrings is ArabicStrings
+                        )
+                    } else {
+                        GlassBackground(modifier = Modifier.fillMaxSize()) {}
+                    }
+                }
+                AppRootStage.AUTH_WELCOME -> {
+                    LaunchedEffect(Unit) {
+                        viewModel.attemptSilentGoogleSignIn(context)
+                    }
+                    val isAuthDarkTheme = when (userSettings.themeMode) {
+                        "DARK" -> true
+                        "LIGHT" -> false
+                        else -> isSystemInDarkTheme()
+                    }
+                    AuthWelcomeScreen(
+                        isArabic = activeStrings is ArabicStrings,
+                        isDarkTheme = isAuthDarkTheme,
+                        googleAuthState = googleAuthState,
+                        savedAccount = savedAuthAccount,
+                        onToggleLanguage = { lang -> viewModel.setLanguage(lang) },
+                        onToggleTheme = {
+                            viewModel.setThemeMode(if (isAuthDarkTheme) "LIGHT" else "DARK")
+                        },
+                        onGoogleSignIn = { viewModel.signInWithGoogle(context) },
+                        onEmailSignIn = { email, password ->
+                            viewModel.signInWithEmailAccount(context, email, password)
+                        },
+                        onEmailSignUp = { firstName, lastName, username, email, password ->
+                            viewModel.signUpWithEmailAccount(context, firstName, lastName, username, email, password)
+                        },
+                        onSendPasswordReset = { email, onResult ->
+                            viewModel.sendPasswordResetEmail(context, email, onResult)
+                        },
+                        onClearAuthError = { viewModel.clearAuthError() },
+                        onContinueSignedInGoogle = { viewModel.continueWithSignedInGoogleAccount() },
+                        onGoogleSignOut = { viewModel.signOutGoogleAccount(context, clearQuickResume = true) },
+                        onCreateGuestAccount = { guestUsername ->
+                            viewModel.activateLocalAccount(username = guestUsername)
+                        }
+                    )
+                }
+                AppRootStage.RESTORING_CLOUD -> {
+                    CloudSessionRestoringScreen(isArabic = isArabic)
+                }
+                AppRootStage.AUTHENTICATED_VAULT -> {
+                    androidx.compose.runtime.key(activeVaultSessionKey) {
+                        AuthenticatedVaultContent(
+                            viewModel = viewModel,
+                            userSettings = userSettings,
+                            googleAuthState = googleAuthState,
+                            isArabic = isArabic,
+                            layoutDirection = layoutDirection,
+                            launchIntent = launchIntent,
+                            onConsumeLaunchIntent = onConsumeLaunchIntent
+                        )
+                    }
+                }
             }
         }
     }
@@ -365,7 +413,9 @@ private fun AuthenticatedVaultContent(
     userSettings: com.example.data.UserSettings,
     googleAuthState: com.example.cloud.GoogleAuthUiState,
     isArabic: Boolean,
-    layoutDirection: LayoutDirection
+    layoutDirection: LayoutDirection,
+    launchIntent: Intent? = null,
+    onConsumeLaunchIntent: () -> Unit = {}
 ) {
     val activeStrings = AppStrings.current
     val context = LocalContext.current
@@ -512,8 +562,20 @@ private fun AuthenticatedVaultContent(
 
     // Active route (hubRoutes = 4-page bottom banner outside cards; cardInnerRoutes = inside Classic Blue card)
     var currentRoute by remember { mutableStateOf("cards") }
+    var highlightedDebtId by remember { mutableStateOf<Long?>(null) }
     var routeBeforeSettings by remember { mutableStateOf("cards") }
     var editingGoldHoldingForRoute by remember { mutableStateOf<com.example.market.GoldAssetHolding?>(null) }
+
+    LaunchedEffect(launchIntent) {
+        val intent = launchIntent ?: return@LaunchedEffect
+        val navTarget = intent.getStringExtra("NAVIGATE_TO")
+        if (navTarget == "DEBTS") {
+            val targetDebtId = intent.getLongExtra("HIGHLIGHT_DEBT_ID", -1L).takeIf { it > 0L }
+            currentRoute = "debts"
+            highlightedDebtId = targetDebtId
+            onConsumeLaunchIntent()
+        }
+    }
     val hubRoutes = listOf("cards", "keys", "ccps", "square")
     val isOnHubTabs = currentRoute in hubRoutes
     val cardInnerRoutes = listOf("dashboard_details", "income", "expenses", "debts", "baridimob_sync", "insights", "assets_vault", "gold_asset_editor")
@@ -792,7 +854,18 @@ private fun AuthenticatedVaultContent(
                                                     .adaptiveContentWidth(dimens.contentMaxWidth),
                                                 contentAlignment = Alignment.TopCenter
                                             ) {
-                            when (currentRoute) {
+                            AnimatedContent(
+                                targetState = currentRoute,
+                                transitionSpec = {
+                                    (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                                        scaleIn(initialScale = 0.988f, animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)))
+                                        .togetherWith(
+                                            fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
+                                        )
+                                },
+                                label = "vault_route_transition"
+                            ) { activeRoute ->
+                                when (activeRoute) {
                                 "cards" -> CardsHubScreen(
                                     summary = summary,
                                     userSettings = userSettings,
@@ -1167,7 +1240,9 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onPayDebtNow = { viewModel.markDebtAsPaid(it) },
                                     onDeleteDebt = { viewModel.deleteDebt(it) },
-                                    onClearSettledDebts = { viewModel.clearSettledDebts() }
+                                    onClearSettledDebts = { viewModel.clearSettledDebts() },
+                                    highlightedDebtId = highlightedDebtId,
+                                    onConsumeHighlightedDebt = { highlightedDebtId = null }
                                 )
                                 "insights" -> FinancialInsightsScreen(
                                     summary = summary,
@@ -1240,7 +1315,8 @@ private fun AuthenticatedVaultContent(
                                         viewModel.upsertGoldHolding(karat, grams, label, existingId)
                                     }
                                 )
-                                            }
+                                }
+                            }
                                         }
                                     }
                                 }

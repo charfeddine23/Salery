@@ -319,6 +319,11 @@ class PreferencesManager(context: Context) {
         persistenceMode = PrefsPersistenceMode.CLOUD_MEMORY
         secretsWarmed = true
         preservedEncryptedBlobs = emptyMap()
+        SessionMetaStore.writeAuthUiPreferences(
+            context = appContext,
+            language = initialSettings.language,
+            themeMode = initialSettings.themeMode
+        )
         _settingsFlow.value = initialSettings
     }
 
@@ -533,8 +538,17 @@ class PreferencesManager(context: Context) {
                 writeGuestSettings(finalUpdated)
             }
             PrefsPersistenceMode.CLOUD_MEMORY -> {
-                // Strictly in-memory: Cloud accounts never persist user settings to local SharedPreferences.
-                val finalUpdated = transform(_settingsFlow.value)
+                // Strictly in-memory: Cloud accounts never persist vault settings locally,
+                // only mirror non-sensitive UI language/theme for background notifications & lock screen.
+                val prev = _settingsFlow.value
+                val finalUpdated = transform(prev)
+                if (finalUpdated.language != prev.language || finalUpdated.themeMode != prev.themeMode) {
+                    SessionMetaStore.writeAuthUiPreferences(
+                        context = appContext,
+                        language = finalUpdated.language,
+                        themeMode = finalUpdated.themeMode
+                    )
+                }
                 _settingsFlow.value = finalUpdated
             }
             PrefsPersistenceMode.SIGNED_OUT -> {

@@ -318,14 +318,14 @@ class AlgPosteSmsReceiver : BroadcastReceiver() {
             }) + taxNote
 
             val publicNotification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(if (isArabic) "بريد الجزائر" else "ALG Poste")
                 .setContentText(if (isArabic) "تم رصد حركة مالية جديدة — افتح التطبيق للمراجعة" else "New financial activity detected — open app to review")
                 .setAutoCancel(true)
                 .build()
 
             val notification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(title)
                 .setContentText(bodyText)
                 .setStyle(NotificationCompat.BigTextStyle().bigText("$bodyText\n${suggestion.rawBody}"))
@@ -372,14 +372,14 @@ class AlgPosteSmsReceiver : BroadcastReceiver() {
             val summary = if (isArabic) caughtTax.explanationAr else caughtTax.explanationEn
 
             val publicNotification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(if (isArabic) "تنبيه بريد الجزائر" else "ALG Poste Alert")
                 .setContentText(if (isArabic) "تم رصد رسوم أو فارق رصيد — افتح التطبيق للتفاصيل" else "Fee or balance discrepancy detected — open app for details")
                 .setAutoCancel(true)
                 .build()
 
             val notification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(title)
                 .setContentText(summary)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
@@ -420,14 +420,14 @@ class AlgPosteSmsReceiver : BroadcastReceiver() {
             val summary = if (isArabic) failedEntry.explanationAr else failedEntry.explanationEn
 
             val publicNotification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(if (isArabic) "تحديث بريد الجزائر" else "ALG Poste Update")
                 .setContentText(if (isArabic) "تم رصد عملية مسترجعة — افتح التطبيق للتفاصيل" else "Reversed transaction detected — open app for details")
                 .setAutoCancel(true)
                 .build()
 
             val notification = NotificationCompat.Builder(context, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_vaultix)
                 .setContentTitle(title)
                 .setContentText(summary)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(summary))

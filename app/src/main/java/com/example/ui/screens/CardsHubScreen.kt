@@ -8,10 +8,14 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -679,21 +683,10 @@ fun CardsHubScreen(
             itemsIndexed(
                 items = (0 until skeletonCount).toList(),
                 key = { _, idx -> "cloud_card_skeleton_$idx" }
-            ) { _, _ ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(210.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            if (isDark) colors.glassCard.copy(alpha = 0.55f)
-                            else Color.White.copy(alpha = 0.72f)
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = colors.glassBorderSubtle.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(22.dp)
-                        )
+            ) { idx, _ ->
+                CloudCardShimmerPlaceholder(
+                    isDark = isDark,
+                    index = idx
                 )
             }
         } else if (!isReorderMode && layoutInfo.columns >= 2) {
@@ -856,6 +849,125 @@ fun CardsHubScreen(
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             cardsBody()
+        }
+    }
+}
+
+@Composable
+private fun CloudCardShimmerPlaceholder(
+    isDark: Boolean,
+    index: Int
+) {
+    val colors = LiquidGlassTheme.colors
+    val infinite = rememberInfiniteTransition(label = "card_shimmer_$index")
+    val shimmerProgress by infinite.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "card_shimmer_sweep_$index"
+    )
+    val baseColor = if (isDark) colors.glassCard.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.85f)
+    val highlightColor = if (isDark) CyanNeon.copy(alpha = 0.14f) else Color(0xFFE0F2FE).copy(alpha = 0.85f)
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(baseColor, highlightColor, baseColor),
+        start = Offset((shimmerProgress - 0.35f) * 900f, 0f),
+        end = Offset((shimmerProgress + 0.35f) * 900f, 520f)
+    )
+    val barBrush = Brush.horizontalGradient(
+        colors = listOf(
+            colors.textMuted.copy(alpha = 0.14f),
+            colors.primaryNeon.copy(alpha = 0.22f),
+            colors.textMuted.copy(alpha = 0.14f)
+        )
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 560.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(156.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(barBrush)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(210.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(shimmerBrush)
+                .border(
+                    width = 1.dp,
+                    color = colors.glassBorderSubtle.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(22.dp)
+                )
+                .padding(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(104.dp)
+                            .height(22.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(barBrush)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(width = 46.dp, height = 28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(barBrush)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 30.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barBrush)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(16.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(barBrush)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(118.dp)
+                                .height(13.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(barBrush)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(54.dp)
+                                .height(13.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(barBrush)
+                        )
+                    }
+                }
+            }
         }
     }
 }
