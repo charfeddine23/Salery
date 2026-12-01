@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,32 +25,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
-import com.example.ui.components.AddTransactionDialog
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxDateGroupHeader
-import com.example.ui.components.lux.LuxSearchBar
-import com.example.ui.components.lux.LuxSwipeableTransactionRow
-import com.example.ui.components.lux.LuxUndoDeleteBar
-import com.example.ui.components.lux.groupTransactionsByTimeBucket
 import com.example.ui.i18n.AppStrings
-import com.example.ui.i18n.ArabicStrings
-import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.StringsBundle
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
@@ -60,7 +48,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,30 +55,16 @@ fun IncomeScreen(
     transactions: List<TransactionEntity>,
     onAddIncomeClick: () -> Unit,
     onDeleteTransaction: (TransactionEntity) -> Unit,
-    onUpdateTransaction: (TransactionEntity) -> Unit = {},
-    onRestoreTransaction: (TransactionEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
-    val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors
-    val isStealth = LocalStealthMode.current
-    val isLux = LocalLuxDesignEnabled.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
-    var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
-    var recentlyDeletedTx by remember { mutableStateOf<TransactionEntity?>(null) }
-
-    LaunchedEffect(recentlyDeletedTx?.id) {
-        if (recentlyDeletedTx != null) {
-            kotlinx.coroutines.delay(4500L)
-            recentlyDeletedTx = null
-        }
-    }
 
     val incomeList = transactions.filter { it.type == TransactionType.INCOME }
     val totalIncome = incomeList.sumOf { it.amount }
@@ -105,150 +78,19 @@ fun IncomeScreen(
 
     val availableCategories = listOf("salary", "freelance", "investment", "gift", "other")
 
-    Box(modifier = modifier.fillMaxSize()) {
-        if (layoutInfo.columns >= 2) {
-            // Adaptive 2-column layout for tablets and landscape
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = dimens.screenPaddingH),
-                horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
-            ) {
-                // Left Column: Total Income Hero Card + Category Filters
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .fillMaxHeight(),
-                    contentPadding = edgeFadeVerticalContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-                ) {
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
-
-                    item {
-                        TotalIncomeHeroCard(
-                            totalIncome = totalIncome,
-                            strings = strings,
-                            dimens = dimens,
-                            typo = typo,
-                            onAddIncomeClick = onAddIncomeClick
-                        )
-                    }
-
-                    item {
-                        Text(
-                            text = strings.category,
-                            color = colors.textPrimary,
-                            fontSize = typo.titleSm,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = dimens.spacingSm)
-                        )
-                    }
-
-                    item {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(dimens.spacingSm),
-                            verticalArrangement = Arrangement.spacedBy(dimens.spacingSm),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            GlassPill(
-                                text = strings.allFilter,
-                                isSelected = selectedCategoryFilter == null,
-                                onClick = { selectedCategoryFilter = null }
-                            )
-                            availableCategories.forEach { cat ->
-                                GlassPill(
-                                    text = strings.categoryName(cat),
-                                    isSelected = selectedCategoryFilter == cat,
-                                    onClick = { selectedCategoryFilter = if (selectedCategoryFilter == cat) null else cat }
-                                )
-                            }
-                        }
-                    }
-
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
-                }
-
-                // Right Column: Search & Income Transactions List
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .fillMaxHeight(),
-                    contentPadding = edgeFadeVerticalContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-                ) {
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
-
-                    item {
-                        if (isLux) {
-                            LuxSearchBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                placeholder = strings.searchPlaceholder,
-                                accentColor = EmeraldNeon
-                            )
-                        } else {
-                            IncomeSearchBar(
-                                searchQuery = searchQuery,
-                                onSearchChange = { searchQuery = it },
-                                strings = strings,
-                                dimens = dimens,
-                                typo = typo
-                            )
-                        }
-                    }
-
-                    if (filteredList.isEmpty()) {
-                        item {
-                            LiquidEmptyStateCard(
-                                title = strings.emptyIncomeTitle,
-                                description = strings.emptyIncomeDesc,
-                                icon = Icons.Default.TrendingUp,
-                                iconColor = EmeraldNeon,
-                                actionText = strings.addFirstIncome,
-                                onActionClick = onAddIncomeClick
-                            )
-                        }
-                    } else if (isLux) {
-                        val groups = groupTransactionsByTimeBucket(filteredList, isArabic)
-                        groups.forEach { grp ->
-                            item(key = "lux_inc_tab_grp_${grp.key}") {
-                                LuxDateGroupHeader(
-                                    title = grp.title,
-                                    netAmount = grp.netAmount,
-                                    currencyCode = strings.currencyCode,
-                                    isStealth = isStealth
-                                )
-                            }
-                            items(grp.items, key = { it.id }) { item ->
-                                LuxSwipeableTransactionRow(
-                                    transaction = item,
-                                    onEdit = { editingTransaction = item },
-                                    onDelete = {
-                                        recentlyDeletedTx = item
-                                        onDeleteTransaction(item)
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        items(filteredList, key = { it.id }) { item ->
-                            TransactionRowItem(
-                                transaction = item,
-                                currencyCode = strings.currencyCode,
-                                onDelete = { onDeleteTransaction(item) }
-                            )
-                        }
-                    }
-
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
-                }
-            }
-        } else {
-            // Single-column smooth vertical flow for Phones
+    if (layoutInfo.columns >= 2) {
+        // Adaptive 2-column layout for tablets and landscape
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = dimens.screenPaddingH),
+            horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+        ) {
+            // Left Column: Total Income Hero Card + Category Filters
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = dimens.screenPaddingH),
+                    .weight(0.9f)
+                    .fillMaxHeight(),
                 contentPadding = edgeFadeVerticalContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
             ) {
@@ -265,37 +107,27 @@ fun IncomeScreen(
                 }
 
                 item {
-                    if (isLux) {
-                        LuxSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            placeholder = strings.searchPlaceholder,
-                            accentColor = EmeraldNeon
-                        )
-                    } else {
-                        IncomeSearchBar(
-                            searchQuery = searchQuery,
-                            onSearchChange = { searchQuery = it },
-                            strings = strings,
-                            dimens = dimens,
-                            typo = typo
-                        )
-                    }
+                    Text(
+                        text = strings.category,
+                        color = colors.textPrimary,
+                        fontSize = typo.titleSm,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = dimens.spacingSm)
+                    )
                 }
 
                 item {
-                    LazyRow(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(dimens.spacingSm),
+                        verticalArrangement = Arrangement.spacedBy(dimens.spacingSm),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        item {
-                            GlassPill(
-                                text = strings.allFilter,
-                                isSelected = selectedCategoryFilter == null,
-                                onClick = { selectedCategoryFilter = null }
-                            )
-                        }
-                        items(availableCategories) { cat ->
+                        GlassPill(
+                            text = strings.allFilter,
+                            isSelected = selectedCategoryFilter == null,
+                            onClick = { selectedCategoryFilter = null }
+                        )
+                        availableCategories.forEach { cat ->
                             GlassPill(
                                 text = strings.categoryName(cat),
                                 isSelected = selectedCategoryFilter == cat,
@@ -303,6 +135,29 @@ fun IncomeScreen(
                             )
                         }
                     }
+                }
+
+                item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
+            }
+
+            // Right Column: Search & Income Transactions List
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight(),
+                contentPadding = edgeFadeVerticalContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+            ) {
+                item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
+
+                item {
+                    IncomeSearchBar(
+                        searchQuery = searchQuery,
+                        onSearchChange = { searchQuery = it },
+                        strings = strings,
+                        dimens = dimens,
+                        typo = typo
+                    )
                 }
 
                 if (filteredList.isEmpty()) {
@@ -315,28 +170,6 @@ fun IncomeScreen(
                             actionText = strings.addFirstIncome,
                             onActionClick = onAddIncomeClick
                         )
-                    }
-                } else if (isLux) {
-                    val groups = groupTransactionsByTimeBucket(filteredList, isArabic)
-                    groups.forEach { grp ->
-                        item(key = "lux_inc_phone_grp_${grp.key}") {
-                            LuxDateGroupHeader(
-                                title = grp.title,
-                                netAmount = grp.netAmount,
-                                currencyCode = strings.currencyCode,
-                                isStealth = isStealth
-                            )
-                        }
-                        items(grp.items, key = { it.id }) { item ->
-                            LuxSwipeableTransactionRow(
-                                transaction = item,
-                                onEdit = { editingTransaction = item },
-                                onDelete = {
-                                    recentlyDeletedTx = item
-                                    onDeleteTransaction(item)
-                                }
-                            )
-                        }
                     }
                 } else {
                     items(filteredList, key = { it.id }) { item ->
@@ -351,38 +184,81 @@ fun IncomeScreen(
                 item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
         }
+    } else {
+        // Single-column smooth vertical flow for Phones
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = dimens.screenPaddingH),
+            contentPadding = edgeFadeVerticalContentPadding(),
+            verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+        ) {
+            item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
 
-        if (isLux) {
-            recentlyDeletedTx?.let { deleted ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+            item {
+                TotalIncomeHeroCard(
+                    totalIncome = totalIncome,
+                    strings = strings,
+                    dimens = dimens,
+                    typo = typo,
+                    onAddIncomeClick = onAddIncomeClick
+                )
+            }
+
+            item {
+                IncomeSearchBar(
+                    searchQuery = searchQuery,
+                    onSearchChange = { searchQuery = it },
+                    strings = strings,
+                    dimens = dimens,
+                    typo = typo
+                )
+            }
+
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(dimens.spacingSm),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    LuxUndoDeleteBar(
-                        deletedTitle = deleted.title,
-                        isArabic = isArabic,
-                        onUndo = {
-                            onRestoreTransaction(deleted)
-                            recentlyDeletedTx = null
-                        },
-                        onDismiss = { recentlyDeletedTx = null }
+                    item {
+                        GlassPill(
+                            text = strings.allFilter,
+                            isSelected = selectedCategoryFilter == null,
+                            onClick = { selectedCategoryFilter = null }
+                        )
+                    }
+                    items(availableCategories) { cat ->
+                        GlassPill(
+                            text = strings.categoryName(cat),
+                            isSelected = selectedCategoryFilter == cat,
+                            onClick = { selectedCategoryFilter = if (selectedCategoryFilter == cat) null else cat }
+                        )
+                    }
+                }
+            }
+
+            if (filteredList.isEmpty()) {
+                item {
+                    LiquidEmptyStateCard(
+                        title = strings.emptyIncomeTitle,
+                        description = strings.emptyIncomeDesc,
+                        icon = Icons.Default.TrendingUp,
+                        iconColor = EmeraldNeon,
+                        actionText = strings.addFirstIncome,
+                        onActionClick = onAddIncomeClick
+                    )
+                }
+            } else {
+                items(filteredList, key = { it.id }) { item ->
+                    TransactionRowItem(
+                        transaction = item,
+                        currencyCode = strings.currencyCode,
+                        onDelete = { onDeleteTransaction(item) }
                     )
                 }
             }
-        }
 
-        editingTransaction?.let { targetTx ->
-            AddTransactionDialog(
-                initialType = targetTx.type,
-                existingTransaction = targetTx,
-                onDismiss = { editingTransaction = null },
-                onSave = { _, _, _, _, _, _ -> },
-                onUpdate = { updated ->
-                    onUpdateTransaction(updated)
-                    editingTransaction = null
-                }
-            )
+            item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
         }
     }
 }
@@ -400,8 +276,7 @@ private fun TotalIncomeHeroCard(
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         backgroundColor = colors.glassCard,
-        shape = RoundedCornerShape(dimens.cornerRadiusLg),
-        isHero = true
+        shape = RoundedCornerShape(dimens.cornerRadiusLg)
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {
             Text(

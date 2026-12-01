@@ -889,12 +889,7 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onUpdateCardOrder = { newOrder ->
                                         viewModel.updateCardHubOrder(newOrder)
-                                    },
-                                    latestSmsBalance = if (userSettings.latestSmsBalanceUpdatedAt > 0L || userSettings.latestSmsBalanceAmount >= 0.0) {
-                                        userSettings.latestSmsBalanceAmount
-                                    } else null,
-                                    pendingSmsCount = pendingSmsSuggestions.size,
-                                    onOpenBaridiMobSync = { currentRoute = "baridimob_sync" }
+                                    }
                                 )
                                 "keys" -> KeysScreen(
                                     userSettings = userSettings,
@@ -1078,9 +1073,6 @@ private fun AuthenticatedVaultContent(
                                 )
                                 "settings_appearance" -> AppearanceSettingsScreen(
                                     userSettings = userSettings,
-                                    onToggleLuxDesign = { enabled ->
-                                        viewModel.setLuxDesignEnabled(enabled)
-                                    },
                                     onToggleBreathingGlow = { enabled ->
                                         viewModel.setBreathingGlowEnabled(enabled)
                                     },
@@ -1142,22 +1134,7 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onSeeAllClick = { currentRoute = "expenses" },
                                     onOpenSalaryScheduler = { showSalarySchedulerDialog = true },
-                                    goldValueDzd = remember(goldHoldings, squareSnapshot) {
-                                        com.example.market.GoldValuationEngine
-                                            .evaluatePortfolio(goldHoldings, squareSnapshot)
-                                            .totalValueDzdParallel
-                                    },
-                                    cryptoDzdApprox = remember(binancePortfolioTotalUsd, squareSnapshot) {
-                                        val usdParallel = squareSnapshot?.currencies?.firstOrNull {
-                                            it.code.equals("USD", ignoreCase = true)
-                                        }?.parallelSellDzd ?: 0.0
-                                        if (binancePortfolioTotalUsd > 0.0 && usdParallel > 0.0) {
-                                            binancePortfolioTotalUsd * usdParallel
-                                        } else 0.0
-                                    },
                                     onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
-                                    onRestoreTransaction = { viewModel.restoreTransaction(it) },
                                     onLockToVault = { viewModel.lockToVault(it) },
                                     onUnlockFromVault = { viewModel.unlockFromVault(it) },
                                     onAcceptSmsSuggestion = { id, overrideType, customCategory, customReasonOrSource ->
@@ -1220,9 +1197,7 @@ private fun AuthenticatedVaultContent(
                                         addTransactionType = TransactionType.INCOME
                                         showAddTransactionDialog = true
                                     },
-                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
-                                    onRestoreTransaction = { viewModel.restoreTransaction(it) }
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) }
                                 )
                                 "expenses" -> ExpenseScreen(
                                     transactions = transactions,
@@ -1248,9 +1223,7 @@ private fun AuthenticatedVaultContent(
                                         addTransactionType = TransactionType.EXPENSE
                                         showAddTransactionDialog = true
                                     },
-                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
-                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
-                                    onRestoreTransaction = { viewModel.restoreTransaction(it) }
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) }
                                 )
                                 "debts" -> DebtScreen(
                                     debts = debts,

@@ -115,7 +115,6 @@ data class CloudVaultSettings(
     val stealthMode: Boolean = false,
     val breathingGlowEnabled: Boolean = true,
     val screenshotProtectionEnabled: Boolean = false,
-    val luxDesignEnabled: Boolean = false,
     val lastBackupTimestamp: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null

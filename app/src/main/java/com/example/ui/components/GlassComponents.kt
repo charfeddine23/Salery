@@ -305,14 +305,10 @@ fun GlassCard(
     backgroundColor: Color = LiquidGlassTheme.colors.glassCard,
     borderWidth: Dp = 1.dp,
     breathingGlow: Boolean = true,
-    isHero: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
-    val isLux = com.example.ui.theme.LocalLuxDesignEnabled.current
-    val effectiveBreathingGlow = breathingGlow && (!isLux || isHero)
-    val effectiveBorderWidth = if (isLux && !isHero && borderWidth == 1.dp) 0.75.dp else borderWidth
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -332,7 +328,7 @@ fun GlassCard(
     }
 
     val glowModifier = Modifier.breathingGlow(
-        enabled = effectiveBreathingGlow,
+        enabled = breathingGlow,
         cornerRadius = effectiveCornerRadius,
         minAlpha = if (colors.isDark) 0.05f else 0.03f,
         maxAlpha = if (colors.isDark) 0.18f else 0.10f,
@@ -359,7 +355,7 @@ fun GlassCard(
                     .clip(shape)
                     .border(
                         border = BorderStroke(
-                            width = effectiveBorderWidth,
+                            width = borderWidth,
                             color = if (colors.isDark) NeuDarkHighlight.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.60f)
                         ),
                         shape = shape
@@ -397,7 +393,7 @@ fun GlassCard(
                 .clip(shape)
                 .border(
                     border = BorderStroke(
-                        width = effectiveBorderWidth,
+                        width = borderWidth,
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 borderColor,

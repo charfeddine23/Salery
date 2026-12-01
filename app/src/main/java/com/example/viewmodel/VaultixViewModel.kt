@@ -303,7 +303,6 @@ internal fun applyCloudVaultSettingsSafely(
         stealthMode = cloud.stealthMode,
         breathingGlowEnabled = cloud.breathingGlowEnabled,
         screenshotProtectionEnabled = cloud.screenshotProtectionEnabled,
-        luxDesignEnabled = cloud.luxDesignEnabled,
         lastBackupTimestamp = if (cloud.lastBackupTimestamp > 0L) cloud.lastBackupTimestamp else current.lastBackupTimestamp,
         classicCardNumber = cloudSecrets?.classicCardNumber ?: current.classicCardNumber,
         classicCardCvc = cloudSecrets?.classicCardCvc ?: current.classicCardCvc,
@@ -346,7 +345,6 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.classicCardCvc)
     mix(s.breathingGlowEnabled)
     mix(s.screenshotProtectionEnabled)
-    mix(s.luxDesignEnabled)
     mix(s.vaultKeysJson)
     mix(s.ccpAccountsJson)
     mix(s.visaCardProvider)
@@ -1221,33 +1219,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateTransaction(transaction: TransactionEntity) {
-        if (!transaction.amount.isFinite() || transaction.amount <= 0.0) return
-        viewModelScope.launch {
-            activeDao().updateTransaction(transaction)
-            val isAr = settings.value.language == "ar"
-            _toastEvent.emit(
-                if (isAr) "تم تحديث المعاملة بنجاح ✓" else "Transaction updated ✓"
-            )
-        }
-    }
-
-    fun restoreTransaction(transaction: TransactionEntity) {
-        if (!transaction.amount.isFinite() || transaction.amount <= 0.0) return
-        viewModelScope.launch {
-            activeDao().insertTransaction(transaction)
-            if (
-                transaction.type == TransactionType.EXPENSE &&
-                transaction.isPaidFromSavings
-            ) {
-                prefsManager.updateSettings { current ->
-                    val deducted = (current.savingsWalletBalance - transaction.amount).coerceAtLeast(0.0)
-                    current.copy(savingsWalletBalance = deducted)
-                }
-            }
-        }
-    }
-
     fun deleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
             activeDao().deleteTransaction(transaction)
@@ -1845,10 +1816,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setBreathingGlowEnabled(enabled: Boolean) {
         prefsManager.updateSettings { it.copy(breathingGlowEnabled = enabled) }
-    }
-
-    fun setLuxDesignEnabled(enabled: Boolean) {
-        prefsManager.updateSettings { it.copy(luxDesignEnabled = enabled) }
     }
 
     fun setScreenshotProtectionEnabled(enabled: Boolean) {

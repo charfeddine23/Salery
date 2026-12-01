@@ -260,7 +260,6 @@ fun SidebarDrawer(
                     title = if (isArabic) "المظهر (Appearance)" else "Appearance",
                     iconTint = colors.secondaryNeon,
                     isSelected = selectedRoute == "settings_appearance" || selectedRoute == "theme_engine",
-                    badgeText = if (userSettings.luxDesignEnabled) "LUX" else null,
                     testTag = "settings_category_appearance",
                     onClick = { onNavigate("settings_appearance") }
                 )
@@ -489,7 +488,6 @@ private fun DrawerCategoryButton(
     iconTint: Color,
     isSelected: Boolean,
     testTag: String,
-    badgeText: String? = null,
     onClick: () -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
@@ -536,23 +534,6 @@ private fun DrawerCategoryButton(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        if (!badgeText.isNullOrBlank()) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(EmeraldNeon.copy(alpha = 0.18f))
-                    .border(1.dp, EmeraldNeon.copy(alpha = 0.55f), CircleShape)
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = badgeText,
-                    color = EmeraldNeon,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-        }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,

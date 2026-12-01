@@ -88,9 +88,6 @@ import com.example.data.UserSettings
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxConvertCryptoSheet
-import com.example.ui.components.lux.LuxCryptoAllocationBar
-import com.example.ui.components.lux.LuxCryptoEditorSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -101,7 +98,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.RoseNeon
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -204,104 +200,66 @@ fun BinanceWalletScreen(
             .replace("CryptoCompare", "كريبتو كومبير", ignoreCase = true)
     }
 
-    val isLux = LocalLuxDesignEnabled.current
-
     dialogTarget?.let { target ->
         val matchingHolding = remember(target.holdingId, holdings) {
             target.holdingId?.let { id -> holdings.firstOrNull { it.id == id } }
         }
-        if (isLux) {
-            LuxCryptoEditorSheet(
-                existing = matchingHolding,
-                existingHoldings = holdings,
-                prices = prices,
-                secureScreenshots = userSettings.screenshotProtectionEnabled,
-                initialSymbol = target.symbol,
-                onDismiss = { dialogTarget = null },
-                onSave = { sym, qty, note ->
-                    onSaveHolding(target.holdingId, sym, qty, note)
+        AddOrEditCryptoDialog(
+            isEditing = target.holdingId != null,
+            initialSymbol = target.symbol,
+            initialQuantity = target.initialQuantity,
+            initialNote = target.initialNote,
+            existingSymbolCounts = symbolCounts,
+            prices = prices,
+            secureScreenshots = userSettings.screenshotProtectionEnabled,
+            onDismiss = { dialogTarget = null },
+            onSave = { sym, qty, note ->
+                onSaveHolding(target.holdingId, sym, qty, note)
+                dialogTarget = null
+            },
+            onDelete = if (target.holdingId != null) {
+                {
+                    onRemoveHolding(target.holdingId)
                     dialogTarget = null
-                },
-                onDelete = if (target.holdingId != null) {
-                    {
-                        onRemoveHolding(target.holdingId)
-                        dialogTarget = null
-                    }
-                } else null
-            )
-        } else {
-            AddOrEditCryptoDialog(
-                isEditing = target.holdingId != null,
-                initialSymbol = target.symbol,
-                initialQuantity = target.initialQuantity,
-                initialNote = target.initialNote,
-                existingSymbolCounts = symbolCounts,
-                prices = prices,
-                secureScreenshots = userSettings.screenshotProtectionEnabled,
-                onDismiss = { dialogTarget = null },
-                onSave = { sym, qty, note ->
-                    onSaveHolding(target.holdingId, sym, qty, note)
+                }
+            } else null,
+            onConvertToUsdt = if (matchingHolding != null) {
+                {
                     dialogTarget = null
-                },
-                onDelete = if (target.holdingId != null) {
-                    {
-                        onRemoveHolding(target.holdingId)
-                        dialogTarget = null
-                    }
-                } else null,
-                onConvertToUsdt = if (matchingHolding != null) {
-                    {
-                        dialogTarget = null
-                        convertTarget = matchingHolding
-                    }
-                } else null
-            )
-        }
+                    convertTarget = matchingHolding
+                }
+            } else null
+        )
     }
 
     convertTarget?.let { targetHolding ->
         val latestHolding = remember(targetHolding.id, holdings) {
             holdings.firstOrNull { it.id == targetHolding.id } ?: targetHolding
         }
-        if (isLux) {
-            LuxConvertCryptoSheet(
-                holding = latestHolding,
-                prices = prices,
-                isRefreshingPrices = isRefreshingPrices,
-                secureScreenshots = userSettings.screenshotProtectionEnabled,
-                onRefreshLivePrice = { onRefreshPrices(true) },
-                onDismiss = { convertTarget = null },
-                onConfirmConvert = { convertQty, targetSym ->
-                    onConvertHoldingToUsdt(latestHolding.id, convertQty, targetSym)
-                    convertTarget = null
-                }
-            )
-        } else {
-            val assetSpec = remember(latestHolding.symbol) {
-                BinanceCryptoCatalog.findBySymbol(latestHolding.symbol)
-                    ?: CryptoAssetSpec(
-                        symbol = latestHolding.symbol,
-                        nameEn = latestHolding.symbol,
-                        nameAr = latestHolding.symbol,
-                        binancePair = "${latestHolding.symbol}USDT",
-                        coingeckoId = latestHolding.symbol.lowercase(Locale.US),
-                        accentHex = 0xFFF0B90B
-                    )
-            }
-            ConvertCryptoToUsdtDialog(
-                holding = latestHolding,
-                asset = assetSpec,
-                prices = prices,
-                isRefreshingPrices = isRefreshingPrices,
-                secureScreenshots = userSettings.screenshotProtectionEnabled,
-                onRefreshLivePrice = { onRefreshPrices(true) },
-                onDismiss = { convertTarget = null },
-                onConfirmConvert = { convertQty, targetSym ->
-                    onConvertHoldingToUsdt(latestHolding.id, convertQty, targetSym)
-                    convertTarget = null
-                }
-            )
+        val assetSpec = remember(latestHolding.symbol) {
+            BinanceCryptoCatalog.findBySymbol(latestHolding.symbol)
+                ?: CryptoAssetSpec(
+                    symbol = latestHolding.symbol,
+                    nameEn = latestHolding.symbol,
+                    nameAr = latestHolding.symbol,
+                    binancePair = "${latestHolding.symbol}USDT",
+                    coingeckoId = latestHolding.symbol.lowercase(Locale.US),
+                    accentHex = 0xFFF0B90B
+                )
         }
+        ConvertCryptoToUsdtDialog(
+            holding = latestHolding,
+            asset = assetSpec,
+            prices = prices,
+            isRefreshingPrices = isRefreshingPrices,
+            secureScreenshots = userSettings.screenshotProtectionEnabled,
+            onRefreshLivePrice = { onRefreshPrices(true) },
+            onDismiss = { convertTarget = null },
+            onConfirmConvert = { convertQty, targetSym ->
+                onConvertHoldingToUsdt(latestHolding.id, convertQty, targetSym)
+                convertTarget = null
+            }
+        )
     }
 
     val headerActionBar: @Composable () -> Unit = {
@@ -365,8 +323,7 @@ fun BinanceWalletScreen(
             backgroundColor = Color(0xFF12151B),
             borderColor = binanceGold.copy(alpha = 0.55f),
             shape = RoundedCornerShape(dimens.cornerRadiusLg),
-            cornerRadius = dimens.cornerRadiusLg,
-            isHero = true
+            cornerRadius = dimens.cornerRadiusLg
         ) {
             val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             Canvas(modifier = Modifier.matchParentSize()) {
@@ -828,15 +785,6 @@ fun BinanceWalletScreen(
                     headerActionBar()
                 }
                 item { portfolioHeroCard() }
-                if (isLux) {
-                    item {
-                        LuxCryptoAllocationBar(
-                            holdings = holdings,
-                            prices = prices,
-                            isArabic = isArabic
-                        )
-                    }
-                }
                 item { stablecoinsCard() }
                 item { quickAddCarousel() }
                 item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
@@ -1142,15 +1090,6 @@ fun BinanceWalletScreen(
                 headerActionBar()
             }
             item { portfolioHeroCard() }
-            if (isLux) {
-                item {
-                    LuxCryptoAllocationBar(
-                        holdings = holdings,
-                        prices = prices,
-                        isArabic = isArabic
-                    )
-                }
-            }
             item { stablecoinsCard() }
             item { quickAddCarousel() }
 

@@ -56,7 +56,6 @@ import com.example.ui.components.SquareVenueFilter
 import com.example.ui.components.SquareVenueSubFilterStrip
 import com.example.ui.components.buildSquareTickerRows
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxSquareWatchlistCard
 import com.example.ui.components.sortSquareTickerRows
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -67,7 +66,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.text.SimpleDateFormat
@@ -92,7 +90,6 @@ fun SquareScreen(
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
-    val isLux = LocalLuxDesignEnabled.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
@@ -451,16 +448,6 @@ fun SquareScreen(
                         )
                     }
 
-                    if (isLux) {
-                        item {
-                            LuxSquareWatchlistCard(
-                                snapshot = snapshot,
-                                pinnedIds = pinnedIds,
-                                isArabic = isArabic
-                            )
-                        }
-                    }
-
                     item {
                         SquareTableHeaderRow(
                             sortColumn = sortColumn,
@@ -532,16 +519,6 @@ fun SquareScreen(
                             isArabic = isArabic,
                             colors = colors
                         )
-                    }
-
-                    if (isLux) {
-                        item {
-                            LuxSquareWatchlistCard(
-                                snapshot = snapshot,
-                                pinnedIds = pinnedIds,
-                                isArabic = isArabic
-                            )
-                        }
                     }
 
                     item {

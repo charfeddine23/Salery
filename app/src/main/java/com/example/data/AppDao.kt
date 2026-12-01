@@ -20,9 +20,6 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransactions(transactions: List<TransactionEntity>)
 
-    @Update
-    suspend fun updateTransaction(transaction: TransactionEntity)
-
     @Delete
     suspend fun deleteTransaction(transaction: TransactionEntity)
 

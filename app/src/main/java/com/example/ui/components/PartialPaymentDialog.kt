@@ -52,14 +52,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.DebtEntity
 import com.example.data.DebtType
-import com.example.ui.components.lux.LuxPartialPaymentSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.DebtColors
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 
 @Composable
@@ -69,14 +67,6 @@ fun PartialPaymentDialog(
     onDismiss: () -> Unit,
     onConfirmPayment: (amount: Double, recordTransaction: Boolean) -> Unit
 ) {
-    if (LocalLuxDesignEnabled.current) {
-        LuxPartialPaymentSheet(
-            debt = debt,
-            onDismiss = onDismiss,
-            onConfirmPayment = onConfirmPayment
-        )
-        return
-    }
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors

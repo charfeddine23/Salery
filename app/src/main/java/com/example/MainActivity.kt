@@ -54,9 +54,7 @@ class MainActivity : FragmentActivity() {
 
             VaultixTheme(
                 darkTheme = isDarkTheme,
-                designStyle = userSettings.designStyle,
-                luxDesignEnabled = userSettings.luxDesignEnabled,
-                isArabic = userSettings.language == "ar"
+                designStyle = userSettings.designStyle
             ) {
                 val activeGlassColors = LiquidGlassTheme.colors
                 val useLightSystemBarIcons = activeGlassColors.bgStart.luminance() >= 0.5f

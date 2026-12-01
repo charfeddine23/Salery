@@ -13,8 +13,6 @@ import androidx.compose.ui.graphics.luminance
 fun VaultixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     designStyle: String = "LIQUID_GLASS",
-    luxDesignEnabled: Boolean = false,
-    isArabic: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val glassColors = ThemeEngineCatalog.resolveColors(
@@ -71,20 +69,13 @@ fun VaultixTheme(
         )
     }
 
-    val activeTypography = if (luxDesignEnabled) {
-        buildLuxTypography(isArabic = isArabic)
-    } else {
-        Typography
-    }
-
     ProvideAdaptiveDesign {
         CompositionLocalProvider(
-            LocalLiquidGlass provides glassColors,
-            LocalLuxDesignEnabled provides luxDesignEnabled
+            LocalLiquidGlass provides glassColors
         ) {
             MaterialTheme(
                 colorScheme = materialColors,
-                typography = activeTypography,
+                typography = Typography,
                 content = content
             )
         }

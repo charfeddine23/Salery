@@ -207,8 +207,7 @@ fun DebtBreathingHeroCard(
         shape = RoundedCornerShape(24.dp),
         backgroundColor = colors.glassCard,
         borderColor = accentColor.copy(alpha = if (isDark) 0.28f + breathPhase * 0.20f else 0.20f + breathPhase * 0.14f),
-        breathingGlow = false,
-        isHero = true
+        breathingGlow = false
     ) {
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(

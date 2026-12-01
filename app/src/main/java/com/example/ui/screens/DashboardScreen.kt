@@ -67,17 +67,10 @@ import com.example.data.TransactionType
 import com.example.data.UserSettings
 import com.example.sms.AlgPosteSmsInboxScanner
 import com.example.sms.SmsSuggestionEntry
-import com.example.ui.components.AddTransactionDialog
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.QuickActionButton
 import com.example.ui.components.TotalBalanceVaultCard
-import com.example.ui.components.lux.LuxCompactSmsBanner
-import com.example.ui.components.lux.LuxDateGroupHeader
-import com.example.ui.components.lux.LuxNetWorthAndAnalyticsCard
-import com.example.ui.components.lux.LuxSwipeableTransactionRow
-import com.example.ui.components.lux.LuxUndoDeleteBar
-import com.example.ui.components.lux.groupTransactionsByTimeBucket
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -97,7 +90,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.RoseNeon
 import com.example.viewmodel.FinancialSummary
 import java.text.SimpleDateFormat
@@ -124,31 +116,15 @@ fun DashboardScreen(
     onDismissSmsSuggestion: (String) -> Unit = {},
     onOpenBaridiMobSync: () -> Unit = {},
     onRefreshCcpBalanceFromSms: (showFeedback: Boolean) -> Unit = {},
-    onUpdateTransaction: (TransactionEntity) -> Unit = {},
-    onRestoreTransaction: (TransactionEntity) -> Unit = {},
-    goldValueDzd: Double = 0.0,
-    cryptoDzdApprox: Double = 0.0,
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
-    val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors
     val isStealth = LocalStealthMode.current
-    val isLux = LocalLuxDesignEnabled.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val context = LocalContext.current
-
-    var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
-    var recentlyDeletedTx by remember { mutableStateOf<TransactionEntity?>(null) }
-
-    LaunchedEffect(recentlyDeletedTx?.id) {
-        if (recentlyDeletedTx != null) {
-            kotlinx.coroutines.delay(4500L)
-            recentlyDeletedTx = null
-        }
-    }
 
     // Auto-read latest Alg Post balance from ALG Poste / BaridiMob SMS once on dashboard load if permission is granted
     LaunchedEffect(Unit) {
@@ -157,181 +133,19 @@ fun DashboardScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        if (layoutInfo.columns >= 2) {
-            // Multi-column adaptive layout for Tablets, Foldables & Large screens
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = dimens.screenPaddingH),
-                horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
-            ) {
-                // Left Column (Financial Health, Scheduler, Quick Actions, Debt overview)
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .fillMaxHeight(),
-                    contentPadding = edgeFadeVerticalContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-                ) {
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
-
-                    if (pendingSmsSuggestions.isNotEmpty()) {
-                        item {
-                            if (isLux) {
-                                LuxCompactSmsBanner(
-                                    suggestions = pendingSmsSuggestions,
-                                    isStealth = isStealth,
-                                    isArabic = isArabic,
-                                    currencyCode = strings.currencyCode,
-                                    onQuickAccept = { entry -> onAcceptSmsSuggestion(entry.id, null, null, null) },
-                                    onDismiss = onDismissSmsSuggestion,
-                                    onOpenSyncCenter = onOpenBaridiMobSync
-                                )
-                            } else {
-                                BaridiMobSmsSuggestionBanner(
-                                    suggestions = pendingSmsSuggestions,
-                                    strings = strings,
-                                    colors = colors,
-                                    onAccept = { id, type, cat, reason -> onAcceptSmsSuggestion(id, type, cat, reason) },
-                                    onDismiss = onDismissSmsSuggestion,
-                                    onOpenSync = onOpenBaridiMobSync
-                                )
-                            }
-                        }
-                    }
-
-                    item {
-                        TotalBalanceVaultCard(
-                            summary = summary,
-                            userSettings = userSettings,
-                            onLockToVault = onLockToVault,
-                            onUnlockFromVault = onUnlockFromVault,
-                            onOpenSalaryScheduler = onOpenSalaryScheduler
-                        )
-                    }
-
-                    item {
-                        CcpBalanceCard(
-                            userSettings = userSettings,
-                            pendingCount = pendingSmsSuggestions.size,
-                            isStealth = isStealth,
-                            strings = strings,
-                            colors = colors,
-                            onOpenBaridiMobSync = onOpenBaridiMobSync
-                        )
-                    }
-
-                    item {
-                        QuickActionsRow(
-                            strings = strings,
-                            onAddIncomeClick = onAddIncomeClick,
-                            onAddExpenseClick = onAddExpenseClick,
-                            onAddDebtClick = onAddDebtClick
-                        )
-                    }
-
-                    if (isLux) {
-                        item {
-                            LuxNetWorthAndAnalyticsCard(
-                                availableWallet = summary.totalBalance,
-                                savingsBalance = summary.savingsBalance,
-                                ccpBalance = userSettings.latestSmsBalanceAmount.coerceAtLeast(0.0),
-                                goldDzd = goldValueDzd,
-                                cryptoDzd = cryptoDzdApprox,
-                                totalDebtsOwedByMe = summary.pendingDebtsOwedByMe,
-                                transactions = transactions,
-                                currencyCode = strings.currencyCode,
-                                isArabic = isArabic,
-                                isStealth = isStealth
-                            )
-                        }
-                    }
-
-                    if (summary.pendingDebtsOwedByMe > 0 || summary.pendingDebtsOwedToMe > 0) {
-                        item {
-                            ActiveDebtsBanner(
-                                summary = summary,
-                                strings = strings,
-                                colors = colors
-                            )
-                        }
-                    }
-
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
-                }
-
-                // Right Column (Activity Stream & Recent Transactions)
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .fillMaxHeight(),
-                    contentPadding = edgeFadeVerticalContentPadding(),
-                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-                ) {
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
-
-                    item {
-                        RecentTransactionsHeader(
-                            strings = strings,
-                            colors = colors,
-                            onSeeAllClick = onSeeAllClick
-                        )
-                    }
-
-                    val recentList = transactions.take(10)
-                    if (recentList.isEmpty()) {
-                        item {
-                            LiquidEmptyStateCard(
-                                title = strings.emptyTransactionsTitle,
-                                description = strings.emptyTransactionsDesc,
-                                icon = Icons.Default.Receipt,
-                                iconColor = CyanNeon,
-                                actionText = strings.addFirstTransaction,
-                                onActionClick = onAddTransactionClick
-                            )
-                        }
-                    } else if (isLux) {
-                        val groups = groupTransactionsByTimeBucket(recentList, isArabic)
-                        groups.forEach { grp ->
-                            item(key = "lux_tab_grp_${grp.key}") {
-                                LuxDateGroupHeader(
-                                    title = grp.title,
-                                    netAmount = grp.netAmount,
-                                    currencyCode = strings.currencyCode,
-                                    isStealth = isStealth
-                                )
-                            }
-                            items(grp.items, key = { it.id }) { item ->
-                                LuxSwipeableTransactionRow(
-                                    transaction = item,
-                                    onEdit = { editingTransaction = item },
-                                    onDelete = {
-                                        recentlyDeletedTx = item
-                                        onDeleteTransaction(item)
-                                    }
-                                )
-                            }
-                        }
-                    } else {
-                        items(recentList, key = { it.id }) { item ->
-                            TransactionRowItem(
-                                transaction = item,
-                                currencyCode = strings.currencyCode,
-                                onDelete = { onDeleteTransaction(item) }
-                            )
-                        }
-                    }
-
-                    item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
-                }
-            }
-        } else {
-            // Single-column smooth vertical flow for Phones (sw < 600dp portrait)
+    if (layoutInfo.columns >= 2) {
+        // Multi-column adaptive layout for Tablets, Foldables & Large screens
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = dimens.screenPaddingH),
+            horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+        ) {
+            // Left Column (Financial Health, Scheduler, Quick Actions, Debt overview)
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = dimens.screenPaddingH),
+                    .weight(1.1f)
+                    .fillMaxHeight(),
                 contentPadding = edgeFadeVerticalContentPadding(),
                 verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
             ) {
@@ -339,26 +153,14 @@ fun DashboardScreen(
 
                 if (pendingSmsSuggestions.isNotEmpty()) {
                     item {
-                        if (isLux) {
-                            LuxCompactSmsBanner(
-                                suggestions = pendingSmsSuggestions,
-                                isStealth = isStealth,
-                                isArabic = isArabic,
-                                currencyCode = strings.currencyCode,
-                                onQuickAccept = { entry -> onAcceptSmsSuggestion(entry.id, null, null, null) },
-                                onDismiss = onDismissSmsSuggestion,
-                                onOpenSyncCenter = onOpenBaridiMobSync
-                            )
-                        } else {
-                            BaridiMobSmsSuggestionBanner(
-                                suggestions = pendingSmsSuggestions,
-                                strings = strings,
-                                colors = colors,
-                                onAccept = { id, type, cat, reason -> onAcceptSmsSuggestion(id, type, cat, reason) },
-                                onDismiss = onDismissSmsSuggestion,
-                                onOpenSync = onOpenBaridiMobSync
-                            )
-                        }
+                        BaridiMobSmsSuggestionBanner(
+                            suggestions = pendingSmsSuggestions,
+                            strings = strings,
+                            colors = colors,
+                            onAccept = { id, type, cat, reason -> onAcceptSmsSuggestion(id, type, cat, reason) },
+                            onDismiss = onDismissSmsSuggestion,
+                            onOpenSync = onOpenBaridiMobSync
+                        )
                     }
                 }
 
@@ -392,23 +194,6 @@ fun DashboardScreen(
                     )
                 }
 
-                if (isLux) {
-                    item {
-                        LuxNetWorthAndAnalyticsCard(
-                            availableWallet = summary.totalBalance,
-                            savingsBalance = summary.savingsBalance,
-                            ccpBalance = userSettings.latestSmsBalanceAmount.coerceAtLeast(0.0),
-                            goldDzd = goldValueDzd,
-                            cryptoDzd = cryptoDzdApprox,
-                            totalDebtsOwedByMe = summary.pendingDebtsOwedByMe,
-                            transactions = transactions,
-                            currencyCode = strings.currencyCode,
-                            isArabic = isArabic,
-                            isStealth = isStealth
-                        )
-                    }
-                }
-
                 if (summary.pendingDebtsOwedByMe > 0 || summary.pendingDebtsOwedToMe > 0) {
                     item {
                         ActiveDebtsBanner(
@@ -419,6 +204,19 @@ fun DashboardScreen(
                     }
                 }
 
+                item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
+            }
+
+            // Right Column (Activity Stream & Recent Transactions)
+            LazyColumn(
+                modifier = Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight(),
+                contentPadding = edgeFadeVerticalContentPadding(),
+                verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+            ) {
+                item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
+
                 item {
                     RecentTransactionsHeader(
                         strings = strings,
@@ -427,7 +225,7 @@ fun DashboardScreen(
                     )
                 }
 
-                val recentList = transactions.take(6)
+                val recentList = transactions.take(10)
                 if (recentList.isEmpty()) {
                     item {
                         LiquidEmptyStateCard(
@@ -438,28 +236,6 @@ fun DashboardScreen(
                             actionText = strings.addFirstTransaction,
                             onActionClick = onAddTransactionClick
                         )
-                    }
-                } else if (isLux) {
-                    val groups = groupTransactionsByTimeBucket(recentList, isArabic)
-                    groups.forEach { grp ->
-                        item(key = "lux_phone_grp_${grp.key}") {
-                            LuxDateGroupHeader(
-                                title = grp.title,
-                                netAmount = grp.netAmount,
-                                currencyCode = strings.currencyCode,
-                                isStealth = isStealth
-                            )
-                        }
-                        items(grp.items, key = { it.id }) { item ->
-                            LuxSwipeableTransactionRow(
-                                transaction = item,
-                                onEdit = { editingTransaction = item },
-                                onDelete = {
-                                    recentlyDeletedTx = item
-                                    onDeleteTransaction(item)
-                                }
-                            )
-                        }
                     }
                 } else {
                     items(recentList, key = { it.id }) { item ->
@@ -474,38 +250,101 @@ fun DashboardScreen(
                 item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
         }
+    } else {
+        // Single-column smooth vertical flow for Phones (sw < 600dp portrait)
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = dimens.screenPaddingH),
+            contentPadding = edgeFadeVerticalContentPadding(),
+            verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+        ) {
+            item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
 
-        if (isLux) {
-            recentlyDeletedTx?.let { deleted ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    LuxUndoDeleteBar(
-                        deletedTitle = deleted.title,
-                        isArabic = isArabic,
-                        onUndo = {
-                            onRestoreTransaction(deleted)
-                            recentlyDeletedTx = null
-                        },
-                        onDismiss = { recentlyDeletedTx = null }
+            if (pendingSmsSuggestions.isNotEmpty()) {
+                item {
+                    BaridiMobSmsSuggestionBanner(
+                        suggestions = pendingSmsSuggestions,
+                        strings = strings,
+                        colors = colors,
+                        onAccept = { id, type, cat, reason -> onAcceptSmsSuggestion(id, type, cat, reason) },
+                        onDismiss = onDismissSmsSuggestion,
+                        onOpenSync = onOpenBaridiMobSync
                     )
                 }
             }
-        }
 
-        editingTransaction?.let { targetTx ->
-            AddTransactionDialog(
-                initialType = targetTx.type,
-                existingTransaction = targetTx,
-                onDismiss = { editingTransaction = null },
-                onSave = { _, _, _, _, _, _ -> },
-                onUpdate = { updated ->
-                    onUpdateTransaction(updated)
-                    editingTransaction = null
+            item {
+                TotalBalanceVaultCard(
+                    summary = summary,
+                    userSettings = userSettings,
+                    onLockToVault = onLockToVault,
+                    onUnlockFromVault = onUnlockFromVault,
+                    onOpenSalaryScheduler = onOpenSalaryScheduler
+                )
+            }
+
+            item {
+                CcpBalanceCard(
+                    userSettings = userSettings,
+                    pendingCount = pendingSmsSuggestions.size,
+                    isStealth = isStealth,
+                    strings = strings,
+                    colors = colors,
+                    onOpenBaridiMobSync = onOpenBaridiMobSync
+                )
+            }
+
+            item {
+                QuickActionsRow(
+                    strings = strings,
+                    onAddIncomeClick = onAddIncomeClick,
+                    onAddExpenseClick = onAddExpenseClick,
+                    onAddDebtClick = onAddDebtClick
+                )
+            }
+
+            if (summary.pendingDebtsOwedByMe > 0 || summary.pendingDebtsOwedToMe > 0) {
+                item {
+                    ActiveDebtsBanner(
+                        summary = summary,
+                        strings = strings,
+                        colors = colors
+                    )
                 }
-            )
+            }
+
+            item {
+                RecentTransactionsHeader(
+                    strings = strings,
+                    colors = colors,
+                    onSeeAllClick = onSeeAllClick
+                )
+            }
+
+            val recentList = transactions.take(6)
+            if (recentList.isEmpty()) {
+                item {
+                    LiquidEmptyStateCard(
+                        title = strings.emptyTransactionsTitle,
+                        description = strings.emptyTransactionsDesc,
+                        icon = Icons.Default.Receipt,
+                        iconColor = CyanNeon,
+                        actionText = strings.addFirstTransaction,
+                        onActionClick = onAddTransactionClick
+                    )
+                }
+            } else {
+                items(recentList, key = { it.id }) { item ->
+                    TransactionRowItem(
+                        transaction = item,
+                        currencyCode = strings.currencyCode,
+                        onDelete = { onDeleteTransaction(item) }
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
         }
     }
 }
