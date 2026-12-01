@@ -53,10 +53,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.example.ui.components.lux.LuxSalarySchedulerSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import java.util.Calendar
 
@@ -70,6 +72,18 @@ fun SalarySchedulerDialog(
     onSave: (amount: Double, payday: Int, employer: String, autoCredit: Boolean) -> Unit,
     onDepositNow: () -> Unit
 ) {
+    if (LocalLuxDesignEnabled.current) {
+        LuxSalarySchedulerSheet(
+            currentAmount = currentAmount,
+            currentPayday = currentPayday,
+            currentEmployer = currentEmployer,
+            currentAutoCredit = currentAutoCredit,
+            onDismiss = onDismiss,
+            onSave = onSave,
+            onDepositNow = onDepositNow
+        )
+        return
+    }
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors

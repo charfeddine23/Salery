@@ -76,7 +76,8 @@ data class UserSettings(
     val cardHubOrderJson: String = CardHubOrder.DEFAULT_JSON,
     val firstName: String = "",
     val lastName: String = "",
-    val profileAvatarPath: String = ""
+    val profileAvatarPath: String = "",
+    val luxDesignEnabled: Boolean = false
 )
 
 enum class PrefsPersistenceMode {
@@ -522,7 +523,8 @@ class PreferencesManager(context: Context) {
             cardHubOrderJson = safeString(all, "card_hub_order_json_v1", CardHubOrder.DEFAULT_JSON),
             firstName = safeString(all, "local_first_name_v1", ""),
             lastName = safeString(all, "local_last_name_v1", ""),
-            profileAvatarPath = safeString(all, "profile_avatar_path_v1", "")
+            profileAvatarPath = safeString(all, "profile_avatar_path_v1", ""),
+            luxDesignEnabled = safeBoolean(all, "lux_design_enabled", false)
         )
         preservedEncryptedBlobs = failedEncrypted
         return loaded
@@ -666,6 +668,7 @@ class PreferencesManager(context: Context) {
                 .putString("local_first_name_v1", finalUpdated.firstName)
                 .putString("local_last_name_v1", finalUpdated.lastName)
                 .putString("profile_avatar_path_v1", finalUpdated.profileAvatarPath)
+                .putBoolean("lux_design_enabled", finalUpdated.luxDesignEnabled)
                 .apply()
             _settingsFlow.value = finalUpdated
         } finally {

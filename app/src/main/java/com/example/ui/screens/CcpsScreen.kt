@@ -75,6 +75,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import com.example.ui.components.edgeFadeVerticalContentPadding
+import com.example.ui.components.lux.LuxCcpAccountEditorSheet
+import com.example.ui.theme.LocalLuxDesignEnabled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -334,7 +336,8 @@ fun CcpsScreen(
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             backgroundColor = colors.glassCard,
-            borderColor = dirAccent.copy(alpha = 0.42f)
+            borderColor = dirAccent.copy(alpha = 0.42f),
+            isHero = true
         ) {
             Column(modifier = Modifier.padding(dimens.cardPadding)) {
                 Row(
@@ -1376,6 +1379,16 @@ private fun AddOrEditCcpAccountDialog(
         appPresetId: String
     ) -> Unit
 ) {
+    if (LocalLuxDesignEnabled.current) {
+        LuxCcpAccountEditorSheet(
+            existing = existing,
+            secureScreenshots = secureScreenshots,
+            isAtCapacity = isAtCapacity,
+            onDismiss = onDismiss,
+            onSave = onSave
+        )
+        return
+    }
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings

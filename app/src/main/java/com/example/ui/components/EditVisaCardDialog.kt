@@ -70,10 +70,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.example.ui.components.lux.LuxVisaCardStudioSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
 
@@ -96,6 +98,21 @@ fun EditVisaCardDialog(
         cvc: String
     ) -> Unit
 ) {
+    if (LocalLuxDesignEnabled.current) {
+        LuxVisaCardStudioSheet(
+            currentProvider = currentProvider,
+            currentHolderName = currentHolderName,
+            currentCardNumber = currentCardNumber,
+            currentExpiry = currentExpiry,
+            currentCvc = currentCvc,
+            secureScreenshots = secureScreenshots,
+            isThirdCard = isThirdCard,
+            onDeleteThirdCard = onDeleteThirdCard,
+            onDismiss = onDismiss,
+            onSave = onSave
+        )
+        return
+    }
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings

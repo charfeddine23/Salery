@@ -93,9 +93,11 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
+import com.example.ui.components.lux.LuxSavingsGoalSheet
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.LocalBreathingGlowEnabled
 import com.example.ui.theme.RoseNeon
@@ -202,7 +204,8 @@ fun SovereignSavingsHeroCard(
         backgroundColor = colors.glassCard,
         cornerRadius = dimens.cornerRadiusXl,
         borderColor = vaultGold.copy(alpha = if (colors.isDark) 0.30f + breathPhase * 0.18f else 0.22f + breathPhase * 0.12f),
-        breathingGlow = false
+        breathingGlow = false,
+        isHero = true
     ) {
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(
@@ -1405,6 +1408,15 @@ fun SavingsGoalDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
+    if (LocalLuxDesignEnabled.current) {
+        LuxSavingsGoalSheet(
+            currentGoalAmount = currentGoal,
+            isArabic = isArabic,
+            onDismiss = onDismiss,
+            onSave = onConfirm
+        )
+        return
+    }
     val colors = LiquidGlassTheme.colors
     val strings = AppStrings.current
     val dimens = LocalAdaptiveDimens.current

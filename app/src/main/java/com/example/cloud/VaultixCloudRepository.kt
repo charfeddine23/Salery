@@ -495,6 +495,7 @@ class VaultixCloudRepository(
                 put("stealthMode", settings.stealthMode)
                 put("breathingGlowEnabled", settings.breathingGlowEnabled)
                 put("screenshotProtectionEnabled", settings.screenshotProtectionEnabled)
+                put("luxDesignEnabled", settings.luxDesignEnabled)
                 put("lastBackupTimestamp", settings.lastBackupTimestamp.coerceAtLeast(0L))
                 put("updatedAt", FieldValue.serverTimestamp())
             }

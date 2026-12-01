@@ -154,6 +154,7 @@ val LightNeumorphicColors = LiquidGlassColors(
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
+val LocalLuxDesignEnabled = compositionLocalOf { false }
 
 object LiquidGlassTheme {
     val colors: LiquidGlassColors
