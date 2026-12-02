@@ -99,6 +99,7 @@ fun TotalBalanceVaultCard(
     val strings = AppStrings.current
     val isArabic = userSettings.language == "ar"
     val isStealth = LocalStealthMode.current
+    val isLuxDesign = com.example.ui.theme.LocalLuxDesignEnabled.current
     val haptic = LocalHapticFeedback.current
 
     val lockedAmount = summary.savingsBalance
@@ -182,7 +183,8 @@ fun TotalBalanceVaultCard(
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         backgroundColor = colors.glassCard,
         borderColor = if (holdAnim.value > 0.05f) colors.primaryNeon.copy(alpha = 0.75f) else colors.glassBorder,
-        cornerRadius = dimens.cornerRadiusLg
+        cornerRadius = dimens.cornerRadiusLg,
+        isHero = true
     ) {
         if (!colors.isNeumorphic) {
             Canvas(
@@ -241,23 +243,34 @@ fun TotalBalanceVaultCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(colors.glassSurface)
-                        .border(0.8.dp, colors.glassBorderSubtle, RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .background(if (isLuxDesign) colors.primaryNeon.copy(alpha = 0.14f) else colors.glassSurface)
+                        .border(0.8.dp, if (isLuxDesign) colors.primaryNeon.copy(alpha = 0.4f) else colors.glassBorderSubtle, RoundedCornerShape(50))
+                        .then(
+                            if (isLuxDesign) {
+                                Modifier
+                                    .clickable { onOpenSalaryScheduler() }
+                                    .testTag("lux_salary_pill_button")
+                            } else Modifier
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = null,
+                        contentDescription = schedulerSemanticLabel,
                         tint = colors.primaryNeon,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (isArabic) "اضغط 0.5ث للراتب" else "Hold 0.5s • Salary",
-                        color = colors.textSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = if (isLuxDesign) {
+                            if (isArabic) "الراتب • يوم ${userSettings.salaryPayday}" else "Salary • Day ${userSettings.salaryPayday}"
+                        } else {
+                            if (isArabic) "اضغط 0.5ث للراتب" else "Hold 0.5s • Salary"
+                        },
+                        color = if (isLuxDesign) colors.primaryNeon else colors.textSecondary,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
                 }

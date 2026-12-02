@@ -303,6 +303,16 @@ internal fun applyCloudVaultSettingsSafely(
         stealthMode = cloud.stealthMode,
         breathingGlowEnabled = cloud.breathingGlowEnabled,
         screenshotProtectionEnabled = cloud.screenshotProtectionEnabled,
+        luxDesignEnabled = cloud.luxDesignEnabled,
+        amoledBlackEnabled = cloud.amoledBlackEnabled,
+        glassIntensity = cloud.glassIntensity.takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: current.glassIntensity,
+        cornerStyle = cloud.cornerStyle.takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") } ?: current.cornerStyle,
+        fontStylePreference = cloud.fontStylePreference.takeIf { it in setOf("DEFAULT", "MODERN", "ROUNDED", "MONO") } ?: current.fontStylePreference,
+        tabularNumbersEnabled = cloud.tabularNumbersEnabled,
+        layoutDensity = cloud.layoutDensity.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: current.layoutDensity,
+        reduceMotionEnabled = cloud.reduceMotionEnabled,
+        hapticFeedbackEnabled = cloud.hapticFeedbackEnabled,
+        stealthOnLaunch = cloud.stealthOnLaunch,
         lastBackupTimestamp = if (cloud.lastBackupTimestamp > 0L) cloud.lastBackupTimestamp else current.lastBackupTimestamp,
         classicCardNumber = cloudSecrets?.classicCardNumber ?: current.classicCardNumber,
         classicCardCvc = cloudSecrets?.classicCardCvc ?: current.classicCardCvc,
@@ -345,6 +355,16 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.classicCardCvc)
     mix(s.breathingGlowEnabled)
     mix(s.screenshotProtectionEnabled)
+    mix(s.luxDesignEnabled)
+    mix(s.amoledBlackEnabled)
+    mix(s.glassIntensity)
+    mix(s.cornerStyle)
+    mix(s.fontStylePreference)
+    mix(s.tabularNumbersEnabled)
+    mix(s.layoutDensity)
+    mix(s.reduceMotionEnabled)
+    mix(s.hapticFeedbackEnabled)
+    mix(s.stealthOnLaunch)
     mix(s.vaultKeysJson)
     mix(s.ccpAccountsJson)
     mix(s.visaCardProvider)
@@ -915,6 +935,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             needsInitialCloudPullBeforePushForUid = user.uid
                         }
                     } finally {
+                        val currentCfg = settings.value
+                        if (currentCfg.stealthOnLaunch && !currentCfg.stealthMode) {
+                            prefsManager.updateSettings { it.copy(stealthMode = true) }
+                        }
                         val resolvedBio = settings.value.biometricEnabled
                         SessionMetaStore.setCloudBiometricGate(appCtx, user.uid, resolvedBio)
                         _isInitialCloudLaunchSyncPending.value = false
@@ -939,6 +963,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     _isInitialCloudLaunchSyncPending.value = false
                 }
             } else {
+                val currentCfg = settings.value
+                if (initialRealm == StorageRealm.GUEST && currentCfg.stealthOnLaunch && !currentCfg.stealthMode) {
+                    prefsManager.updateSettings { it.copy(stealthMode = true) }
+                }
                 _isAwaitingUnknownCloudLockGate.value = false
                 _isInitialCloudLaunchSyncPending.value = false
             }
@@ -1216,6 +1244,33 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     dateMillis = dateMillis
                 )
             )
+        }
+    }
+
+    fun updateTransaction(transaction: TransactionEntity) {
+        if (!transaction.amount.isFinite() || transaction.amount <= 0.0) return
+        viewModelScope.launch {
+            activeDao().updateTransaction(transaction)
+            val isAr = settings.value.language == "ar"
+            _toastEvent.emit(
+                if (isAr) "تم تحديث المعاملة بنجاح ✓" else "Transaction updated ✓"
+            )
+        }
+    }
+
+    fun restoreTransaction(transaction: TransactionEntity) {
+        if (!transaction.amount.isFinite() || transaction.amount <= 0.0) return
+        viewModelScope.launch {
+            activeDao().insertTransaction(transaction)
+            if (
+                transaction.type == TransactionType.EXPENSE &&
+                transaction.isPaidFromSavings
+            ) {
+                prefsManager.updateSettings { current ->
+                    val deducted = (current.savingsWalletBalance - transaction.amount).coerceAtLeast(0.0)
+                    current.copy(savingsWalletBalance = deducted)
+                }
+            }
         }
     }
 
@@ -1716,6 +1771,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         collapseAllVaultContainersForSecurity()
         com.example.security.ClipboardSecurityHelper.clearIfSensitiveActive(getApplication())
         val cfg = settings.value
+        if (cfg.stealthOnLaunch && !cfg.stealthMode) {
+            prefsManager.updateSettings { it.copy(stealthMode = true) }
+        }
         if (cfg.biometricEnabled) {
             _isAppLocked.value = true
         }
@@ -1787,13 +1845,22 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun unlockAppByBiometrics() {
         userInteractedWithLockThisLaunch = true
         backgroundedAtMillis = 0L
+        val cfg = settings.value
+        if (cfg.stealthOnLaunch && !cfg.stealthMode) {
+            prefsManager.updateSettings { it.copy(stealthMode = true) }
+        }
         _isAppLocked.value = false
     }
 
     fun disableBiometricsAndUnlock() {
         userInteractedWithLockThisLaunch = true
         backgroundedAtMillis = 0L
-        prefsManager.updateSettings { it.copy(biometricEnabled = false) }
+        prefsManager.updateSettings {
+            it.copy(
+                biometricEnabled = false,
+                stealthMode = if (it.stealthOnLaunch) true else it.stealthMode
+            )
+        }
         val uid = _activeCloudUid.value
         if (_storageRealm.value == StorageRealm.CLOUD_MEMORY && uid.isNotBlank()) {
             SessionMetaStore.setCloudBiometricGate(getApplication(), uid, false)
@@ -1816,6 +1883,67 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setBreathingGlowEnabled(enabled: Boolean) {
         prefsManager.updateSettings { it.copy(breathingGlowEnabled = enabled) }
+    }
+
+    fun setLuxDesignEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(luxDesignEnabled = enabled) }
+    }
+
+    fun setAmoledBlackEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(amoledBlackEnabled = enabled) }
+    }
+
+    fun setGlassIntensity(intensity: String) {
+        val valid = intensity.takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: "BALANCED"
+        prefsManager.updateSettings { it.copy(glassIntensity = valid) }
+    }
+
+    fun setCornerStyle(style: String) {
+        val valid = style.takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") } ?: "ROUNDED"
+        prefsManager.updateSettings { it.copy(cornerStyle = valid) }
+    }
+
+    fun setFontStylePreference(fontStyle: String) {
+        val valid = fontStyle.takeIf { it in setOf("DEFAULT", "MODERN", "ROUNDED", "MONO") } ?: "DEFAULT"
+        prefsManager.updateSettings { it.copy(fontStylePreference = valid) }
+    }
+
+    fun setTabularNumbersEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(tabularNumbersEnabled = enabled) }
+    }
+
+    fun setLayoutDensity(density: String) {
+        val valid = density.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: "COMFORTABLE"
+        prefsManager.updateSettings { it.copy(layoutDensity = valid) }
+    }
+
+    fun setReduceMotionEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(reduceMotionEnabled = enabled) }
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(hapticFeedbackEnabled = enabled) }
+    }
+
+    fun setStealthOnLaunch(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(stealthOnLaunch = enabled) }
+    }
+
+    fun resetAppearanceSettings() {
+        prefsManager.updateSettings {
+            it.copy(
+                amoledBlackEnabled = false,
+                glassIntensity = "BALANCED",
+                cornerStyle = "ROUNDED",
+                fontStylePreference = "DEFAULT",
+                tabularNumbersEnabled = false,
+                layoutDensity = "COMFORTABLE",
+                reduceMotionEnabled = false,
+                hapticFeedbackEnabled = true,
+                stealthOnLaunch = false,
+                breathingGlowEnabled = true
+            )
+        }
     }
 
     fun setScreenshotProtectionEnabled(enabled: Boolean) {

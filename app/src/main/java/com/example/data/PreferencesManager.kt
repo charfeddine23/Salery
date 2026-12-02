@@ -76,7 +76,17 @@ data class UserSettings(
     val cardHubOrderJson: String = CardHubOrder.DEFAULT_JSON,
     val firstName: String = "",
     val lastName: String = "",
-    val profileAvatarPath: String = ""
+    val profileAvatarPath: String = "",
+    val luxDesignEnabled: Boolean = false,
+    val amoledBlackEnabled: Boolean = false,
+    val glassIntensity: String = "BALANCED", // "TRANSLUCENT", "BALANCED", "SOLID"
+    val cornerStyle: String = "ROUNDED", // "SHARP", "MEDIUM", "ROUNDED", "PILL"
+    val fontStylePreference: String = "DEFAULT", // "DEFAULT", "MODERN", "ROUNDED", "MONO"
+    val tabularNumbersEnabled: Boolean = false,
+    val layoutDensity: String = "COMFORTABLE", // "COMPACT", "COMFORTABLE", "LARGE"
+    val reduceMotionEnabled: Boolean = false,
+    val hapticFeedbackEnabled: Boolean = true,
+    val stealthOnLaunch: Boolean = false
 )
 
 enum class PrefsPersistenceMode {
@@ -522,7 +532,21 @@ class PreferencesManager(context: Context) {
             cardHubOrderJson = safeString(all, "card_hub_order_json_v1", CardHubOrder.DEFAULT_JSON),
             firstName = safeString(all, "local_first_name_v1", ""),
             lastName = safeString(all, "local_last_name_v1", ""),
-            profileAvatarPath = safeString(all, "profile_avatar_path_v1", "")
+            profileAvatarPath = safeString(all, "profile_avatar_path_v1", ""),
+            luxDesignEnabled = safeBoolean(all, "lux_design_enabled", false),
+            amoledBlackEnabled = safeBoolean(all, "amoled_black_enabled", false),
+            glassIntensity = safeString(all, "glass_intensity", "BALANCED")
+                .takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: "BALANCED",
+            cornerStyle = safeString(all, "corner_style", "ROUNDED")
+                .takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") } ?: "ROUNDED",
+            fontStylePreference = safeString(all, "font_style_preference", "DEFAULT")
+                .takeIf { it in setOf("DEFAULT", "MODERN", "ROUNDED", "MONO") } ?: "DEFAULT",
+            tabularNumbersEnabled = safeBoolean(all, "tabular_numbers_enabled", false),
+            layoutDensity = safeString(all, "layout_density", "COMFORTABLE")
+                .takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: "COMFORTABLE",
+            reduceMotionEnabled = safeBoolean(all, "reduce_motion_enabled", false),
+            hapticFeedbackEnabled = safeBoolean(all, "haptic_feedback_enabled", true),
+            stealthOnLaunch = safeBoolean(all, "stealth_on_launch", false)
         )
         preservedEncryptedBlobs = failedEncrypted
         return loaded
@@ -666,6 +690,16 @@ class PreferencesManager(context: Context) {
                 .putString("local_first_name_v1", finalUpdated.firstName)
                 .putString("local_last_name_v1", finalUpdated.lastName)
                 .putString("profile_avatar_path_v1", finalUpdated.profileAvatarPath)
+                .putBoolean("lux_design_enabled", finalUpdated.luxDesignEnabled)
+                .putBoolean("amoled_black_enabled", finalUpdated.amoledBlackEnabled)
+                .putString("glass_intensity", finalUpdated.glassIntensity)
+                .putString("corner_style", finalUpdated.cornerStyle)
+                .putString("font_style_preference", finalUpdated.fontStylePreference)
+                .putBoolean("tabular_numbers_enabled", finalUpdated.tabularNumbersEnabled)
+                .putString("layout_density", finalUpdated.layoutDensity)
+                .putBoolean("reduce_motion_enabled", finalUpdated.reduceMotionEnabled)
+                .putBoolean("haptic_feedback_enabled", finalUpdated.hapticFeedbackEnabled)
+                .putBoolean("stealth_on_launch", finalUpdated.stealthOnLaunch)
                 .apply()
             _settingsFlow.value = finalUpdated
         } finally {

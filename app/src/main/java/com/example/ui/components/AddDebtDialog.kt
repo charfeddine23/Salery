@@ -61,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.DebtEntity
 import com.example.data.DebtType
+import com.example.ui.components.lux.LuxDebtBottomSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatDate
@@ -68,6 +69,7 @@ import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.DebtColors
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import java.util.Calendar
 
@@ -91,6 +93,17 @@ fun AddDebtDialog(
         paidAmount: Double
     ) -> Unit
 ) {
+    if (LocalLuxDesignEnabled.current) {
+        LuxDebtBottomSheet(
+            initialType = initialType,
+            existingDebt = existingDebt,
+            existingDebts = existingDebts,
+            onAddToExistingDebt = onAddToExistingDebt,
+            onDismiss = onDismiss,
+            onSave = onSave
+        )
+        return
+    }
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors

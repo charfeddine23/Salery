@@ -57,10 +57,13 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalAppearanceVisualConfig
+import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.NeuDarkHighlight
 import com.example.ui.theme.ThemeSurfaceEffect
 import com.example.ui.theme.breathingGlow
 import com.example.ui.theme.neumorphicDepth
+import com.example.ui.theme.resolveCornerRadiusOverride
 
 @Composable
 fun GlassBackground(
@@ -68,7 +71,10 @@ fun GlassBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val reduceMotion = LocalReduceMotionEnabled.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val amoledFactor = if (visualConfig.amoledBlackEnabled && colors.isDark) 0.45f else 1f
 
     when {
         colors.isNeumorphic -> {
@@ -216,16 +222,21 @@ fun GlassBackground(
         }
         else -> {
             // AURORA_GLASS & HOLOGRAPHIC_PRISM: Subtle breathing pulse for liquid orbs
-            val transition = rememberInfiniteTransition(label = "liquid_glass_bg")
-            val pulse by transition.animateFloat(
-                initialValue = 0.85f,
-                targetValue = 1.15f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(4000, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "pulse"
-            )
+            val pulse = if (reduceMotion) {
+                1.0f
+            } else {
+                val transition = rememberInfiniteTransition(label = "liquid_glass_bg")
+                val animatedPulse by transition.animateFloat(
+                    initialValue = 0.85f,
+                    targetValue = 1.15f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(4000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "pulse"
+                )
+                animatedPulse
+            }
             val isHolo = colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
 
             Box(
@@ -245,8 +256,8 @@ fun GlassBackground(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    colors.primaryNeon.copy(alpha = if (colors.isDark) (if (isHolo) 0.25f else 0.20f) else 0.14f),
-                                    colors.primaryNeon.copy(alpha = if (colors.isDark) 0.08f else 0.05f),
+                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.25f else 0.20f) else 0.14f) * amoledFactor),
+                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) 0.08f else 0.05f) * amoledFactor),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * (if (isRtl) 0.82f else 0.18f), size.height * 0.16f),
@@ -257,8 +268,8 @@ fun GlassBackground(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    colors.secondaryNeon.copy(alpha = if (colors.isDark) (if (isHolo) 0.22f else 0.16f) else 0.11f),
-                                    colors.secondaryNeon.copy(alpha = if (colors.isDark) 0.06f else 0.03f),
+                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.22f else 0.16f) else 0.11f) * amoledFactor),
+                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) 0.06f else 0.03f) * amoledFactor),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * (if (isRtl) 0.16f else 0.84f), size.height * 0.42f),
@@ -305,10 +316,15 @@ fun GlassCard(
     backgroundColor: Color = LiquidGlassTheme.colors.glassCard,
     borderWidth: Dp = 1.dp,
     breathingGlow: Boolean = true,
+    isHero: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val isLux = com.example.ui.theme.LocalLuxDesignEnabled.current
+    val effectiveBreathingGlow = breathingGlow && (!isLux || isHero)
+    val effectiveBorderWidth = if (isLux && !isHero && borderWidth == 1.dp) 0.75.dp else borderWidth
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -318,7 +334,7 @@ fun GlassCard(
     } else Modifier
 
     val density = LocalDensity.current
-    val effectiveCornerRadius = cornerRadius ?: if (shape is RoundedCornerShape) {
+    val baseCornerRadius = cornerRadius ?: if (shape is RoundedCornerShape) {
         with(density) {
             val px = shape.topStart.toPx(androidx.compose.ui.geometry.Size(100f, 100f), this)
             if (px.isFinite() && px >= 0f) px.toDp() else 20.dp
@@ -326,9 +342,18 @@ fun GlassCard(
     } else {
         20.dp
     }
+    val effectiveCornerRadius = resolveCornerRadiusOverride(
+        baseRadius = baseCornerRadius,
+        cornerStyle = visualConfig.cornerStyle
+    )
+    val effectiveShape: Shape = if (shape is RoundedCornerShape && visualConfig.cornerStyle != "ROUNDED") {
+        RoundedCornerShape(effectiveCornerRadius)
+    } else {
+        shape
+    }
 
     val glowModifier = Modifier.breathingGlow(
-        enabled = breathingGlow,
+        enabled = effectiveBreathingGlow,
         cornerRadius = effectiveCornerRadius,
         minAlpha = if (colors.isDark) 0.05f else 0.03f,
         maxAlpha = if (colors.isDark) 0.18f else 0.10f,
@@ -352,20 +377,20 @@ fun GlassCard(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(shape)
+                    .clip(effectiveShape)
                     .border(
                         border = BorderStroke(
-                            width = borderWidth,
+                            width = effectiveBorderWidth,
                             color = if (colors.isDark) NeuDarkHighlight.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.60f)
                         ),
-                        shape = shape
+                        shape = effectiveShape
                     )
             )
             // Fully clipped content container (uniform smooth clipping on all 4 corners)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(shape)
+                    .clip(effectiveShape)
             ) {
                 content()
             }
@@ -390,10 +415,10 @@ fun GlassCard(
         Box(
             modifier = modifier
                 .then(glowModifier)
-                .clip(shape)
+                .clip(effectiveShape)
                 .border(
                     border = BorderStroke(
-                        width = borderWidth,
+                        width = effectiveBorderWidth,
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 borderColor,
@@ -407,9 +432,9 @@ fun GlassCard(
                             )
                         )
                     ),
-                    shape = shape
+                    shape = effectiveShape
                 )
-                .background(backgroundColor, shape)
+                .background(backgroundColor, effectiveShape)
                 .then(clickModifier),
             content = content
         )
@@ -430,6 +455,12 @@ fun GlassButton(
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val effectiveShape: Shape = if (shape is RoundedCornerShape && visualConfig.cornerStyle != "ROUNDED") {
+        RoundedCornerShape(resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle))
+    } else {
+        shape
+    }
 
     if (colors.isNeumorphic) {
         Box(
@@ -441,7 +472,7 @@ fun GlassButton(
                     isDark = colors.isDark,
                     backgroundColor = if (enabled) containerColor else (if (colors.isDark) Color(0xFF232731) else Color(0xFFD5DDE7))
                 )
-                .clip(shape)
+                .clip(effectiveShape)
                 .clickable(
                     enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
@@ -479,7 +510,7 @@ fun GlassButton(
         Box(
             modifier = modifier
                 .defaultMinSize(minHeight = dimens.buttonHeight)
-                .clip(shape)
+                .clip(effectiveShape)
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = if (enabled) {
@@ -488,7 +519,7 @@ fun GlassButton(
                             listOf(Color.Gray.copy(alpha = 0.4f), Color.Gray.copy(alpha = 0.3f))
                         }
                     ),
-                    shape = shape
+                    shape = effectiveShape
                 )
                 .clickable(
                     enabled = enabled,

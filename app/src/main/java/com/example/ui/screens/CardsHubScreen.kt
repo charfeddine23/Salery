@@ -140,6 +140,7 @@ import com.example.ui.components.McaShieldCrest
 import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.drawMcaFanCardBackground
 import com.example.ui.components.formatCardDigitsDisplay
+import com.example.ui.components.lux.LuxFlippableCardWrapper
 import java.util.Locale
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -152,6 +153,7 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.adaptiveContentWidth
 import com.example.ui.theme.breathingGlow
 import com.example.viewmodel.FinancialSummary
@@ -176,6 +178,9 @@ fun CardsHubScreen(
     onUpdateThirdCard: (provider: String, holderName: String, cardNumber: String, expiryDate: String, cvc: String) -> Unit = { _, _, _, _, _ -> },
     onRemoveThirdCard: () -> Unit = {},
     onUpdateCardOrder: (List<CardHubSlot>) -> Unit = {},
+    latestSmsBalance: Double? = null,
+    pendingSmsCount: Int = 0,
+    onOpenBaridiMobSync: () -> Unit = {},
     isCloudSyncPending: Boolean = false,
     outerContentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
@@ -184,6 +189,7 @@ fun CardsHubScreen(
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val isDark = colors.isDark
+    val isLux = LocalLuxDesignEnabled.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
@@ -329,15 +335,44 @@ fun CardsHubScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            EdahabiaCardRealistic(
-                summary = summary,
-                userSettings = userSettings,
-                bankSpec = bankSpec,
-                isArabic = isArabic,
-                isDark = isDark,
-                onClick = onOpenDashboard,
-                onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
-            )
+            if (isLux && !isReorderMode) {
+                LuxFlippableCardWrapper(
+                    cardId = "classic_${bankSpec.id}",
+                    cardNumber = userSettings.classicCardNumber,
+                    expiryDate = userSettings.classicCardExpiry,
+                    cvcCode = userSettings.classicCardCvc,
+                    holderName = userSettings.classicCardHolderName,
+                    accentColor = Color(bankSpec.accentHex),
+                    gradientColors = bankSpec.gradientHexes.map { Color(it) },
+                    openActionLabel = if (isArabic) "المحفظة" else "Dashboard",
+                    onOpen = onOpenDashboard,
+                    onEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } },
+                    onRequestBiometricReveal = { granted -> openCardEditorWithStepUp(granted) },
+                    latestSmsBalance = latestSmsBalance,
+                    pendingSmsCount = pendingSmsCount,
+                    onOpenBaridiMobSync = onOpenBaridiMobSync
+                ) {
+                    EdahabiaCardRealistic(
+                        summary = summary,
+                        userSettings = userSettings,
+                        bankSpec = bankSpec,
+                        isArabic = isArabic,
+                        isDark = isDark,
+                        onClick = onOpenDashboard,
+                        onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
+                    )
+                }
+            } else {
+                EdahabiaCardRealistic(
+                    summary = summary,
+                    userSettings = userSettings,
+                    bankSpec = bankSpec,
+                    isArabic = isArabic,
+                    isDark = isDark,
+                    onClick = onOpenDashboard,
+                    onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
+                )
+            }
         }
     }
 
@@ -397,22 +432,58 @@ fun CardsHubScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            VisaCardRealistic(
-                provider = visaProvider,
-                holderName = userSettings.visaCardHolderName,
-                cardNumber = userSettings.visaCardNumber,
-                expiry = userSettings.visaCardExpiry,
-                cvc = userSettings.visaCardCvc,
-                cardTestTag = "visa_hub_card",
-                binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                binanceHoldingsCount = binanceHoldingsCount,
-                isArabic = isArabic,
-                isDark = isDark,
-                onClick = {
-                    if (visaProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-                },
-                onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
-            )
+            val openVisaAction = {
+                if (visaProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
+            }
+            if (isLux && !isReorderMode) {
+                LuxFlippableCardWrapper(
+                    cardId = "visa_$visaProvider",
+                    cardNumber = userSettings.visaCardNumber,
+                    expiryDate = userSettings.visaCardExpiry,
+                    cvcCode = userSettings.visaCardCvc,
+                    holderName = userSettings.visaCardHolderName,
+                    accentColor = visaBadgeColor,
+                    gradientColors = listOf(Color(0xFF101828), visaBadgeColor.copy(alpha = 0.25f)),
+                    openActionLabel = if (visaProvider == "BINANCE") {
+                        if (isArabic) "بينانس" else "Binance"
+                    } else {
+                        if (isArabic) "التفاصيل" else "Details"
+                    },
+                    onOpen = openVisaAction,
+                    onEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } },
+                    onRequestBiometricReveal = { granted -> openCardEditorWithStepUp(granted) }
+                ) {
+                    VisaCardRealistic(
+                        provider = visaProvider,
+                        holderName = userSettings.visaCardHolderName,
+                        cardNumber = userSettings.visaCardNumber,
+                        expiry = userSettings.visaCardExpiry,
+                        cvc = userSettings.visaCardCvc,
+                        cardTestTag = "visa_hub_card",
+                        binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                        binanceHoldingsCount = binanceHoldingsCount,
+                        isArabic = isArabic,
+                        isDark = isDark,
+                        onClick = openVisaAction,
+                        onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
+                    )
+                }
+            } else {
+                VisaCardRealistic(
+                    provider = visaProvider,
+                    holderName = userSettings.visaCardHolderName,
+                    cardNumber = userSettings.visaCardNumber,
+                    expiry = userSettings.visaCardExpiry,
+                    cvc = userSettings.visaCardCvc,
+                    cardTestTag = "visa_hub_card",
+                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                    binanceHoldingsCount = binanceHoldingsCount,
+                    isArabic = isArabic,
+                    isDark = isDark,
+                    onClick = openVisaAction,
+                    onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
+                )
+            }
         }
     }
 
@@ -471,22 +542,58 @@ fun CardsHubScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                VisaCardRealistic(
-                    provider = thirdProvider,
-                    holderName = userSettings.thirdCardHolderName,
-                    cardNumber = userSettings.thirdCardNumber,
-                    expiry = userSettings.thirdCardExpiry,
-                    cvc = userSettings.thirdCardCvc,
-                    cardTestTag = "third_hub_card",
-                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                    binanceHoldingsCount = binanceHoldingsCount,
-                    isArabic = isArabic,
-                    isDark = isDark,
-                    onClick = {
-                        if (thirdProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-                    },
-                    onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
-                )
+                val openThirdAction = {
+                    if (thirdProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
+                }
+                if (isLux && !isReorderMode) {
+                    LuxFlippableCardWrapper(
+                        cardId = "third_$thirdProvider",
+                        cardNumber = userSettings.thirdCardNumber,
+                        expiryDate = userSettings.thirdCardExpiry,
+                        cvcCode = userSettings.thirdCardCvc,
+                        holderName = userSettings.thirdCardHolderName,
+                        accentColor = thirdBadgeColor,
+                        gradientColors = listOf(Color(0xFF101828), thirdBadgeColor.copy(alpha = 0.25f)),
+                        openActionLabel = if (thirdProvider == "BINANCE") {
+                            if (isArabic) "بينانس" else "Binance"
+                        } else {
+                            if (isArabic) "التفاصيل" else "Details"
+                        },
+                        onOpen = openThirdAction,
+                        onEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } },
+                        onRequestBiometricReveal = { granted -> openCardEditorWithStepUp(granted) }
+                    ) {
+                        VisaCardRealistic(
+                            provider = thirdProvider,
+                            holderName = userSettings.thirdCardHolderName,
+                            cardNumber = userSettings.thirdCardNumber,
+                            expiry = userSettings.thirdCardExpiry,
+                            cvc = userSettings.thirdCardCvc,
+                            cardTestTag = "third_hub_card",
+                            binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                            binanceHoldingsCount = binanceHoldingsCount,
+                            isArabic = isArabic,
+                            isDark = isDark,
+                            onClick = openThirdAction,
+                            onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
+                        )
+                    }
+                } else {
+                    VisaCardRealistic(
+                        provider = thirdProvider,
+                        holderName = userSettings.thirdCardHolderName,
+                        cardNumber = userSettings.thirdCardNumber,
+                        expiry = userSettings.thirdCardExpiry,
+                        cvc = userSettings.thirdCardCvc,
+                        cardTestTag = "third_hub_card",
+                        binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                        binanceHoldingsCount = binanceHoldingsCount,
+                        isArabic = isArabic,
+                        isDark = isDark,
+                        onClick = openThirdAction,
+                        onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
+                    )
+                }
             }
         } else {
             Box(modifier = sectionMod, contentAlignment = Alignment.Center) {

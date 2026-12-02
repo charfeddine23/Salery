@@ -6,19 +6,43 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+
+private object NoOpHapticFeedback : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
 
 @Composable
 fun VaultixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     designStyle: String = "LIQUID_GLASS",
+    luxDesignEnabled: Boolean = false,
+    isArabic: Boolean = false,
+    amoledBlackEnabled: Boolean = false,
+    glassIntensity: String = "BALANCED",
+    cornerStyle: String = "ROUNDED",
+    fontStylePreference: String = "DEFAULT",
+    tabularNumbersEnabled: Boolean = false,
+    layoutDensity: String = "COMFORTABLE",
+    reduceMotionEnabled: Boolean = false,
+    hapticFeedbackEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val glassColors = ThemeEngineCatalog.resolveColors(
+    val baseGlassColors = ThemeEngineCatalog.resolveColors(
         designStyle = designStyle,
         isDark = darkTheme
     )
+    val glassColors = remember(baseGlassColors, amoledBlackEnabled, glassIntensity) {
+        baseGlassColors.applyAppearanceOverrides(
+            amoledBlack = amoledBlackEnabled,
+            glassIntensity = glassIntensity
+        )
+    }
 
     val onPrimaryColor = if (glassColors.primaryNeon.luminance() > 0.42f) {
         Color(0xFF0A1220)
@@ -69,13 +93,59 @@ fun VaultixTheme(
         )
     }
 
-    ProvideAdaptiveDesign {
+    val activeTypography = remember(
+        isArabic,
+        fontStylePreference,
+        luxDesignEnabled,
+        tabularNumbersEnabled
+    ) {
+        buildAppTypography(
+            isArabic = isArabic,
+            fontStylePreference = fontStylePreference,
+            luxDesignEnabled = luxDesignEnabled,
+            tabularNumbersEnabled = tabularNumbersEnabled
+        )
+    }
+
+    val visualConfig = remember(
+        amoledBlackEnabled,
+        glassIntensity,
+        cornerStyle,
+        layoutDensity,
+        reduceMotionEnabled,
+        hapticFeedbackEnabled,
+        tabularNumbersEnabled,
+        fontStylePreference
+    ) {
+        AppearanceVisualConfig(
+            amoledBlackEnabled = amoledBlackEnabled,
+            glassIntensity = glassIntensity,
+            cornerStyle = cornerStyle,
+            layoutDensity = layoutDensity,
+            reduceMotionEnabled = reduceMotionEnabled,
+            hapticFeedbackEnabled = hapticFeedbackEnabled,
+            tabularNumbersEnabled = tabularNumbersEnabled,
+            fontStylePreference = fontStylePreference
+        )
+    }
+
+    val systemHaptic = LocalHapticFeedback.current
+    val effectiveHaptic = if (hapticFeedbackEnabled) systemHaptic else NoOpHapticFeedback
+
+    ProvideAdaptiveDesign(
+        layoutDensity = layoutDensity,
+        cornerStyle = cornerStyle
+    ) {
         CompositionLocalProvider(
-            LocalLiquidGlass provides glassColors
+            LocalLiquidGlass provides glassColors,
+            LocalLuxDesignEnabled provides luxDesignEnabled,
+            LocalReduceMotionEnabled provides reduceMotionEnabled,
+            LocalAppearanceVisualConfig provides visualConfig,
+            LocalHapticFeedback provides effectiveHaptic
         ) {
             MaterialTheme(
                 colorScheme = materialColors,
-                typography = Typography,
+                typography = activeTypography,
                 content = content
             )
         }

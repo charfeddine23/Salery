@@ -259,11 +259,15 @@ fun MainAppScreen(
         AnimatedContent(
             targetState = rootStage,
             transitionSpec = {
-                (fadeIn(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)))
-                    .togetherWith(
-                        fadeOut(tween(durationMillis = 190, easing = FastOutSlowInEasing))
-                    )
+                if (userSettings.reduceMotionEnabled) {
+                    fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
+                } else {
+                    (fadeIn(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)))
+                        .togetherWith(
+                            fadeOut(tween(durationMillis = 190, easing = FastOutSlowInEasing))
+                        )
+                }
             },
             label = "app_root_stage_transition"
         ) { stage ->
@@ -857,11 +861,15 @@ private fun AuthenticatedVaultContent(
                             AnimatedContent(
                                 targetState = currentRoute,
                                 transitionSpec = {
-                                    (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-                                        scaleIn(initialScale = 0.988f, animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)))
-                                        .togetherWith(
-                                            fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
-                                        )
+                                    if (userSettings.reduceMotionEnabled) {
+                                        fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
+                                    } else {
+                                        (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
+                                            scaleIn(initialScale = 0.988f, animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)))
+                                            .togetherWith(
+                                                fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
+                                            )
+                                    }
                                 },
                                 label = "vault_route_transition"
                             ) { activeRoute ->
@@ -889,7 +897,12 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onUpdateCardOrder = { newOrder ->
                                         viewModel.updateCardHubOrder(newOrder)
-                                    }
+                                    },
+                                    latestSmsBalance = if (userSettings.latestSmsBalanceUpdatedAt > 0L || userSettings.latestSmsBalanceAmount >= 0.0) {
+                                        userSettings.latestSmsBalanceAmount
+                                    } else null,
+                                    pendingSmsCount = pendingSmsSuggestions.size,
+                                    onOpenBaridiMobSync = { currentRoute = "baridimob_sync" }
                                 )
                                 "keys" -> KeysScreen(
                                     userSettings = userSettings,
@@ -1073,12 +1086,45 @@ private fun AuthenticatedVaultContent(
                                 )
                                 "settings_appearance" -> AppearanceSettingsScreen(
                                     userSettings = userSettings,
+                                    onToggleLuxDesign = { enabled ->
+                                        viewModel.setLuxDesignEnabled(enabled)
+                                    },
                                     onToggleBreathingGlow = { enabled ->
                                         viewModel.setBreathingGlowEnabled(enabled)
                                     },
                                     onOpenThemeEngine = { currentRoute = "theme_engine" },
                                     onSelectThemeMode = { mode ->
                                         viewModel.setThemeMode(mode)
+                                    },
+                                    onToggleAmoledBlack = { enabled ->
+                                        viewModel.setAmoledBlackEnabled(enabled)
+                                    },
+                                    onSelectGlassIntensity = { intensity ->
+                                        viewModel.setGlassIntensity(intensity)
+                                    },
+                                    onSelectCornerStyle = { style ->
+                                        viewModel.setCornerStyle(style)
+                                    },
+                                    onSelectFontStyle = { fontStyle ->
+                                        viewModel.setFontStylePreference(fontStyle)
+                                    },
+                                    onToggleTabularNumbers = { enabled ->
+                                        viewModel.setTabularNumbersEnabled(enabled)
+                                    },
+                                    onSelectLayoutDensity = { density ->
+                                        viewModel.setLayoutDensity(density)
+                                    },
+                                    onToggleReduceMotion = { enabled ->
+                                        viewModel.setReduceMotionEnabled(enabled)
+                                    },
+                                    onToggleHapticFeedback = { enabled ->
+                                        viewModel.setHapticFeedbackEnabled(enabled)
+                                    },
+                                    onToggleStealthOnLaunch = { enabled ->
+                                        viewModel.setStealthOnLaunch(enabled)
+                                    },
+                                    onResetAppearanceDefaults = {
+                                        viewModel.resetAppearanceSettings()
                                     }
                                 )
                                 "settings_security" -> SecuritySettingsScreen(
@@ -1134,7 +1180,22 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onSeeAllClick = { currentRoute = "expenses" },
                                     onOpenSalaryScheduler = { showSalarySchedulerDialog = true },
+                                    goldValueDzd = remember(goldHoldings, squareSnapshot) {
+                                        com.example.market.GoldValuationEngine
+                                            .evaluatePortfolio(goldHoldings, squareSnapshot)
+                                            .totalValueDzdParallel
+                                    },
+                                    cryptoDzdApprox = remember(binancePortfolioTotalUsd, squareSnapshot) {
+                                        val usdParallel = squareSnapshot?.currencies?.firstOrNull {
+                                            it.code.equals("USD", ignoreCase = true)
+                                        }?.parallelSellDzd ?: 0.0
+                                        if (binancePortfolioTotalUsd > 0.0 && usdParallel > 0.0) {
+                                            binancePortfolioTotalUsd * usdParallel
+                                        } else 0.0
+                                    },
                                     onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
+                                    onRestoreTransaction = { viewModel.restoreTransaction(it) },
                                     onLockToVault = { viewModel.lockToVault(it) },
                                     onUnlockFromVault = { viewModel.unlockFromVault(it) },
                                     onAcceptSmsSuggestion = { id, overrideType, customCategory, customReasonOrSource ->
@@ -1197,7 +1258,9 @@ private fun AuthenticatedVaultContent(
                                         addTransactionType = TransactionType.INCOME
                                         showAddTransactionDialog = true
                                     },
-                                    onDeleteTransaction = { viewModel.deleteTransaction(it) }
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
+                                    onRestoreTransaction = { viewModel.restoreTransaction(it) }
                                 )
                                 "expenses" -> ExpenseScreen(
                                     transactions = transactions,
@@ -1223,7 +1286,9 @@ private fun AuthenticatedVaultContent(
                                         addTransactionType = TransactionType.EXPENSE
                                         showAddTransactionDialog = true
                                     },
-                                    onDeleteTransaction = { viewModel.deleteTransaction(it) }
+                                    onDeleteTransaction = { viewModel.deleteTransaction(it) },
+                                    onUpdateTransaction = { viewModel.updateTransaction(it) },
+                                    onRestoreTransaction = { viewModel.restoreTransaction(it) }
                                 )
                                 "debts" -> DebtScreen(
                                     debts = debts,

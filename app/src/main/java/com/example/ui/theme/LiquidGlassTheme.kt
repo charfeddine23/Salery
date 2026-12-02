@@ -151,9 +151,79 @@ val LightNeumorphicColors = LiquidGlassColors(
     surfaceEffect = ThemeSurfaceEffect.NEUMORPHIC
 )
 
+@Immutable
+data class AppearanceVisualConfig(
+    val amoledBlackEnabled: Boolean = false,
+    val glassIntensity: String = "BALANCED",
+    val cornerStyle: String = "ROUNDED",
+    val layoutDensity: String = "COMFORTABLE",
+    val reduceMotionEnabled: Boolean = false,
+    val hapticFeedbackEnabled: Boolean = true,
+    val tabularNumbersEnabled: Boolean = false,
+    val fontStylePreference: String = "DEFAULT"
+)
+
+fun LiquidGlassColors.applyAppearanceOverrides(
+    amoledBlack: Boolean,
+    glassIntensity: String
+): LiquidGlassColors {
+    val withAmoled = if (amoledBlack && isDark) {
+        copy(
+            bgStart = Color.Black,
+            bgCenter = Color(0xFF040407),
+            bgEnd = Color.Black,
+            glassCard = Color(0xFF0A0C12).copy(alpha = glassCard.alpha.coerceAtLeast(0.45f)),
+            glassSurface = Color(0xFF10131C).copy(alpha = glassSurface.alpha.coerceAtLeast(0.42f)),
+            dialogBackground = Color(0xFA050608),
+            glassBorderSubtle = glassBorderSubtle.copy(alpha = maxOf(glassBorderSubtle.alpha, 0.24f))
+        )
+    } else {
+        this
+    }
+
+    if (withAmoled.isNeumorphic || glassIntensity == "BALANCED") {
+        return withAmoled
+    }
+
+    val adjustedCardAlpha = when (glassIntensity) {
+        "TRANSLUCENT" -> (withAmoled.glassCard.alpha * 0.56f).coerceIn(0.06f, 0.52f)
+        "SOLID" -> maxOf(withAmoled.glassCard.alpha, if (withAmoled.isDark) 0.88f else 0.94f)
+        else -> withAmoled.glassCard.alpha
+    }
+    val adjustedSurfaceAlpha = when (glassIntensity) {
+        "TRANSLUCENT" -> (withAmoled.glassSurface.alpha * 0.56f).coerceIn(0.05f, 0.48f)
+        "SOLID" -> maxOf(withAmoled.glassSurface.alpha, if (withAmoled.isDark) 0.86f else 0.92f)
+        else -> withAmoled.glassSurface.alpha
+    }
+    val adjustedBorder = when (glassIntensity) {
+        "TRANSLUCENT" -> withAmoled.glassBorder.copy(alpha = (withAmoled.glassBorder.alpha * 0.78f).coerceAtLeast(0.14f))
+        "SOLID" -> withAmoled.glassBorder.copy(alpha = maxOf(withAmoled.glassBorder.alpha, 0.42f))
+        else -> withAmoled.glassBorder
+    }
+
+    return withAmoled.copy(
+        glassCard = withAmoled.glassCard.copy(alpha = adjustedCardAlpha),
+        glassSurface = withAmoled.glassSurface.copy(alpha = adjustedSurfaceAlpha),
+        glassBorder = adjustedBorder
+    )
+}
+
+fun resolveCornerRadiusOverride(
+    baseRadius: Dp,
+    cornerStyle: String
+): Dp = when (cornerStyle) {
+    "SHARP" -> (baseRadius * 0.48f).coerceIn(6.dp, 12.dp)
+    "MEDIUM" -> (baseRadius * 0.72f).coerceIn(10.dp, 16.dp)
+    "PILL" -> (baseRadius * 1.32f).coerceIn(14.dp, 32.dp)
+    else -> baseRadius
+}
+
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
+val LocalLuxDesignEnabled = compositionLocalOf { false }
+val LocalReduceMotionEnabled = compositionLocalOf { false }
+val LocalAppearanceVisualConfig = compositionLocalOf { AppearanceVisualConfig() }
 
 object LiquidGlassTheme {
     val colors: LiquidGlassColors
@@ -164,7 +234,8 @@ object LiquidGlassTheme {
 /**
  * Custom Modifier implementing the Liquid Glass v3 'breathing' glow effect for Card containers.
  * Smoothly animates both the ambient background glow alpha and scale, plus an ultra-subtle
- * container scale pulse, and cleanly disables itself when [LocalBreathingGlowEnabled] is false.
+ * container scale pulse, and cleanly disables itself when [LocalBreathingGlowEnabled] is false
+ * or [LocalReduceMotionEnabled] is true.
  */
 fun Modifier.breathingGlow(
     enabled: Boolean = true,
@@ -180,7 +251,8 @@ fun Modifier.breathingGlow(
 ): Modifier = composed {
     val colors = LiquidGlassTheme.colors
     val globalEnabled = LocalBreathingGlowEnabled.current
-    if (!enabled || !globalEnabled) return@composed this
+    val reduceMotion = LocalReduceMotionEnabled.current
+    if (!enabled || !globalEnabled || reduceMotion) return@composed this
 
     val infiniteTransition = rememberInfiniteTransition(label = "liquid_glass_breathing")
     val glowAlpha by infiniteTransition.animateFloat(

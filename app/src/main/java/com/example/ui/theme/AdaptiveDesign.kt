@@ -190,30 +190,44 @@ fun rememberAdaptiveLayoutInfo(): AdaptiveLayoutInfo {
 }
 
 @Composable
-fun rememberAdaptiveDimens(): AdaptiveDimens {
+fun rememberAdaptiveDimens(
+    layoutDensity: String = "COMFORTABLE",
+    cornerStyle: String = "ROUNDED"
+): AdaptiveDimens {
+    val densityScale = when (layoutDensity) {
+        "COMPACT" -> 0.82f
+        "LARGE" -> 1.14f
+        else -> 1.0f
+    }
+    val cornerScale = when (cornerStyle) {
+        "SHARP" -> 0.50f
+        "MEDIUM" -> 0.72f
+        "PILL" -> 1.30f
+        else -> 1.0f
+    }
     return AdaptiveDimens(
-        screenPaddingH = dimensionResource(R.dimen.screen_padding_horizontal),
-        screenPaddingV = dimensionResource(R.dimen.screen_padding_vertical),
-        cardPaddingSmall = dimensionResource(R.dimen.card_padding_small),
-        cardPadding = dimensionResource(R.dimen.card_padding),
-        cardPaddingLarge = dimensionResource(R.dimen.card_padding_large),
-        spacingXs = dimensionResource(R.dimen.spacing_xs),
-        spacingSm = dimensionResource(R.dimen.spacing_sm),
-        spacingMd = dimensionResource(R.dimen.spacing_md),
-        spacingLg = dimensionResource(R.dimen.spacing_lg),
-        spacingXl = dimensionResource(R.dimen.spacing_xl),
-        spacingXxl = dimensionResource(R.dimen.spacing_xxl),
-        cornerRadiusXs = dimensionResource(R.dimen.corner_radius_xs),
-        cornerRadiusSm = dimensionResource(R.dimen.corner_radius_sm),
-        cornerRadiusMd = dimensionResource(R.dimen.corner_radius_md),
-        cornerRadiusLg = dimensionResource(R.dimen.corner_radius_lg),
-        cornerRadiusXl = dimensionResource(R.dimen.corner_radius_xl),
+        screenPaddingH = dimensionResource(R.dimen.screen_padding_horizontal) * densityScale,
+        screenPaddingV = dimensionResource(R.dimen.screen_padding_vertical) * densityScale,
+        cardPaddingSmall = dimensionResource(R.dimen.card_padding_small) * densityScale,
+        cardPadding = dimensionResource(R.dimen.card_padding) * densityScale,
+        cardPaddingLarge = dimensionResource(R.dimen.card_padding_large) * densityScale,
+        spacingXs = dimensionResource(R.dimen.spacing_xs) * densityScale,
+        spacingSm = dimensionResource(R.dimen.spacing_sm) * densityScale,
+        spacingMd = dimensionResource(R.dimen.spacing_md) * densityScale,
+        spacingLg = dimensionResource(R.dimen.spacing_lg) * densityScale,
+        spacingXl = dimensionResource(R.dimen.spacing_xl) * densityScale,
+        spacingXxl = dimensionResource(R.dimen.spacing_xxl) * densityScale,
+        cornerRadiusXs = (dimensionResource(R.dimen.corner_radius_xs) * cornerScale).coerceAtLeast(3.dp),
+        cornerRadiusSm = (dimensionResource(R.dimen.corner_radius_sm) * cornerScale).coerceAtLeast(5.dp),
+        cornerRadiusMd = (dimensionResource(R.dimen.corner_radius_md) * cornerScale).coerceAtLeast(7.dp),
+        cornerRadiusLg = (dimensionResource(R.dimen.corner_radius_lg) * cornerScale).coerceAtLeast(9.dp),
+        cornerRadiusXl = (dimensionResource(R.dimen.corner_radius_xl) * cornerScale).coerceAtLeast(11.dp),
         iconSizeXs = dimensionResource(R.dimen.icon_size_xs),
         iconSizeSm = dimensionResource(R.dimen.icon_size_sm),
         iconSizeMd = dimensionResource(R.dimen.icon_size_md),
         iconSizeLg = dimensionResource(R.dimen.icon_size_lg),
         iconSizeXl = dimensionResource(R.dimen.icon_size_xl),
-        buttonHeight = dimensionResource(R.dimen.button_height),
+        buttonHeight = dimensionResource(R.dimen.button_height).coerceAtLeast(48.dp),
         fabSize = dimensionResource(R.dimen.fab_size),
         appBarHeight = dimensionResource(R.dimen.app_bar_height),
         bottomBarHeight = dimensionResource(R.dimen.bottom_bar_height),
@@ -228,25 +242,30 @@ fun rememberAdaptiveDimens(): AdaptiveDimens {
  * base sp value which Compose then scales once cleanly according to user accessibility settings.
  */
 @Composable
-private fun scaledSp(@DimenRes id: Int): TextUnit {
+private fun scaledSp(@DimenRes id: Int, textFactor: Float = 1.0f): TextUnit {
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(0.5f)
-    return (dimensionResource(id).value / fontScale).sp
+    return ((dimensionResource(id).value / fontScale) * textFactor).sp
 }
 
 @Composable
-fun rememberAdaptiveTypography(): AdaptiveTypography {
+fun rememberAdaptiveTypography(layoutDensity: String = "COMFORTABLE"): AdaptiveTypography {
+    val textFactor = when (layoutDensity) {
+        "COMPACT" -> 0.93f
+        "LARGE" -> 1.10f
+        else -> 1.0f
+    }
     return AdaptiveTypography(
-        caption = scaledSp(R.dimen.text_caption),
-        bodyXs = scaledSp(R.dimen.text_body_xs),
-        bodySm = scaledSp(R.dimen.text_body_sm),
-        body = scaledSp(R.dimen.text_body),
-        bodyLg = scaledSp(R.dimen.text_body_lg),
-        titleSm = scaledSp(R.dimen.text_title_sm),
-        title = scaledSp(R.dimen.text_title),
-        titleLg = scaledSp(R.dimen.text_title_lg),
-        headline = scaledSp(R.dimen.text_headline),
-        display = scaledSp(R.dimen.text_display),
-        hero = scaledSp(R.dimen.text_hero)
+        caption = scaledSp(R.dimen.text_caption, textFactor),
+        bodyXs = scaledSp(R.dimen.text_body_xs, textFactor),
+        bodySm = scaledSp(R.dimen.text_body_sm, textFactor),
+        body = scaledSp(R.dimen.text_body, textFactor),
+        bodyLg = scaledSp(R.dimen.text_body_lg, textFactor),
+        titleSm = scaledSp(R.dimen.text_title_sm, textFactor),
+        title = scaledSp(R.dimen.text_title, textFactor),
+        titleLg = scaledSp(R.dimen.text_title_lg, textFactor),
+        headline = scaledSp(R.dimen.text_headline, textFactor),
+        display = scaledSp(R.dimen.text_display, textFactor),
+        hero = scaledSp(R.dimen.text_hero, textFactor)
     )
 }
 
@@ -254,10 +273,14 @@ fun rememberAdaptiveTypography(): AdaptiveTypography {
  * Top-level provider of responsive layout tokens and typography.
  */
 @Composable
-fun ProvideAdaptiveDesign(content: @Composable () -> Unit) {
+fun ProvideAdaptiveDesign(
+    layoutDensity: String = "COMFORTABLE",
+    cornerStyle: String = "ROUNDED",
+    content: @Composable () -> Unit
+) {
     val layoutInfo = rememberAdaptiveLayoutInfo()
-    val dimens = rememberAdaptiveDimens()
-    val typography = rememberAdaptiveTypography()
+    val dimens = rememberAdaptiveDimens(layoutDensity = layoutDensity, cornerStyle = cornerStyle)
+    val typography = rememberAdaptiveTypography(layoutDensity = layoutDensity)
 
     CompositionLocalProvider(
         LocalAdaptiveLayoutInfo provides layoutInfo,

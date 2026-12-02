@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Shield
@@ -108,6 +109,12 @@ import kotlinx.coroutines.delay
 import com.example.cloud.CloudSyncUiState
 import com.example.cloud.GoogleAuthUiState
 import com.example.data.UserSettings
+import com.example.ui.components.AppearanceLivePreviewCard
+import com.example.ui.components.AppearanceMotionAndPrivacySection
+import com.example.ui.components.AppearanceOptionCatalog
+import com.example.ui.components.AppearanceSectionHeader
+import com.example.ui.components.AppearanceSegmentedCard
+import com.example.ui.components.AppearanceToggleItemRow
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidLanguageSegmentedControl
@@ -1609,9 +1616,20 @@ private fun PermissionPreviewRow(
 @Composable
 fun AppearanceSettingsScreen(
     userSettings: UserSettings,
+    onToggleLuxDesign: (Boolean) -> Unit = {},
     onToggleBreathingGlow: (Boolean) -> Unit,
     onOpenThemeEngine: () -> Unit,
     onSelectThemeMode: (String) -> Unit,
+    onToggleAmoledBlack: (Boolean) -> Unit = {},
+    onSelectGlassIntensity: (String) -> Unit = {},
+    onSelectCornerStyle: (String) -> Unit = {},
+    onSelectFontStyle: (String) -> Unit = {},
+    onToggleTabularNumbers: (Boolean) -> Unit = {},
+    onSelectLayoutDensity: (String) -> Unit = {},
+    onToggleReduceMotion: (Boolean) -> Unit = {},
+    onToggleHapticFeedback: (Boolean) -> Unit = {},
+    onToggleStealthOnLaunch: (Boolean) -> Unit = {},
+    onResetAppearanceDefaults: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
@@ -1628,183 +1646,392 @@ fun AppearanceSettingsScreen(
             .padding(horizontal = dimens.screenPaddingH),
         contentPadding = edgeFadeVerticalContentPadding(
             extraTop = 8.dp,
-            extraBottom = 24.dp
+            extraBottom = 28.dp
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Card Breathing Glow
-        item(key = "appearance_breathing_glow") {
+        // 0. Live Interactive Preview Card
+        item(key = "appearance_live_preview") {
+            AppearanceLivePreviewCard(
+                userSettings = userSettings,
+                isArabic = isArabic
+            )
+        }
+
+        // 1. Lux Design Toggle (Master switch for flagship UI/UX upgrades)
+        item(key = "appearance_lux_design") {
+            val luxOn = userSettings.luxDesignEnabled
+            val luxAccent = if (luxOn) EmeraldNeon else colors.primaryNeon
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("breathing_glow_setting_row"),
+                    .testTag("lux_design_setting_row"),
                 backgroundColor = colors.glassCard,
-                borderColor = if (userSettings.breathingGlowEnabled) {
-                    colors.primaryNeon.copy(alpha = 0.45f)
+                borderColor = if (luxOn) luxAccent.copy(alpha = 0.65f) else colors.glassBorderSubtle,
+                shape = RoundedCornerShape(22.dp),
+                isHero = luxOn,
+                onClick = { onToggleLuxDesign(!luxOn) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            luxAccent.copy(alpha = 0.28f),
+                                            colors.secondaryNeon.copy(alpha = 0.22f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = luxAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Lux Design",
+                                    color = colors.textPrimary,
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(luxAccent.copy(alpha = 0.18f))
+                                        .border(1.dp, luxAccent.copy(alpha = 0.5f), CircleShape)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (luxOn) {
+                                            if (isArabic) "مفعّل" else "ACTIVE"
+                                        } else {
+                                            if (isArabic) "جديد" else "NEW"
+                                        },
+                                        color = luxAccent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = if (isArabic) {
+                                    if (luxOn) "تصميم فائق الفخامة مفعّل: خطوط عصرية، بطاقات 3D، تحليلات، قوائم سفلية، وسحب ذكي"
+                                    else "تفعيل التصاميم الحديثة وطرق العرض والتعديل الاحترافية في كامل التطبيق"
+                                } else {
+                                    if (luxOn) "Flagship UX active: custom typography, 3D flip cards, analytics, bottom sheets & swipe actions"
+                                    else "Enable flagship layouts, custom fonts, 3D cards, analytics & smart bottom-sheet editors"
+                                },
+                                color = if (luxOn) luxAccent else colors.textMuted,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = luxOn,
+                            onCheckedChange = onToggleLuxDesign,
+                            modifier = Modifier.testTag("lux_design_switch"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = luxAccent,
+                                checkedTrackColor = luxAccent.copy(alpha = 0.35f),
+                                uncheckedThumbColor = colors.textMuted,
+                                uncheckedTrackColor = colors.glassSurface
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Theme Engine & Mode (+ AMOLED Pure Black)
+        item(key = "appearance_theme_section") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppearanceSectionHeader(
+                    title = if (isArabic) "الثيم والألوان" else "Theme & Colors"
+                )
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_theme_engine_button"),
+                    backgroundColor = colors.glassCard,
+                    borderColor = colors.primaryNeon.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(20.dp),
+                    onClick = onOpenThemeEngine
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            colors.primaryNeon.copy(alpha = 0.28f),
+                                            colors.secondaryNeon.copy(alpha = 0.24f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Palette,
+                                contentDescription = if (isArabic) "محرك الثيمات" else "Theme Engine",
+                                tint = colors.primaryNeon,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isArabic) "محرك الثيمات (Theme Engine)" else "Theme Engine",
+                                color = colors.textPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isArabic) {
+                                    "$activeThemeName • ${ThemeEngineCatalog.allThemes.size} ثيماً"
+                                } else {
+                                    "$activeThemeName • ${ThemeEngineCatalog.allThemes.size} themes"
+                                },
+                                color = colors.primaryNeon,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primaryNeon)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.secondaryNeon)
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    backgroundColor = colors.glassCard,
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = strings.themeMode,
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LiquidThemeSegmentedControl(
+                            currentThemeMode = userSettings.themeMode,
+                            onSelectThemeMode = onSelectThemeMode
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = colors.glassBorderSubtle.copy(alpha = 0.55f))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        AppearanceToggleItemRow(
+                            title = if (isArabic) "وضع AMOLED الأسود المطلق" else "Pure Black AMOLED",
+                            subtitle = if (isArabic) {
+                                "خلفية سوداء نقية #000000 في الوضع الداكن لشاشات OLED وتوفير البطارية"
+                            } else {
+                                "True #000000 pitch-black canvas in dark mode for OLED displays"
+                            },
+                            icon = AppearanceOptionCatalog.surfaceIcons.getValue("AMOLED"),
+                            checked = userSettings.amoledBlackEnabled,
+                            onCheckedChange = onToggleAmoledBlack,
+                            testTag = "amoled_black_switch",
+                            badgeText = if (!colors.isDark) (if (isArabic) "في الداكن فقط" else "Dark only") else null
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Glass Transparency & Corner Style
+        item(key = "appearance_surfaces_section") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppearanceSectionHeader(
+                    title = if (isArabic) "الزجاجية والزوايا" else "Glass & Corners"
+                )
+                AppearanceSegmentedCard(
+                    title = if (isArabic) "شفافية البطاقات الزجاجية" else "Glass Transparency",
+                    subtitle = if (isArabic) {
+                        "التحكم في كثافة الضبابية ووضوح البطاقات والأسطح"
+                    } else {
+                        "Control surface opacity and card contrast across screens"
+                    },
+                    icon = AppearanceOptionCatalog.surfaceIcons.getValue("GLASS"),
+                    options = AppearanceOptionCatalog.glassIntensityOptions,
+                    selectedId = userSettings.glassIntensity,
+                    isArabic = isArabic,
+                    onSelect = onSelectGlassIntensity,
+                    testTagPrefix = "glass_intensity"
+                )
+                AppearanceSegmentedCard(
+                    title = if (isArabic) "انحناء وزوايا البطاقات" else "Card Corner Style",
+                    subtitle = if (isArabic) {
+                        "تغيير شكل الحواف من حادة إلى مستديرة أو دائرية"
+                    } else {
+                        "Customize card & button corner curvature across the app"
+                    },
+                    icon = AppearanceOptionCatalog.surfaceIcons.getValue("CORNER"),
+                    options = AppearanceOptionCatalog.cornerStyleOptions,
+                    selectedId = userSettings.cornerStyle,
+                    isArabic = isArabic,
+                    onSelect = onSelectCornerStyle,
+                    testTagPrefix = "corner_style"
+                )
+            }
+        }
+
+        // 4. Typography, Tabular Numbers & Layout Density
+        item(key = "appearance_typography_section") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppearanceSectionHeader(
+                    title = if (isArabic) "الخطوط وكثافة العرض" else "Typography & Density"
+                )
+                AppearanceSegmentedCard(
+                    title = if (isArabic) "نمط خط التطبيق" else "Font Family",
+                    subtitle = if (isArabic) {
+                        "اختر أسلوب الخط المناسب للقراءة والأرقام"
+                    } else {
+                        "Pick your preferred typeface for headings and balances"
+                    },
+                    icon = AppearanceOptionCatalog.surfaceIcons.getValue("FONT"),
+                    options = AppearanceOptionCatalog.fontStyleOptions(isArabic),
+                    selectedId = userSettings.fontStylePreference,
+                    isArabic = isArabic,
+                    onSelect = onSelectFontStyle,
+                    testTagPrefix = "font_style",
+                    extraBottomContent = {
+                        AppearanceToggleItemRow(
+                            title = if (isArabic) "أرقام متساوية العرض (Tabular)" else "Tabular Numbers (0-9)",
+                            subtitle = if (isArabic) {
+                                "محاذاة الأرقام المالية في القوائم والجداول بدقة احترافية"
+                            } else {
+                                "Align financial digits cleanly in lists, cards, and charts"
+                            },
+                            icon = AppearanceOptionCatalog.surfaceIcons.getValue("TABULAR"),
+                            checked = userSettings.tabularNumbersEnabled,
+                            onCheckedChange = onToggleTabularNumbers,
+                            testTag = "tabular_numbers_switch",
+                            badgeText = "123,450"
+                        )
+                    }
+                )
+                AppearanceSegmentedCard(
+                    title = if (isArabic) "كثافة العرض وحجم النصوص" else "Layout Density & Scale",
+                    subtitle = if (isArabic) {
+                        "تخصيص المسافات الداخلية وحجم النصوص حسب راحتك"
+                    } else {
+                        "Adjust card spacing and text scale for compactness or clarity"
+                    },
+                    icon = AppearanceOptionCatalog.surfaceIcons.getValue("DENSITY"),
+                    options = AppearanceOptionCatalog.layoutDensityOptions,
+                    selectedId = userSettings.layoutDensity,
+                    isArabic = isArabic,
+                    onSelect = onSelectLayoutDensity,
+                    testTagPrefix = "layout_density"
+                )
+            }
+        }
+
+        // 5. Motion, Haptics & Visual Privacy on Launch
+        item(key = "appearance_motion_privacy") {
+            AppearanceMotionAndPrivacySection(
+                userSettings = userSettings,
+                isArabic = isArabic,
+                breathingGlowTitle = strings.breathingGlowTitle,
+                breathingGlowSubtitle = if (userSettings.breathingGlowEnabled) {
+                    strings.breathingGlowActive
                 } else {
-                    colors.glassBorderSubtle
+                    strings.breathingGlowDisabled
                 },
-                shape = RoundedCornerShape(20.dp),
-                onClick = { onToggleBreathingGlow(!userSettings.breathingGlowEnabled) }
+                onToggleBreathingGlow = onToggleBreathingGlow,
+                onToggleReduceMotion = onToggleReduceMotion,
+                onToggleHapticFeedback = onToggleHapticFeedback,
+                onToggleStealthOnLaunch = onToggleStealthOnLaunch
+            )
+        }
+
+        // 6. Reset Appearance Defaults
+        item(key = "appearance_reset_defaults") {
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("reset_appearance_defaults_button"),
+                backgroundColor = colors.glassSurface,
+                borderColor = colors.glassBorderSubtle,
+                shape = RoundedCornerShape(18.dp),
+                breathingGlow = false,
+                onClick = onResetAppearanceDefaults
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.glassSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (userSettings.breathingGlowEnabled) colors.primaryNeon else colors.textMuted,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.breathingGlowTitle,
-                            color = colors.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (userSettings.breathingGlowEnabled) {
-                                strings.breathingGlowActive
-                            } else {
-                                strings.breathingGlowDisabled
-                            },
-                            color = if (userSettings.breathingGlowEnabled) colors.primaryNeon else colors.textMuted,
-                            fontSize = 11.5.sp
-                        )
-                    }
-                    Switch(
-                        checked = userSettings.breathingGlowEnabled,
-                        onCheckedChange = onToggleBreathingGlow,
-                        modifier = Modifier.testTag("breathing_glow_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.primaryNeon,
-                            checkedTrackColor = colors.primaryNeon.copy(alpha = 0.35f),
-                            uncheckedThumbColor = colors.textMuted,
-                            uncheckedTrackColor = colors.glassSurface
-                        )
+                    Icon(
+                        imageVector = Icons.Default.RestartAlt,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(19.dp)
                     )
-                }
-            }
-        }
-
-        // 2. Theme Engine
-        item(key = "appearance_theme_engine") {
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("open_theme_engine_button"),
-                backgroundColor = colors.glassCard,
-                borderColor = colors.primaryNeon.copy(alpha = 0.55f),
-                shape = RoundedCornerShape(20.dp),
-                onClick = onOpenThemeEngine
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .padding(horizontal = 16.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        colors.primaryNeon.copy(alpha = 0.28f),
-                                        colors.secondaryNeon.copy(alpha = 0.24f)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Palette,
-                            contentDescription = if (isArabic) "محرك الثيمات" else "Theme Engine",
-                            tint = colors.primaryNeon,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "محرك الثيمات (Theme Engine)" else "Theme Engine",
-                            color = colors.textPrimary,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isArabic) {
-                                "$activeThemeName • ${ThemeEngineCatalog.allThemes.size} ثيماً"
-                            } else {
-                                "$activeThemeName • ${ThemeEngineCatalog.allThemes.size} themes"
-                            },
-                            color = colors.primaryNeon,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(colors.primaryNeon)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(colors.secondaryNeon)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = colors.textMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 3. Mode (Dark / Light / System)
-        item(key = "appearance_mode") {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.glassCard,
-                shape = RoundedCornerShape(20.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = strings.themeMode,
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LiquidThemeSegmentedControl(
-                        currentThemeMode = userSettings.themeMode,
-                        onSelectThemeMode = onSelectThemeMode
+                        text = if (isArabic) "إعادة ضبط إعدادات المظهر للافتراضي" else "Reset Appearance to Defaults",
+                        color = colors.textSecondary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

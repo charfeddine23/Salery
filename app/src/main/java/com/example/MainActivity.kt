@@ -54,7 +54,17 @@ class MainActivity : FragmentActivity() {
 
             VaultixTheme(
                 darkTheme = isDarkTheme,
-                designStyle = userSettings.designStyle
+                designStyle = userSettings.designStyle,
+                luxDesignEnabled = userSettings.luxDesignEnabled,
+                isArabic = userSettings.language == "ar",
+                amoledBlackEnabled = userSettings.amoledBlackEnabled,
+                glassIntensity = userSettings.glassIntensity,
+                cornerStyle = userSettings.cornerStyle,
+                fontStylePreference = userSettings.fontStylePreference,
+                tabularNumbersEnabled = userSettings.tabularNumbersEnabled,
+                layoutDensity = userSettings.layoutDensity,
+                reduceMotionEnabled = userSettings.reduceMotionEnabled,
+                hapticFeedbackEnabled = userSettings.hapticFeedbackEnabled
             ) {
                 val activeGlassColors = LiquidGlassTheme.colors
                 val useLightSystemBarIcons = activeGlassColors.bgStart.luminance() >= 0.5f

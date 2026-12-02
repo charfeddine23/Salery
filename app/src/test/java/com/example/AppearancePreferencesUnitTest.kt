@@ -1,0 +1,116 @@
+package com.example
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import com.example.data.UserSettings
+import com.example.ui.theme.DarkLiquidGlassColors
+import com.example.ui.theme.LightLiquidGlassColors
+import com.example.ui.theme.LuxArabicFontFamily
+import com.example.ui.theme.LuxDisplayFontFamily
+import com.example.ui.theme.LuxMonoFontFamily
+import com.example.ui.theme.LuxRoundedFontFamily
+import com.example.ui.theme.applyAppearanceOverrides
+import com.example.ui.theme.buildAppTypography
+import com.example.ui.theme.resolveCornerRadiusOverride
+import com.example.ui.theme.resolvePreferredFontFamily
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppearancePreferencesUnitTest {
+
+    @Test
+    fun userSettings_appearanceDefaults_areSafeAndPredictable() {
+        val defaults = UserSettings()
+        assertFalse(defaults.amoledBlackEnabled)
+        assertEquals("BALANCED", defaults.glassIntensity)
+        assertEquals("ROUNDED", defaults.cornerStyle)
+        assertEquals("DEFAULT", defaults.fontStylePreference)
+        assertFalse(defaults.tabularNumbersEnabled)
+        assertEquals("COMFORTABLE", defaults.layoutDensity)
+        assertFalse(defaults.reduceMotionEnabled)
+        assertTrue(defaults.hapticFeedbackEnabled)
+        assertFalse(defaults.stealthOnLaunch)
+    }
+
+    @Test
+    fun applyAppearanceOverrides_amoledSetsPitchBlackOnlyInDarkMode() {
+        val amoledDark = DarkLiquidGlassColors.applyAppearanceOverrides(
+            amoledBlack = true,
+            glassIntensity = "BALANCED"
+        )
+        assertEquals(Color.Black, amoledDark.bgStart)
+        assertEquals(Color.Black, amoledDark.bgEnd)
+
+        val amoledLight = LightLiquidGlassColors.applyAppearanceOverrides(
+            amoledBlack = true,
+            glassIntensity = "BALANCED"
+        )
+        assertEquals(LightLiquidGlassColors.bgStart, amoledLight.bgStart)
+    }
+
+    @Test
+    fun applyAppearanceOverrides_glassIntensityScalesAlphaCorrectly() {
+        val translucent = DarkLiquidGlassColors.applyAppearanceOverrides(
+            amoledBlack = false,
+            glassIntensity = "TRANSLUCENT"
+        )
+        val solid = DarkLiquidGlassColors.applyAppearanceOverrides(
+            amoledBlack = false,
+            glassIntensity = "SOLID"
+        )
+        assertTrue(translucent.glassCard.alpha < DarkLiquidGlassColors.glassCard.alpha)
+        assertTrue(solid.glassCard.alpha >= 0.88f)
+    }
+
+    @Test
+    fun resolveCornerRadiusOverride_mapsAllFourCornerStyles() {
+        assertEquals(20.dp, resolveCornerRadiusOverride(20.dp, "ROUNDED"))
+        assertTrue(resolveCornerRadiusOverride(20.dp, "SHARP") < resolveCornerRadiusOverride(20.dp, "MEDIUM"))
+        assertTrue(resolveCornerRadiusOverride(20.dp, "MEDIUM") < resolveCornerRadiusOverride(20.dp, "ROUNDED"))
+        assertTrue(resolveCornerRadiusOverride(20.dp, "PILL") > resolveCornerRadiusOverride(20.dp, "ROUNDED"))
+    }
+
+    @Test
+    fun typographyResolution_respectsFontStyleAndTabularFlag() {
+        assertEquals(
+            FontFamily.Default,
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "DEFAULT", luxDesignEnabled = false)
+        )
+        assertEquals(
+            LuxDisplayFontFamily,
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "MODERN", luxDesignEnabled = false)
+        )
+        assertEquals(
+            LuxArabicFontFamily,
+            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MODERN", luxDesignEnabled = false)
+        )
+        assertEquals(
+            LuxRoundedFontFamily,
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "ROUNDED", luxDesignEnabled = false)
+        )
+        assertEquals(
+            LuxMonoFontFamily,
+            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MONO", luxDesignEnabled = false)
+        )
+
+        val withTnum = buildAppTypography(
+            isArabic = false,
+            fontStylePreference = "MODERN",
+            luxDesignEnabled = false,
+            tabularNumbersEnabled = true
+        )
+        assertEquals("tnum", withTnum.bodyLarge.fontFeatureSettings)
+
+        val withoutTnum = buildAppTypography(
+            isArabic = false,
+            fontStylePreference = "MODERN",
+            luxDesignEnabled = false,
+            tabularNumbersEnabled = false
+        )
+        assertNull(withoutTnum.bodyLarge.fontFeatureSettings)
+    }
+}
