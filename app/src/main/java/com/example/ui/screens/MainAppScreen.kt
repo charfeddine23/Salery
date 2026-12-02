@@ -131,13 +131,16 @@ import com.example.ui.components.FadeToBlurLiquidGlassHost
 import com.example.ui.components.GlassBackground
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
+import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LocalEdgeFadeOuterPadding
+import com.example.ui.components.LocalLiquidGlassBackdrop
 import com.example.ui.components.SalarySchedulerDialog
 import com.example.ui.components.ScreenshotProtectionDialog
 import com.example.ui.components.SidebarDrawer
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.primaryColor
+import com.example.ui.components.rememberLiquidGlassBackdropState
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -602,6 +605,7 @@ private fun AuthenticatedVaultContent(
             "assets_vault" -> currentRoute = "insights"
             "income", "expenses", "debts", "baridimob_sync", "insights" -> currentRoute = "dashboard_details"
             "theme_engine" -> currentRoute = "settings_appearance"
+            "liquid_glass_demo" -> currentRoute = "settings_appearance"
             "access_permissions" -> currentRoute = "settings_authorisation"
             in settingsCategoryRoutes -> {
                 currentRoute = routeBeforeSettings
@@ -735,6 +739,7 @@ private fun AuthenticatedVaultContent(
                                     )
                                 }
 
+                                val dockBackdropState = rememberLiquidGlassBackdropState()
                                 Scaffold(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
@@ -755,6 +760,7 @@ private fun AuthenticatedVaultContent(
                                                 "settings_developer" -> if (isArabic) "المطور" else "Developer"
                                                 "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
                                                 "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
+                                                "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
                                                 "dashboard_details" -> if (isArabic) "لوحة التحكم" else "Dashboard"
                                                 "visa_coming_soon" -> activeStrings.visaCardTitle
                                                 "binance_wallet" -> if (isArabic) "محفظة بينانس" else "Binance Wallet"
@@ -819,28 +825,30 @@ private fun AuthenticatedVaultContent(
                                     },
                                     bottomBar = {
                                         if (!showNavRail) {
-                                            Box(modifier = Modifier.fillMaxWidth()) {
-                                                androidx.compose.animation.AnimatedVisibility(
-                                                    visible = isOnHubTabs,
-                                                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                                                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
-                                                ) {
-                                                    HubBottomBar(
-                                                        currentRoute = currentRoute,
-                                                        onRouteSelect = { currentRoute = it },
-                                                        frameless = true
-                                                    )
-                                                }
-                                                androidx.compose.animation.AnimatedVisibility(
-                                                    visible = isInsideCard,
-                                                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                                                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
-                                                ) {
-                                                    LiquidGlassBottomBar(
-                                                        currentRoute = currentRoute,
-                                                        pendingSmsCount = pendingSmsSuggestions.size,
-                                                        onRouteSelect = { currentRoute = it }
-                                                    )
+                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
+                                                Box(modifier = Modifier.fillMaxWidth()) {
+                                                    androidx.compose.animation.AnimatedVisibility(
+                                                        visible = isOnHubTabs,
+                                                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                                                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                                                    ) {
+                                                        HubBottomBar(
+                                                            currentRoute = currentRoute,
+                                                            onRouteSelect = { currentRoute = it },
+                                                            frameless = true
+                                                        )
+                                                    }
+                                                    androidx.compose.animation.AnimatedVisibility(
+                                                        visible = isInsideCard,
+                                                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+                                                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                                                    ) {
+                                                        LiquidGlassBottomBar(
+                                                            currentRoute = currentRoute,
+                                                            pendingSmsCount = pendingSmsSuggestions.size,
+                                                            onRouteSelect = { currentRoute = it }
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -849,6 +857,7 @@ private fun AuthenticatedVaultContent(
                                     FadeToBlurLiquidGlassHost(
                                         topEdgeHeight = innerPadding.calculateTopPadding(),
                                         bottomEdgeHeight = innerPadding.calculateBottomPadding(),
+                                        backdropState = dockBackdropState,
                                         modifier = Modifier.fillMaxSize()
                                     ) {
                                         CompositionLocalProvider(LocalEdgeFadeOuterPadding provides innerPadding) {
@@ -1093,6 +1102,7 @@ private fun AuthenticatedVaultContent(
                                         viewModel.setBreathingGlowEnabled(enabled)
                                     },
                                     onOpenThemeEngine = { currentRoute = "theme_engine" },
+                                    onOpenLiquidGlassDemo = { currentRoute = "liquid_glass_demo" },
                                     onSelectThemeMode = { mode ->
                                         viewModel.setThemeMode(mode)
                                     },
@@ -1156,6 +1166,7 @@ private fun AuthenticatedVaultContent(
                                         viewModel.setThemeMode(mode)
                                     }
                                 )
+                                "liquid_glass_demo" -> LiquidGlassDemoScreen()
                                 "dashboard_details" -> DashboardScreen(
                                     summary = summary,
                                     transactions = transactions,
@@ -2551,80 +2562,155 @@ fun LiquidGlassBottomBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(26.dp)
-        Box(
-            modifier = Modifier
-                .widthIn(max = 580.dp)
-                .fillMaxWidth()
-                .clip(dockShape)
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.glassBorder,
-                            colors.glassBorder.copy(alpha = 0.45f),
-                            colors.glassBorder.copy(alpha = 0.30f),
-                            colors.glassBorder.copy(alpha = 0.65f)
-                        )
-                    ),
-                    shape = dockShape
-                )
-                .background(colors.glassCard.copy(alpha = 0.95f))
-        ) {
-            Row(
+        if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
+            LiquidGlassSurface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth(),
+                cornerRadius = 26.dp,
+                blurRadius = 20.dp,
+                tintColor = colors.bgStart,
+                tintAlpha = if (colors.isDark) 0.56f else 0.72f,
+                specularStrength = if (colors.isDark) 0.90f else 0.52f,
+                refractionStrength = 12f,
+                accentGlowColor = colors.primaryNeon,
+                accentGlowAlpha = 0.16f
             ) {
-                items.forEach { item ->
-                    val isSelected = currentRoute == item.route
-                    val activeColor = when (item.route) {
-                        "income" -> EmeraldNeon
-                        "expenses" -> RoseNeon
-                        "debts" -> AmberNeon
-                        "baridimob_sync" -> Color(0xFF818CF8)
-                        else -> colors.primaryNeon
-                    }
-                    val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
-                            )
-                            .clickable { onRouteSelect(item.route) }
-                            .padding(horizontal = 2.dp, vertical = 6.dp)
-                            .testTag("card_tab_${item.route}"),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                tint = if (isSelected) activeColor else inactiveColor,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            if (item.route == "baridimob_sync" && pendingSmsCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(RoseNeon)
-                                )
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val isSelected = currentRoute == item.route
+                        val activeColor = when (item.route) {
+                            "income" -> EmeraldNeon
+                            "expenses" -> RoseNeon
+                            "debts" -> AmberNeon
+                            "baridimob_sync" -> Color(0xFF818CF8)
+                            else -> colors.primaryNeon
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = item.label,
-                            color = if (isSelected) activeColor else inactiveColor,
-                            fontSize = typo.caption,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
+                                )
+                                .clickable { onRouteSelect(item.route) }
+                                .padding(horizontal = 2.dp, vertical = 6.dp)
+                                .testTag("card_tab_${item.route}"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = if (isSelected) activeColor else inactiveColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                if (item.route == "baridimob_sync" && pendingSmsCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(RoseNeon)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                color = if (isSelected) activeColor else inactiveColor,
+                                fontSize = typo.caption,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .clip(dockShape)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                colors.glassBorder,
+                                colors.glassBorder.copy(alpha = 0.45f),
+                                colors.glassBorder.copy(alpha = 0.30f),
+                                colors.glassBorder.copy(alpha = 0.65f)
+                            )
+                        ),
+                        shape = dockShape
+                    )
+                    .background(colors.glassCard.copy(alpha = 0.95f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val isSelected = currentRoute == item.route
+                        val activeColor = when (item.route) {
+                            "income" -> EmeraldNeon
+                            "expenses" -> RoseNeon
+                            "debts" -> AmberNeon
+                            "baridimob_sync" -> Color(0xFF818CF8)
+                            else -> colors.primaryNeon
+                        }
+                        val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
+                                )
+                                .clickable { onRouteSelect(item.route) }
+                                .padding(horizontal = 2.dp, vertical = 6.dp)
+                                .testTag("card_tab_${item.route}"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = if (isSelected) activeColor else inactiveColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                if (item.route == "baridimob_sync" && pendingSmsCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(RoseNeon)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                color = if (isSelected) activeColor else inactiveColor,
+                                fontSize = typo.caption,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -2708,27 +2794,46 @@ fun HubBottomBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(26.dp)
-        Box(
-            modifier = Modifier
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .clip(dockShape)
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.glassBorder,
-                            colors.glassBorder.copy(alpha = 0.45f),
-                            colors.glassBorder.copy(alpha = 0.30f),
-                            colors.glassBorder.copy(alpha = 0.65f)
-                        )
-                    ),
-                    shape = dockShape
-                )
-                .background(colors.glassCard.copy(alpha = 0.95f))
-                .testTag("hub_bottom_banner")
-        ) {
-            dockRow(Modifier)
+        if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
+            LiquidGlassSurface(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .testTag("hub_bottom_banner"),
+                cornerRadius = 26.dp,
+                blurRadius = 20.dp,
+                tintColor = colors.bgStart,
+                tintAlpha = if (colors.isDark) 0.56f else 0.72f,
+                specularStrength = if (colors.isDark) 0.90f else 0.52f,
+                refractionStrength = 12f,
+                accentGlowColor = colors.primaryNeon,
+                accentGlowAlpha = 0.16f
+            ) {
+                dockRow(Modifier)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .clip(dockShape)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                colors.glassBorder,
+                                colors.glassBorder.copy(alpha = 0.45f),
+                                colors.glassBorder.copy(alpha = 0.30f),
+                                colors.glassBorder.copy(alpha = 0.65f)
+                            )
+                        ),
+                        shape = dockShape
+                    )
+                    .background(colors.glassCard.copy(alpha = 0.95f))
+                    .testTag("hub_bottom_banner")
+            ) {
+                dockRow(Modifier)
+            }
         }
     }
 }

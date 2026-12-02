@@ -1619,6 +1619,7 @@ fun AppearanceSettingsScreen(
     onToggleLuxDesign: (Boolean) -> Unit = {},
     onToggleBreathingGlow: (Boolean) -> Unit,
     onOpenThemeEngine: () -> Unit,
+    onOpenLiquidGlassDemo: () -> Unit = {},
     onSelectThemeMode: (String) -> Unit,
     onToggleAmoledBlack: (Boolean) -> Unit = {},
     onSelectGlassIntensity: (String) -> Unit = {},
@@ -1852,6 +1853,71 @@ fun AppearanceSettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
+                }
+
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("open_liquid_glass_lab_button"),
+                    backgroundColor = colors.glassCard,
+                    borderColor = colors.secondaryNeon.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(20.dp),
+                    onClick = onOpenLiquidGlassDemo
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            colors.secondaryNeon.copy(alpha = 0.28f),
+                                            colors.primaryNeon.copy(alpha = 0.22f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab",
+                                tint = colors.secondaryNeon,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isArabic) "مختبر الزجاج السائل (AGSL)" else "Liquid Glass Lab (AGSL)",
+                                color = colors.textPrimary,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isArabic) {
+                                    "تجربة حية لانكسار الضوء والضبابية وتعديل الحواف على خلفيات ملونة"
+                                } else {
+                                    "Interactive showcase of live backdrop blur, refraction & specular rims"
+                                },
+                                color = colors.secondaryNeon,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
 

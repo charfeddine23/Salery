@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,15 +67,17 @@ fun FadeToBlurLiquidGlassHost(
     topEdgeHeight: Dp,
     bottomEdgeHeight: Dp,
     scrollVersionProvider: (() -> Int)? = null,
+    backdropState: LiquidGlassBackdropState? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val contentLayer = rememberGraphicsLayer()
+    val ownedLayer = rememberGraphicsLayer()
+    val contentLayer = backdropState?.layer ?: ownedLayer
     val colors = LiquidGlassTheme.colors
     val isDark = colors.isDark
     var nestedScrollTick by remember { mutableIntStateOf(0) }
 
-    val scrollTracker = remember {
+    val scrollTracker = remember(backdropState) {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
@@ -82,6 +86,7 @@ fun FadeToBlurLiquidGlassHost(
             ): Offset {
                 if (consumed.y != 0f || consumed.x != 0f) {
                     nestedScrollTick++
+                    backdropState?.invalidateBackdrop()
                 }
                 return Offset.Zero
             }
@@ -89,12 +94,15 @@ fun FadeToBlurLiquidGlassHost(
     }
 
     val effectiveScrollVersion: () -> Int = {
-        (scrollVersionProvider?.invoke() ?: 0) + nestedScrollTick
+        (scrollVersionProvider?.invoke() ?: 0) + nestedScrollTick + (backdropState?.revision?.intValue ?: 0)
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                backdropState?.originInRoot?.value = coords.positionInRoot()
+            }
             .nestedScroll(scrollTracker)
     ) {
         // 1. Sharp full-bleed scrollable content recorded into shared GraphicsLayer

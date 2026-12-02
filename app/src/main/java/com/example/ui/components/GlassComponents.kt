@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -412,29 +414,105 @@ fun GlassCard(
             content = content
         )
     } else {
+        val useLiquidOptics = colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
+            colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
         Box(
             modifier = modifier
                 .then(glowModifier)
                 .clip(effectiveShape)
-                .border(
-                    border = BorderStroke(
-                        width = effectiveBorderWidth,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                borderColor,
-                                borderColor.copy(alpha = 0.25f),
-                                if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM) {
-                                    colors.secondaryNeon.copy(alpha = 0.45f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                borderColor.copy(alpha = 0.45f)
+                .then(
+                    if (useLiquidOptics && effectiveShape is RoundedCornerShape) {
+                        Modifier.drawWithCache {
+                            val strokePx = effectiveBorderWidth.toPx().coerceAtLeast(1f)
+                            val innerStrokePx = (strokePx * 0.72f).coerceAtLeast(0.75f)
+                            val rPx = effectiveCornerRadius.toPx()
+                            val specularBoost = if (colors.isDark) 1f else 0.65f
+
+                            val depthBodyBrush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to backgroundColor.copy(alpha = (backgroundColor.alpha * 0.94f).coerceIn(0.05f, 0.95f)),
+                                    0.42f to backgroundColor,
+                                    1.00f to backgroundColor.copy(alpha = (backgroundColor.alpha * 1.12f).coerceIn(0.08f, 0.96f))
+                                )
                             )
-                        )
-                    ),
-                    shape = effectiveShape
+                            val topCausticBrush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = if (colors.isDark) 0.11f else 0.34f),
+                                    0.22f to Color.White.copy(alpha = if (colors.isDark) 0.03f else 0.10f),
+                                    0.50f to Color.Transparent
+                                )
+                            )
+                            val directionalSpecularBrush = Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = (0.48f * specularBoost).coerceAtMost(0.85f)),
+                                    0.20f to borderColor.copy(alpha = 0.78f),
+                                    0.52f to borderColor.copy(alpha = 0.18f),
+                                    0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM) colors.secondaryNeon else borderColor)
+                                        .copy(alpha = 0.34f),
+                                    1.00f to borderColor.copy(alpha = 0.56f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                            val innerBevelBrush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.42f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = if (colors.isDark) 0.18f else 0.04f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width * 0.7f, size.height)
+                            )
+
+                            onDrawBehind {
+                                val halfStroke = strokePx * 0.5f
+                                val inset = strokePx + innerStrokePx * 0.5f
+                                drawRect(brush = depthBodyBrush)
+                                drawRect(brush = topCausticBrush)
+                                if (size.width > inset * 2f && size.height > inset * 2f) {
+                                    drawRoundRect(
+                                        brush = innerBevelBrush,
+                                        topLeft = Offset(inset, inset),
+                                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                                        cornerRadius = CornerRadius((rPx - inset).coerceAtLeast(1f)),
+                                        style = Stroke(width = innerStrokePx)
+                                    )
+                                }
+                                drawRoundRect(
+                                    brush = directionalSpecularBrush,
+                                    topLeft = Offset(halfStroke, halfStroke),
+                                    size = Size(
+                                        (size.width - strokePx).coerceAtLeast(1f),
+                                        (size.height - strokePx).coerceAtLeast(1f)
+                                    ),
+                                    cornerRadius = CornerRadius((rPx - halfStroke).coerceAtLeast(1f)),
+                                    style = Stroke(width = strokePx)
+                                )
+                            }
+                        }
+                    } else {
+                        Modifier
+                            .border(
+                                border = BorderStroke(
+                                    width = effectiveBorderWidth,
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            borderColor,
+                                            borderColor.copy(alpha = 0.25f),
+                                            if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM) {
+                                                colors.secondaryNeon.copy(alpha = 0.45f)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                            borderColor.copy(alpha = 0.45f)
+                                        )
+                                    )
+                                ),
+                                shape = effectiveShape
+                            )
+                            .background(backgroundColor, effectiveShape)
+                    }
                 )
-                .background(backgroundColor, effectiveShape)
                 .then(clickModifier),
             content = content
         )

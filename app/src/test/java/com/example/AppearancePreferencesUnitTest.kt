@@ -113,4 +113,15 @@ class AppearancePreferencesUnitTest {
         )
         assertNull(withoutTnum.bodyLarge.fontFeatureSettings)
     }
+
+    @Test
+    fun liquidGlassStyle_defaultsAreDarkModeOpticsReady() {
+        val style = com.example.ui.components.LiquidGlassStyle()
+        assertEquals(24.dp, style.cornerRadius)
+        assertEquals(22.dp, style.blurRadius)
+        assertTrue(style.tintAlpha in 0.25f..0.60f)
+        assertTrue(style.specularStrength >= 0.7f)
+        assertTrue(style.refractionStrength > 0f)
+        assertTrue(style.accentGlowAlpha in 0.10f..0.35f)
+    }
 }

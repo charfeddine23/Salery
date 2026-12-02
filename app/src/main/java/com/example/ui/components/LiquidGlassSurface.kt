@@ -1,0 +1,604 @@
+package com.example.ui.components
+
+import android.graphics.RenderEffect as AndroidRenderEffect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+
+/**
+ * AGSL shader simulating physical Liquid Glass edge refraction, subtle chromatic dispersion,
+ * and directional Fresnel caustic light catch on Android 13+ (API 33+).
+ *
+ * Expects hardware-blurred backdrop pixels in [contents].
+ */
+private const val LIQUID_GLASS_REFRACTION_AGSL = """
+    uniform shader contents;
+    uniform float2 uSize;
+    uniform float uCornerRadius;
+    uniform float uRefraction;
+    uniform float uDispersion;
+    uniform float uSpecular;
+
+    float sdRoundedBox(float2 p, float2 b, float r) {
+        float2 q = abs(p) - b + r;
+        return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+    }
+
+    half4 main(float2 fragCoord) {
+        if (uSize.x < 4.0 || uSize.y < 4.0) {
+            return contents.eval(fragCoord);
+        }
+
+        float2 center = uSize * 0.5;
+        float2 halfSize = max(center, float2(1.0));
+        float r = clamp(uCornerRadius, 1.0, min(halfSize.x, halfSize.y));
+        float2 p = fragCoord - center;
+
+        float dist = sdRoundedBox(p, halfSize, r);
+        float edgeDist = max(-dist, 0.0);
+
+        // Bevel zone width near the glass perimeter where optical meniscus bending occurs
+        float rimWidth = clamp(r * 1.12, 16.0, 44.0);
+        float edgeFactor = 1.0 - smoothstep(0.0, rimWidth, edgeDist);
+
+        // Analytical rounded-box outward normal (zero branching dead-zones at centerlines)
+        float2 q = abs(p) - (halfSize - r);
+        float2 signs = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+        float2 gradDir = (max(q.x, q.y) > 0.0)
+            ? normalize(max(q, float2(0.0)) + float2(0.0001)) * signs
+            : ((q.x > q.y) ? float2(signs.x, 0.0) : float2(0.0, signs.y));
+
+        // Convex meniscus inward refraction + slight chromatic aberration along the rim
+        float2 minBound = float2(0.5);
+        float2 maxBound = max(uSize - float2(0.5), minBound);
+
+        float bend = edgeFactor * edgeFactor * uRefraction;
+        float2 refracted = fragCoord - gradDir * bend;
+        float disp = edgeFactor * uDispersion;
+
+        half4 colR = contents.eval(clamp(refracted + gradDir * disp, minBound, maxBound));
+        half4 colG = contents.eval(clamp(refracted, minBound, maxBound));
+        half4 colB = contents.eval(clamp(refracted - gradDir * disp, minBound, maxBound));
+
+        half4 result = half4(colR.r, colG.g, colB.b, colG.a);
+
+        // Subtle top-leading directional caustic light catch inside the glass bevel
+        float lightDot = dot(normalize(gradDir + float2(0.0001)), normalize(float2(-0.70, -0.71)));
+        float caustic = edgeFactor * max(lightDot, 0.0) * 0.13 * uSpecular;
+        float coolBounce = edgeFactor * max(-lightDot, 0.0) * 0.045 * uSpecular;
+        result.rgb += half3(caustic + coolBounce * 0.4, caustic + coolBounce * 0.7, caustic + coolBounce);
+
+        return result;
+    }
+"""
+
+/**
+ * Shared state holding a hardware [GraphicsLayer] capture of backdrop content so any
+ * [LiquidGlassSurface] overlaid above it can perform real-time backdrop blur & refraction
+ * at 60-90 FPS without triggering recomposition during scroll.
+ */
+@Stable
+class LiquidGlassBackdropState internal constructor(
+    val layer: GraphicsLayer,
+    internal val originInRoot: MutableState<Offset>,
+    internal val revision: MutableIntState
+) {
+    /** Call when animated or dynamic backdrop content changes outside nested scroll. */
+    fun invalidateBackdrop() {
+        revision.intValue++
+    }
+}
+
+@Composable
+fun rememberLiquidGlassBackdropState(): LiquidGlassBackdropState {
+    val layer = rememberGraphicsLayer()
+    val origin = remember { mutableStateOf(Offset.Zero) }
+    val revision = remember { mutableIntStateOf(0) }
+    return remember(layer) {
+        LiquidGlassBackdropState(
+            layer = layer,
+            originInRoot = origin,
+            revision = revision
+        )
+    }
+}
+
+val LocalLiquidGlassBackdrop = compositionLocalOf<LiquidGlassBackdropState?> { null }
+
+/**
+ * Hosts a [backdrop] layer (such as wallpapers, gradients, or scrolling lists) and renders
+ * [overlay] above it with [LocalLiquidGlassBackdrop] provided automatically.
+ *
+ * Separating [backdrop] from [overlay] prevents self-sampling recursion and keeps draw invalidations
+ * localized to the GPU layer pass.
+ */
+@Composable
+fun LiquidGlassBackdropHost(
+    modifier: Modifier = Modifier,
+    state: LiquidGlassBackdropState = rememberLiquidGlassBackdropState(),
+    backdrop: @Composable BoxScope.() -> Unit,
+    overlay: @Composable BoxScope.() -> Unit
+) {
+    val scrollTracker = remember(state) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (consumed.x != 0f || consumed.y != 0f) {
+                    state.invalidateBackdrop()
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                state.originInRoot.value = coords.positionInRoot()
+            }
+            .nestedScroll(scrollTracker)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    // Track scroll/dynamic revision in Draw phase only (zero recomposition)
+                    state.revision.intValue
+                    state.layer.record {
+                        this@drawWithContent.drawContent()
+                    }
+                    drawLayer(state.layer)
+                },
+            content = backdrop
+        )
+
+        CompositionLocalProvider(LocalLiquidGlassBackdrop provides state) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                content = overlay
+            )
+        }
+    }
+}
+
+/**
+ * Styling preset / tuning bundle for [LiquidGlassSurface].
+ */
+@Immutable
+data class LiquidGlassStyle(
+    val cornerRadius: Dp = 24.dp,
+    val blurRadius: Dp = 22.dp,
+    val tintColor: Color = Color(0xFF0C1426),
+    val tintAlpha: Float = 0.42f,
+    val specularStrength: Float = 0.80f,
+    val refractionStrength: Float = 14f,
+    val chromaticAberration: Float = 2.2f,
+    val accentGlowColor: Color = Color(0xFF38BDF8),
+    val accentGlowAlpha: Float = 0.22f,
+    val borderWidth: Dp = 1.dp
+)
+
+@Stable
+private class CachedRenderEffectHolder {
+    var shader: RuntimeShader? = null
+    var shaderInitAttempted: Boolean = false
+    var lastWidth: Float = -1f
+    var lastHeight: Float = -1f
+    var lastBlurPx: Float = -1f
+    var lastCornerPx: Float = -1f
+    var lastRefraction: Float = -1f
+    var lastAberration: Float = -1f
+    var lastSpecular: Float = -1f
+    var cachedEffect: RenderEffect? = null
+
+    fun resolve(
+        widthPx: Float,
+        heightPx: Float,
+        blurPx: Float,
+        cornerPx: Float,
+        refractionPx: Float,
+        aberrationPx: Float,
+        specular: Float,
+        enableShader: Boolean
+    ): RenderEffect? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || widthPx < 4f || heightPx < 4f) {
+            return null
+        }
+
+        val unchanged = abs(lastWidth - widthPx) < 0.5f &&
+            abs(lastHeight - heightPx) < 0.5f &&
+            abs(lastBlurPx - blurPx) < 0.25f &&
+            abs(lastCornerPx - cornerPx) < 0.25f &&
+            abs(lastRefraction - refractionPx) < 0.25f &&
+            abs(lastAberration - aberrationPx) < 0.1f &&
+            abs(lastSpecular - specular) < 0.02f
+
+        if (unchanged && cachedEffect != null) {
+            return cachedEffect
+        }
+
+        lastWidth = widthPx
+        lastHeight = heightPx
+        lastBlurPx = blurPx
+        lastCornerPx = cornerPx
+        lastRefraction = refractionPx
+        lastAberration = aberrationPx
+        lastSpecular = specular
+
+        val blurEffect: AndroidRenderEffect? = if (blurPx > 0.5f) {
+            createApi31BlurEffect(blurPx)
+        } else {
+            null
+        }
+
+        val finalNativeEffect: AndroidRenderEffect? = if (
+            enableShader && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
+            resolveApi33LiquidGlassEffect(
+                widthPx = widthPx,
+                heightPx = heightPx,
+                cornerPx = cornerPx,
+                refractionPx = refractionPx,
+                aberrationPx = aberrationPx,
+                specular = specular,
+                blurEffect = blurEffect
+            )
+        } else {
+            blurEffect
+        }
+
+        cachedEffect = finalNativeEffect?.asComposeRenderEffect()
+        return cachedEffect
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun createApi31BlurEffect(blurPx: Float): AndroidRenderEffect {
+        return AndroidRenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun resolveApi33LiquidGlassEffect(
+        widthPx: Float,
+        heightPx: Float,
+        cornerPx: Float,
+        refractionPx: Float,
+        aberrationPx: Float,
+        specular: Float,
+        blurEffect: AndroidRenderEffect?
+    ): AndroidRenderEffect? {
+        if (!shaderInitAttempted) {
+            shaderInitAttempted = true
+            shader = runCatching { RuntimeShader(LIQUID_GLASS_REFRACTION_AGSL) }.getOrNull()
+        }
+        val activeShader = shader ?: return blurEffect
+
+        activeShader.setFloatUniform("uSize", widthPx, heightPx)
+        activeShader.setFloatUniform("uCornerRadius", cornerPx)
+        activeShader.setFloatUniform("uRefraction", refractionPx)
+        activeShader.setFloatUniform("uDispersion", aberrationPx)
+        activeShader.setFloatUniform("uSpecular", specular)
+
+        val shaderEffect = AndroidRenderEffect.createRuntimeShaderEffect(activeShader, "contents")
+        return if (blurEffect != null) {
+            AndroidRenderEffect.createChainEffect(shaderEffect, blurEffect)
+        } else {
+            shaderEffect
+        }
+    }
+}
+
+/**
+ * Multi-layer Apple-inspired Liquid Glass surface for Jetpack Compose (Dark Mode optimized).
+ *
+ * Combines:
+ * 1. Soft outer ambient glow + elevation shadow (cached in [drawWithCache]).
+ * 2. Real-time hardware backdrop blur ([RenderEffect] API 31+) + AGSL lens refraction & chromatic
+ *    edge dispersion ([RuntimeShader] API 33+) when [backdropState] is provided, with clean fallback
+ *    on API < 33 and API < 31.
+ * 3. Refractive multi-stop tinted scrim & internal depth caustics.
+ * 4. Directional 45-degree specular rim highlight + subtle inner bevel highlight.
+ * 5. Sharp foreground [content] rendered cleanly above optical layers.
+ *
+ * @param cornerRadius Outer and inner optical rounding radius.
+ * @param blurRadius Hardware backdrop blur radius (clamped safely; no-op fallback on API < 31).
+ * @param tintColor Primary dark glass absorption tint color.
+ * @param tintAlpha Base scrim opacity (`0.25f..0.60f` ideal for dark glass over colorful media).
+ * @param specularStrength Intensity of directional rim catchlights and inner top meniscus (`0f..1.5f`).
+ * @param refractionStrength Edge lens displacement in dp-equivalent pixels (`0f..28f`) on Android 13+.
+ * @param chromaticAberration RGB edge dispersion intensity (`0f..5f`) on Android 13+.
+ * @param accentGlowColor Optional subtle colored rim/ambient glow color; [Color.Unspecified] disables hue glow.
+ * @param accentGlowAlpha Opacity multiplier for the subtle accent glow (`0f..0.5f`).
+ * @param borderWidth Primary specular rim stroke thickness.
+ * @param backdropState Optional live [LiquidGlassBackdropState] from [LocalLiquidGlassBackdrop].
+ * @param enableRuntimeShader Toggle AGSL shader (automatically falls back when unsupported).
+ * @param onClick Optional click handler with material ripple clipped cleanly to [cornerRadius].
+ */
+@Composable
+fun LiquidGlassSurface(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 24.dp,
+    blurRadius: Dp = 22.dp,
+    tintColor: Color = Color(0xFF0C1426),
+    tintAlpha: Float = 0.42f,
+    specularStrength: Float = 0.80f,
+    refractionStrength: Float = 14f,
+    chromaticAberration: Float = 2.2f,
+    accentGlowColor: Color = Color(0xFF38BDF8),
+    accentGlowAlpha: Float = 0.22f,
+    borderWidth: Dp = 1.dp,
+    backdropState: LiquidGlassBackdropState? = LocalLiquidGlassBackdrop.current,
+    enableRuntimeShader: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val surfaceOriginInRoot = remember { mutableStateOf(Offset.Zero) }
+    val effectHolder = remember { CachedRenderEffectHolder() }
+
+    val safeTintAlpha = tintAlpha.coerceIn(0.08f, 0.92f)
+    val safeSpecular = specularStrength.coerceIn(0f, 1.5f)
+    val safeGlowAlpha = accentGlowAlpha.coerceIn(0f, 0.55f)
+    val hasAccentGlow = accentGlowColor != Color.Unspecified && safeGlowAlpha > 0.005f
+
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = ripple(color = if (hasAccentGlow) accentGlowColor else Color.White),
+            onClick = onClick
+        )
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot()
+                if (abs(surfaceOriginInRoot.value.x - pos.x) > 0.25f ||
+                    abs(surfaceOriginInRoot.value.y - pos.y) > 0.25f
+                ) {
+                    surfaceOriginInRoot.value = pos
+                }
+            }
+            // Layer 1: Cached ambient drop-shadow + optional directional accent glow outside the glass
+            .drawWithCache {
+                val radiusPx = cornerRadius.toPx()
+                val shadowExpand = 10.dp.toPx()
+                val shadowBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = 0.36f),
+                        Color.Black.copy(alpha = 0.14f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.56f),
+                    radius = (maxOf(size.width, size.height) * 0.68f).coerceAtLeast(1f)
+                )
+                val accentBrush = if (hasAccentGlow) {
+                    Brush.radialGradient(
+                        colors = listOf(
+                            accentGlowColor.copy(alpha = safeGlowAlpha * 0.45f),
+                            accentGlowColor.copy(alpha = safeGlowAlpha * 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.22f, size.height * 0.18f),
+                        radius = (maxOf(size.width, size.height) * 0.72f).coerceAtLeast(1f)
+                    )
+                } else {
+                    null
+                }
+                onDrawBehind {
+                    drawRoundRect(
+                        brush = shadowBrush,
+                        topLeft = Offset(-shadowExpand * 0.35f, -shadowExpand * 0.15f),
+                        size = Size(size.width + shadowExpand * 0.7f, size.height + shadowExpand * 0.9f),
+                        cornerRadius = CornerRadius(radiusPx + shadowExpand * 0.4f)
+                    )
+                    if (accentBrush != null) {
+                        drawRoundRect(
+                            brush = accentBrush,
+                            topLeft = Offset(-shadowExpand * 0.4f, -shadowExpand * 0.4f),
+                            size = Size(size.width + shadowExpand * 0.8f, size.height + shadowExpand * 0.8f),
+                            cornerRadius = CornerRadius(radiusPx + shadowExpand * 0.4f)
+                        )
+                    }
+                }
+            }
+            .clip(shape)
+            .then(clickModifier)
+    ) {
+        // Layer 2: Hardware Backdrop Blur + Android 13+ AGSL Refraction (or graceful fallback)
+        if (backdropState != null) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        clip = true
+                        compositingStrategy = CompositingStrategy.Offscreen
+                        renderEffect = effectHolder.resolve(
+                            widthPx = size.width,
+                            heightPx = size.height,
+                            blurPx = blurRadius.toPx(),
+                            cornerPx = cornerRadius.toPx(),
+                            refractionPx = refractionStrength.dp.toPx(),
+                            aberrationPx = chromaticAberration.dp.toPx(),
+                            specular = safeSpecular,
+                            enableShader = enableRuntimeShader
+                        )
+                    }
+            ) {
+                // Read Snapshot offsets & scroll revision inside Draw phase only
+                backdropState.revision.intValue
+                val layer = backdropState.layer
+                if (layer.size.width > 0 && layer.size.height > 0) {
+                    val hostOrigin = backdropState.originInRoot.value
+                    val myOrigin = surfaceOriginInRoot.value
+                    val dx = myOrigin.x - hostOrigin.x
+                    val dy = myOrigin.y - hostOrigin.y
+                    translate(left = -dx, top = -dy) {
+                        drawLayer(layer)
+                    }
+                }
+            }
+        }
+
+        // Layer 3 & 4: Cached Refractive Tinted Scrim, Internal Depth & Directional Specular Rim
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawWithCache {
+                    val radiusPx = cornerRadius.toPx()
+                    val strokePx = borderWidth.toPx().coerceAtLeast(1f)
+                    val innerStrokePx = (strokePx * 0.72f).coerceAtLeast(0.8f)
+
+                    // On API < 31 without hardware RenderEffect blur, boost scrim subtly for readability
+                    val effectiveTintAlpha = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || backdropState == null) {
+                        (safeTintAlpha + 0.24f).coerceAtMost(0.86f)
+                    } else {
+                        safeTintAlpha
+                    }
+
+                    // Multi-stop translucent depth wash (top meniscus -> clear core -> deep bottom)
+                    val bodyScrimBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to tintColor.copy(alpha = (effectiveTintAlpha * 0.86f).coerceIn(0.05f, 0.92f)),
+                            0.35f to tintColor.copy(alpha = (effectiveTintAlpha * 0.74f).coerceIn(0.05f, 0.90f)),
+                            0.75f to tintColor.copy(alpha = (effectiveTintAlpha * 0.92f).coerceIn(0.08f, 0.94f)),
+                            1.00f to tintColor.copy(alpha = (effectiveTintAlpha * 1.08f).coerceIn(0.10f, 0.96f))
+                        )
+                    )
+
+                    // Subtle diagonal internal caustic wash (gives liquid-lens depth over dark backgrounds)
+                    val internalCausticBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.14f * safeSpecular),
+                            if (hasAccentGlow) accentGlowColor.copy(alpha = safeGlowAlpha * 0.24f) else Color.White.copy(alpha = 0.03f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.18f)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+
+                    // Top inner soft specular sheen band
+                    val topSheenBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.White.copy(alpha = 0.16f * safeSpecular),
+                            0.18f to Color.White.copy(alpha = 0.04f * safeSpecular),
+                            0.42f to Color.Transparent
+                        )
+                    )
+
+                    // Directional specular outer rim (strong top-leading catchlight -> soft mid -> accent tail)
+                    val rimBorderBrush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.White.copy(alpha = (0.64f * safeSpecular).coerceIn(0f, 0.92f)),
+                            0.22f to Color.White.copy(alpha = (0.28f * safeSpecular).coerceIn(0f, 0.60f)),
+                            0.55f to Color.White.copy(alpha = (0.07f * safeSpecular).coerceIn(0f, 0.30f)),
+                            0.82f to (if (hasAccentGlow) accentGlowColor else Color.White)
+                                .copy(alpha = (0.14f * safeSpecular).coerceIn(0f, 0.45f)),
+                            1.00f to (if (hasAccentGlow) accentGlowColor else Color.White)
+                                .copy(alpha = (0.34f * safeSpecular).coerceIn(0f, 0.65f))
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+
+                    // Inner recessed refractive highlight ring
+                    val innerBevelBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = (0.22f * safeSpecular).coerceIn(0f, 0.45f)),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.22f)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width * 0.65f, size.height)
+                    )
+
+                    onDrawBehind {
+                        val halfStroke = strokePx * 0.5f
+                        val inset = strokePx + innerStrokePx * 0.5f
+
+                        drawRect(brush = bodyScrimBrush)
+                        drawRect(brush = internalCausticBrush)
+                        drawRect(brush = topSheenBrush)
+
+                        // Inner bevel contour
+                        if (size.width > inset * 2f && size.height > inset * 2f) {
+                            drawRoundRect(
+                                brush = innerBevelBrush,
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                                cornerRadius = CornerRadius((radiusPx - inset).coerceAtLeast(1f)),
+                                style = Stroke(width = innerStrokePx)
+                            )
+                        }
+
+                        // Primary directional specular rim
+                        drawRoundRect(
+                            brush = rimBorderBrush,
+                            topLeft = Offset(halfStroke, halfStroke),
+                            size = Size(
+                                (size.width - strokePx).coerceAtLeast(1f),
+                                (size.height - strokePx).coerceAtLeast(1f)
+                            ),
+                            cornerRadius = CornerRadius((radiusPx - halfStroke).coerceAtLeast(1f)),
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+                }
+        )
+
+        // Layer 5: Razor-sharp Foreground Content
+        content()
+    }
+}
