@@ -8,6 +8,8 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +55,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
@@ -61,8 +66,6 @@ import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -76,7 +79,10 @@ import androidx.compose.foundation.layout.widthIn
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalAppearanceVisualConfig
+import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.adaptiveContentWidth
+import com.example.ui.theme.resolveCornerRadiusOverride
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -740,6 +746,23 @@ private fun AuthenticatedVaultContent(
                                 }
 
                                 val dockBackdropState = rememberLiquidGlassBackdropState()
+                                LaunchedEffect(
+                                    currentRoute,
+                                    userSettings.stealthMode,
+                                    userSettings.designStyle,
+                                    userSettings.themeMode,
+                                    userSettings.amoledBlackEnabled,
+                                    userSettings.glassIntensity,
+                                    transactions.size,
+                                    debts.size,
+                                    pendingSmsSuggestions.size,
+                                    parsedKeysForSelection.size,
+                                    parsedCcpsForSelection.size
+                                ) {
+                                    dockBackdropState.invalidateBackdrop()
+                                    kotlinx.coroutines.delay(250L)
+                                    dockBackdropState.invalidateBackdrop()
+                                }
                                 Scaffold(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
@@ -820,17 +843,28 @@ private fun AuthenticatedVaultContent(
                                                 selectedKeyIdForActions = null
                                                 selectedCcpIdForActions = null
                                             },
-                                            frameless = true
+                                            frameless = true,
+                                            forceLightForeground = currentRoute == "liquid_glass_demo"
                                         )
                                     },
                                     bottomBar = {
                                         if (!showNavRail) {
                                             CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
                                                 Box(modifier = Modifier.fillMaxWidth()) {
+                                                    val dockEnter = if (userSettings.reduceMotionEnabled) {
+                                                        EnterTransition.None
+                                                    } else {
+                                                        fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
+                                                    }
+                                                    val dockExit = if (userSettings.reduceMotionEnabled) {
+                                                        ExitTransition.None
+                                                    } else {
+                                                        fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                                                    }
                                                     androidx.compose.animation.AnimatedVisibility(
                                                         visible = isOnHubTabs,
-                                                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                                                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                                                        enter = dockEnter,
+                                                        exit = dockExit
                                                     ) {
                                                         HubBottomBar(
                                                             currentRoute = currentRoute,
@@ -840,8 +874,8 @@ private fun AuthenticatedVaultContent(
                                                     }
                                                     androidx.compose.animation.AnimatedVisibility(
                                                         visible = isInsideCard,
-                                                        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-                                                        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
+                                                        enter = dockEnter,
+                                                        exit = dockExit
                                                     ) {
                                                         LiquidGlassBottomBar(
                                                             currentRoute = currentRoute,
@@ -854,12 +888,23 @@ private fun AuthenticatedVaultContent(
                                         }
                                     }
                                 ) { innerPadding ->
-                                    FadeToBlurLiquidGlassHost(
-                                        topEdgeHeight = innerPadding.calculateTopPadding(),
-                                        bottomEdgeHeight = innerPadding.calculateBottomPadding(),
-                                        backdropState = dockBackdropState,
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
+                                    val routeContainer: @Composable (@Composable () -> Unit) -> Unit = { body ->
+                                        if (currentRoute == "liquid_glass_demo") {
+                                            Box(modifier = Modifier.fillMaxSize()) {
+                                                body()
+                                            }
+                                        } else {
+                                            FadeToBlurLiquidGlassHost(
+                                                topEdgeHeight = innerPadding.calculateTopPadding(),
+                                                bottomEdgeHeight = innerPadding.calculateBottomPadding(),
+                                                backdropState = dockBackdropState,
+                                                modifier = Modifier.fillMaxSize()
+                                            ) {
+                                                body()
+                                            }
+                                        }
+                                    }
+                                    routeContainer {
                                         CompositionLocalProvider(LocalEdgeFadeOuterPadding provides innerPadding) {
                                             Box(
                                                 modifier = Modifier
@@ -1391,16 +1436,16 @@ private fun AuthenticatedVaultContent(
                                         viewModel.upsertGoldHolding(karat, grams, label, existingId)
                                     }
                                 )
-                                }
-                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+}
+}
 
             // Dialogs
             if (showAddTransactionDialog) {
@@ -1588,13 +1633,16 @@ fun MainTopAppBar(
     onClearContextualActions: () -> Unit = {},
     canGoBack: Boolean = false,
     onBackClick: () -> Unit = {},
-    frameless: Boolean = false
+    frameless: Boolean = false,
+    forceLightForeground: Boolean = false
 ) {
     val colors = LiquidGlassTheme.colors
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val reduceMotion = LocalReduceMotionEnabled.current
+    val effectiveTextPrimary = if (forceLightForeground) Color.White else colors.textPrimary
 
     Box(
         modifier = Modifier
@@ -1631,7 +1679,7 @@ fun MainTopAppBar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = backDesc,
-                            tint = colors.textPrimary,
+                            tint = effectiveTextPrimary,
                             modifier = Modifier.size(dimens.iconSizeMd)
                         )
                     }
@@ -1694,7 +1742,7 @@ fun MainTopAppBar(
             val resolvedTitleColor = if (title == APP_NAME) {
                 if (colors.isDark) VaultixBrandOrange else VaultixBrandOrangeLight
             } else {
-                colors.textPrimary
+                effectiveTextPrimary
             }
             Text(
                 text = title,
@@ -1712,10 +1760,14 @@ fun MainTopAppBar(
             AnimatedContent(
                 targetState = hasContextualActions,
                 transitionSpec = {
-                    (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.84f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
-                        (fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                            scaleOut(targetScale = 0.84f, animationSpec = tween(150, easing = FastOutSlowInEasing)))
+                    if (reduceMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.84f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                                scaleOut(targetScale = 0.84f, animationSpec = tween(150, easing = FastOutSlowInEasing)))
+                    }
                 },
                 label = "top_bar_trailing_actions"
             ) { showContextual ->
@@ -1842,8 +1894,16 @@ fun MainTopAppBar(
 
                         AnimatedVisibility(
                             visible = updateUiState.hasVisibleTopIndicator,
-                            enter = fadeIn(tween(260)) + scaleIn(initialScale = 0.72f, animationSpec = tween(280)) + expandHorizontally(),
-                            exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.72f, animationSpec = tween(200)) + shrinkHorizontally()
+                            enter = if (reduceMotion) {
+                                EnterTransition.None
+                            } else {
+                                fadeIn(tween(260)) + scaleIn(initialScale = 0.72f, animationSpec = tween(280)) + expandHorizontally()
+                            },
+                            exit = if (reduceMotion) {
+                                ExitTransition.None
+                            } else {
+                                fadeOut(tween(200)) + scaleOut(targetScale = 0.72f, animationSpec = tween(200)) + shrinkHorizontally()
+                            }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 LuxuriousUpdateArrowButton(
@@ -1895,7 +1955,7 @@ fun MainTopAppBar(
                                 Icon(
                                     imageVector = if (isStealthMode) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                     contentDescription = stealthDesc,
-                                    tint = if (isStealthMode) colors.primaryNeon else colors.textPrimary.copy(alpha = 0.85f),
+                                    tint = if (isStealthMode) colors.primaryNeon else effectiveTextPrimary.copy(alpha = 0.85f),
                                     modifier = Modifier.size(dimens.iconSizeMd)
                                 )
                             }
@@ -2054,25 +2114,35 @@ private fun ScreenshotShieldTopButton(
 ) {
     val colors = LiquidGlassTheme.colors
     val isArabic = AppStrings.current is ArabicStrings
-    val infinite = rememberInfiniteTransition(label = "top_shield_glow")
-    val pulse by infinite.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1700, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shield_glow_pulse"
-    )
-    val orbitAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(7200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shield_light_orbit"
-    )
+    val reduceMotion = LocalReduceMotionEnabled.current
+    val pulse: Float
+    val orbitAngle: Float
+    if (reduceMotion) {
+        pulse = 0.88f
+        orbitAngle = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "top_shield_glow")
+        val animPulse by infinite.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1700, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "shield_glow_pulse"
+        )
+        val animOrbit by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(7200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shield_light_orbit"
+        )
+        pulse = animPulse
+        orbitAngle = animOrbit
+    }
 
     Box(
         modifier = Modifier
@@ -2268,38 +2338,51 @@ private fun LuxuriousUpdateArrowButton(
     val targetProgress = if (state is AppUpdateUiState.Downloading) state.progress else if (isReady) 1f else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = if (LocalReduceMotionEnabled.current) 0 else 260, easing = FastOutSlowInEasing),
         label = "update_arrow_progress"
     )
 
-    val infinite = rememberInfiniteTransition(label = "lux_update_arrow")
-    val pulse by infinite.animateFloat(
-        initialValue = 0.75f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "update_arrow_pulse"
-    )
-    val orbitAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isDownloading) 1800 else 5600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "update_arrow_orbit"
-    )
-    val arrowGlide by infinite.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isDownloading) 780 else 1350, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "update_arrow_glide"
-    )
+    val reduceMotion = LocalReduceMotionEnabled.current
+    val pulse: Float
+    val orbitAngle: Float
+    val arrowGlide: Float
+    if (reduceMotion) {
+        pulse = 0.88f
+        orbitAngle = 0f
+        arrowGlide = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "lux_update_arrow")
+        val animPulse by infinite.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "update_arrow_pulse"
+        )
+        val animOrbit by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(if (isDownloading) 1800 else 5600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "update_arrow_orbit"
+        )
+        val animGlide by infinite.animateFloat(
+            initialValue = -1f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(if (isDownloading) 780 else 1350, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "update_arrow_glide"
+        )
+        pulse = animPulse
+        orbitAngle = animOrbit
+        arrowGlide = animGlide
+    }
 
     val desc = when {
         isReady -> if (isArabic) "تحديث جاهز للتثبيت — اضغط للعرض" else "Update ready to install — tap to view"
@@ -2544,15 +2627,24 @@ fun LiquidGlassBottomBar(
     val strings = AppStrings.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val visualConfig = LocalAppearanceVisualConfig.current
     val isArabic = strings is ArabicStrings
 
     val items = listOf(
         NavigationItem("dashboard_details", if (isArabic) "لوحة التحكم" else "Dashboard", Icons.Default.Dashboard),
-        NavigationItem("income", strings.navIncome, Icons.Default.TrendingUp),
-        NavigationItem("expenses", strings.navExpenses, Icons.Default.TrendingDown),
+        NavigationItem("income", strings.navIncome, Icons.AutoMirrored.Filled.TrendingUp),
+        NavigationItem("expenses", strings.navExpenses, Icons.AutoMirrored.Filled.TrendingDown),
         NavigationItem("debts", strings.navDebts, Icons.Default.AccountBalanceWallet),
         NavigationItem("baridimob_sync", if (isArabic) "الرسائل" else "SMS", Icons.Default.Sms)
     )
+
+    val dockCorner = resolveCornerRadiusOverride(26.dp, visualConfig.cornerStyle)
+    val dockItemCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
+    val dockTintAlpha = when (visualConfig.glassIntensity) {
+        "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
+        "SOLID" -> if (colors.isDark) 0.82f else 0.88f
+        else -> if (colors.isDark) 0.56f else 0.72f
+    }
 
     Box(
         modifier = Modifier
@@ -2561,17 +2653,17 @@ fun LiquidGlassBottomBar(
             .padding(horizontal = dimens.screenPaddingH, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        val dockShape = RoundedCornerShape(26.dp)
+        val dockShape = RoundedCornerShape(dockCorner)
         if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
             LiquidGlassSurface(
                 modifier = Modifier
                     .widthIn(max = 580.dp)
                     .fillMaxWidth(),
-                cornerRadius = 26.dp,
+                cornerRadius = dockCorner,
                 blurRadius = 20.dp,
                 tintColor = colors.bgStart,
-                tintAlpha = if (colors.isDark) 0.56f else 0.72f,
-                specularStrength = if (colors.isDark) 0.90f else 0.52f,
+                tintAlpha = dockTintAlpha,
+                specularStrength = if (colors.isDark) 0.90f else 0.62f,
                 refractionStrength = 12f,
                 accentGlowColor = colors.primaryNeon,
                 accentGlowAlpha = 0.16f
@@ -2579,7 +2671,7 @@ fun LiquidGlassBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                        .padding(vertical = 6.dp, horizontal = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2597,14 +2689,16 @@ fun LiquidGlassBottomBar(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(dockItemCorner))
                                 .background(
                                     if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
                                 )
                                 .clickable { onRouteSelect(item.route) }
                                 .padding(horizontal = 2.dp, vertical = 6.dp)
                                 .testTag("card_tab_${item.route}"),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
@@ -2658,7 +2752,7 @@ fun LiquidGlassBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                        .padding(vertical = 6.dp, horizontal = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2676,14 +2770,16 @@ fun LiquidGlassBottomBar(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(dockItemCorner))
                                 .background(
                                     if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
                                 )
                                 .clickable { onRouteSelect(item.route) }
                                 .padding(horizontal = 2.dp, vertical = 6.dp)
                                 .testTag("card_tab_${item.route}"),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
@@ -2728,6 +2824,7 @@ fun HubBottomBar(
     val isArabic = AppStrings.current is ArabicStrings
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val visualConfig = LocalAppearanceVisualConfig.current
 
     val items = listOf(
         NavigationItem("cards", if (isArabic) "مركز البطاقات" else "Card Hub", Icons.Default.CreditCard),
@@ -2735,6 +2832,14 @@ fun HubBottomBar(
         NavigationItem("ccps", if (isArabic) "الحسابات البريدية" else "CCP's", Icons.Default.AccountBalance),
         NavigationItem("square", if (isArabic) "السكوار" else "Square", Icons.Default.CurrencyExchange)
     )
+
+    val dockCorner = resolveCornerRadiusOverride(26.dp, visualConfig.cornerStyle)
+    val dockItemCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
+    val dockTintAlpha = when (visualConfig.glassIntensity) {
+        "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
+        "SOLID" -> if (colors.isDark) 0.82f else 0.88f
+        else -> if (colors.isDark) 0.56f else 0.72f
+    }
 
     val dockRow: @Composable (Modifier) -> Unit = { rowModifier ->
         Row(
@@ -2757,14 +2862,16 @@ fun HubBottomBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(dockItemCorner))
                         .background(
                             if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
                         )
                         .clickable { onRouteSelect(item.route) }
-                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
                         .testTag("hub_tab_${item.route}"),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = item.icon,
@@ -2793,18 +2900,18 @@ fun HubBottomBar(
             .padding(horizontal = dimens.screenPaddingH, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        val dockShape = RoundedCornerShape(26.dp)
+        val dockShape = RoundedCornerShape(dockCorner)
         if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
             LiquidGlassSurface(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .testTag("hub_bottom_banner"),
-                cornerRadius = 26.dp,
+                cornerRadius = dockCorner,
                 blurRadius = 20.dp,
                 tintColor = colors.bgStart,
-                tintAlpha = if (colors.isDark) 0.56f else 0.72f,
-                specularStrength = if (colors.isDark) 0.90f else 0.52f,
+                tintAlpha = dockTintAlpha,
+                specularStrength = if (colors.isDark) 0.90f else 0.62f,
                 refractionStrength = 12f,
                 accentGlowColor = colors.primaryNeon,
                 accentGlowAlpha = 0.16f
@@ -2854,8 +2961,8 @@ fun LiquidGlassNavigationRail(
     val items = if (isInsideCard) {
         listOf(
             NavigationItem("dashboard_details", if (isArabic) "لوحة التحكم" else "Dashboard", Icons.Default.Dashboard),
-            NavigationItem("income", strings.navIncome, Icons.Default.TrendingUp),
-            NavigationItem("expenses", strings.navExpenses, Icons.Default.TrendingDown),
+            NavigationItem("income", strings.navIncome, Icons.AutoMirrored.Filled.TrendingUp),
+            NavigationItem("expenses", strings.navExpenses, Icons.AutoMirrored.Filled.TrendingDown),
             NavigationItem("debts", strings.navDebts, Icons.Default.AccountBalanceWallet),
             NavigationItem("baridimob_sync", if (isArabic) "الرسائل" else "SMS", Icons.Default.Sms)
         )

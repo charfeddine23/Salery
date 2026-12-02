@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,13 +14,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -34,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -146,7 +151,7 @@ fun LiquidGlassDemoScreen(
     var accentGlowAlpha by remember { mutableFloatStateOf(0.24f) }
     var showControlsSheet by remember { mutableStateOf(true) }
 
-    val runtimeStatus = remember {
+    val runtimeStatus = remember(isArabic) {
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 if (isArabic) "Android 13+ AGSL مفعّل" else "Android 13+ AGSL Active"
@@ -207,8 +212,8 @@ fun LiquidGlassDemoScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = edgeFadeVerticalContentPadding(
-                        extraTop = 210.dp,
-                        extraBottom = 260.dp
+                        extraTop = 176.dp,
+                        extraBottom = if (showControlsSheet) 290.dp else 96.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -284,247 +289,266 @@ fun LiquidGlassDemoScreen(
         overlay = {
             val outerPadding = edgeFadeVerticalContentPadding(extraTop = 8.dp, extraBottom = 14.dp)
 
-            // 1. Floating Liquid Glass Hero Card near top (scrolls vibrant tiles right beneath it!)
-            LiquidGlassSurface(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(
-                        top = outerPadding.calculateTopPadding(),
-                        start = 16.dp,
-                        end = 16.dp
-                    )
-                    .fillMaxWidth()
-                    .testTag("liquid_glass_demo_hero"),
-                cornerRadius = cornerRadiusDp.dp,
-                blurRadius = blurRadiusDp.dp,
-                tintColor = Color(0xFF0A1120),
-                tintAlpha = tintAlpha,
-                specularStrength = specularStrength,
-                refractionStrength = refractionStrength,
-                chromaticAberration = (refractionStrength * 0.16f).coerceIn(0f, 4.5f),
-                accentGlowColor = CyanNeon,
-                accentGlowAlpha = accentGlowAlpha
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(CyanNeon.copy(alpha = 0.20f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = CyanNeon,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = if (isArabic) "الزجاج السائل الحقيقي" else "Liquid Glass Surface",
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = runtimeStatus,
-                                    color = CyanNeon.copy(alpha = 0.92f),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { showControlsSheet = !showControlsSheet },
-                            modifier = Modifier.testTag("toggle_glass_controls_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = if (isArabic) "تعديل الخصائص" else "Toggle tuning controls",
-                                tint = Color.White
-                            )
-                        }
-                    }
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val maxControlsHeight = ((maxHeight - outerPadding.calculateTopPadding() - outerPadding.calculateBottomPadding()) * 0.42f)
+                    .coerceIn(190.dp, 340.dp)
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isArabic) "الرصيد المعروض عبر الزجاج" else "Refracted Vault Balance",
-                                color = Color.White.copy(alpha = 0.72f),
-                                fontSize = 11.5.sp
-                            )
-                            Text(
-                                text = isolateLtr("333,500.00 DZD"),
-                                color = Color.White,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(EmeraldNeon.copy(alpha = 0.18f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                contentDescription = null,
-                                tint = EmeraldNeon,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "+18.6%",
-                                color = EmeraldNeon,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Floating Bottom Tuning Dock (also rendered with real LiquidGlassSurface!)
-            if (showControlsSheet) {
+                // 1. Floating Liquid Glass Hero Card near top (scrolls vibrant tiles right beneath it!)
                 LiquidGlassSurface(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(Alignment.TopCenter)
                         .padding(
-                            bottom = outerPadding.calculateBottomPadding(),
-                            start = 14.dp,
-                            end = 14.dp
+                            top = outerPadding.calculateTopPadding(),
+                            start = 16.dp,
+                            end = 16.dp
                         )
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .testTag("liquid_glass_demo_hero"),
                     cornerRadius = cornerRadiusDp.dp,
                     blurRadius = blurRadiusDp.dp,
-                    tintColor = Color(0xFF080E1B),
-                    tintAlpha = (tintAlpha + 0.14f).coerceAtMost(0.86f),
+                    tintColor = Color(0xFF0A1120),
+                    tintAlpha = tintAlpha,
                     specularStrength = specularStrength,
                     refractionStrength = refractionStrength,
-                    chromaticAberration = (refractionStrength * 0.14f).coerceIn(0f, 4f),
-                    accentGlowColor = colors.secondaryNeon,
+                    chromaticAberration = (refractionStrength * 0.16f).coerceIn(0f, 4.5f),
+                    accentGlowColor = CyanNeon,
                     accentGlowAlpha = accentGlowAlpha
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (isArabic) "معايرة طبقات الزجاج السائل" else "Optics & Shader Controls",
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(CyanNeon.copy(alpha = 0.20f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = CyanNeon,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = if (isArabic) "الزجاج السائل الحقيقي" else "Liquid Glass Surface",
+                                        color = Color.White,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = runtimeStatus,
+                                        color = CyanNeon.copy(alpha = 0.92f),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                             IconButton(
-                                onClick = {
-                                    cornerRadiusDp = 26f
-                                    blurRadiusDp = 22f
-                                    specularStrength = 0.85f
-                                    tintAlpha = 0.40f
-                                    refractionStrength = 16f
-                                    accentGlowAlpha = 0.24f
-                                },
-                                modifier = Modifier.size(32.dp)
+                                onClick = { showControlsSheet = !showControlsSheet },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("toggle_glass_controls_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = if (isArabic) "إعادة الضبط" else "Reset",
-                                    tint = CyanNeon,
-                                    modifier = Modifier.size(18.dp)
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = if (isArabic) "تعديل الخصائص" else "Toggle tuning controls",
+                                    tint = Color.White
                                 )
                             }
                         }
 
-                        GlassParamSlider(
-                            label = if (isArabic) "نصف قطر الزوايا" else "Corner Radius",
-                            valueText = "${cornerRadiusDp.roundToInt()} dp",
-                            value = cornerRadiusDp,
-                            range = 8f..36f,
-                            onValueChange = { cornerRadiusDp = it }
-                        )
-                        GlassParamSlider(
-                            label = if (isArabic) "قوة الضبابية (Blur)" else "Blur Intensity",
-                            valueText = "${blurRadiusDp.roundToInt()} dp",
-                            value = blurRadiusDp,
-                            range = 0f..34f,
-                            onValueChange = { blurRadiusDp = it }
-                        )
-                        GlassParamSlider(
-                            label = if (isArabic) "انكسار العدسة (AGSL)" else "AGSL Refraction",
-                            valueText = "${refractionStrength.roundToInt()} px",
-                            value = refractionStrength,
-                            range = 0f..28f,
-                            onValueChange = { refractionStrength = it }
-                        )
-                        GlassParamSlider(
-                            label = if (isArabic) "لمعان الحواف (Specular)" else "Specular Rim",
-                            valueText = "${(specularStrength * 100).roundToInt()}%",
-                            value = specularStrength,
-                            range = 0f..1.4f,
-                            onValueChange = { specularStrength = it }
-                        )
-                        GlassParamSlider(
-                            label = if (isArabic) "تعتيم الزجاج (Tint)" else "Tint Scrim",
-                            valueText = "${(tintAlpha * 100).roundToInt()}%",
-                            value = tintAlpha,
-                            range = 0.12f..0.78f,
-                            onValueChange = { tintAlpha = it }
-                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Column {
+                                Text(
+                                    text = if (isArabic) "الرصيد المعروض عبر الزجاج" else "Refracted Vault Balance",
+                                    color = Color.White.copy(alpha = 0.72f),
+                                    fontSize = 11.5.sp
+                                )
+                                Text(
+                                    text = isolateLtr("333,500.00 DZD"),
+                                    color = Color.White,
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(EmeraldNeon.copy(alpha = 0.18f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                    contentDescription = null,
+                                    tint = EmeraldNeon,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "+18.6%",
+                                    color = EmeraldNeon,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
-            } else {
-                // Compact floating mini dock pill when sliders are collapsed
-                LiquidGlassSurface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = outerPadding.calculateBottomPadding() + 6.dp)
-                        .padding(horizontal = 24.dp),
-                    cornerRadius = 28.dp,
-                    blurRadius = blurRadiusDp.dp,
-                    tintColor = Color(0xFF0A1120),
-                    tintAlpha = tintAlpha,
-                    specularStrength = specularStrength,
-                    refractionStrength = refractionStrength,
-                    accentGlowColor = CyanNeon,
-                    accentGlowAlpha = accentGlowAlpha
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(22.dp),
-                        verticalAlignment = Alignment.CenterVertically
+
+                // 2. Floating Bottom Tuning Dock (bounded height + internal scroll so center cards stay visible)
+                if (showControlsSheet) {
+                    LiquidGlassSurface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(
+                                bottom = outerPadding.calculateBottomPadding(),
+                                start = 14.dp,
+                                end = 14.dp
+                            )
+                            .fillMaxWidth()
+                            .heightIn(max = maxControlsHeight),
+                        cornerRadius = cornerRadiusDp.dp,
+                        blurRadius = blurRadiusDp.dp,
+                        tintColor = Color(0xFF080E1B),
+                        tintAlpha = (tintAlpha + 0.14f).coerceAtMost(0.86f),
+                        specularStrength = specularStrength,
+                        refractionStrength = refractionStrength,
+                        chromaticAberration = (refractionStrength * 0.14f).coerceIn(0f, 4f),
+                        accentGlowColor = colors.secondaryNeon,
+                        accentGlowAlpha = accentGlowAlpha
                     ) {
-                        Icon(Icons.Default.CreditCard, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(22.dp))
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = EmeraldNeon, modifier = Modifier.size(22.dp))
-                        Icon(Icons.Default.BlurOn, contentDescription = null, tint = AmberNeon, modifier = Modifier.size(22.dp))
-                        Icon(Icons.Default.Lock, contentDescription = null, tint = RoseNeon, modifier = Modifier.size(22.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isArabic) "معايرة طبقات الزجاج السائل" else "Optics & Shader Controls",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                IconButton(
+                                    onClick = {
+                                        cornerRadiusDp = 26f
+                                        blurRadiusDp = 22f
+                                        specularStrength = 0.85f
+                                        tintAlpha = 0.40f
+                                        refractionStrength = 16f
+                                        accentGlowAlpha = 0.24f
+                                    },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("reset_glass_controls_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.RestartAlt,
+                                        contentDescription = if (isArabic) "إعادة الضبط" else "Reset",
+                                        tint = CyanNeon,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            GlassParamSlider(
+                                label = if (isArabic) "نصف قطر الزوايا" else "Corner Radius",
+                                valueText = "${cornerRadiusDp.roundToInt()} dp",
+                                value = cornerRadiusDp,
+                                range = 8f..36f,
+                                onValueChange = { cornerRadiusDp = it }
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "قوة الضبابية (Blur)" else "Blur Intensity",
+                                valueText = "${blurRadiusDp.roundToInt()} dp",
+                                value = blurRadiusDp,
+                                range = 0f..34f,
+                                onValueChange = { blurRadiusDp = it }
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "انكسار العدسة (AGSL)" else "AGSL Refraction",
+                                valueText = "${refractionStrength.roundToInt()} dp",
+                                value = refractionStrength,
+                                range = 0f..28f,
+                                onValueChange = { refractionStrength = it }
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "لمعان الحواف (Specular)" else "Specular Rim",
+                                valueText = "${(specularStrength * 100).roundToInt()}%",
+                                value = specularStrength,
+                                range = 0f..1.4f,
+                                onValueChange = { specularStrength = it }
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "تعتيم الزجاج (Tint)" else "Tint Scrim",
+                                valueText = "${(tintAlpha * 100).roundToInt()}%",
+                                value = tintAlpha,
+                                range = 0.12f..0.78f,
+                                onValueChange = { tintAlpha = it }
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "توهج الإضاءة المحيطة (Glow)" else "Accent Glow",
+                                valueText = "${(accentGlowAlpha * 100).roundToInt()}%",
+                                value = accentGlowAlpha,
+                                range = 0f..0.50f,
+                                onValueChange = { accentGlowAlpha = it }
+                            )
+                        }
+                    }
+                } else {
+                    // Compact floating mini dock pill when sliders are collapsed
+                    LiquidGlassSurface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = outerPadding.calculateBottomPadding() + 6.dp)
+                            .padding(horizontal = 24.dp),
+                        cornerRadius = 28.dp,
+                        blurRadius = blurRadiusDp.dp,
+                        tintColor = Color(0xFF0A1120),
+                        tintAlpha = tintAlpha,
+                        specularStrength = specularStrength,
+                        refractionStrength = refractionStrength,
+                        accentGlowColor = CyanNeon,
+                        accentGlowAlpha = accentGlowAlpha,
+                        onClick = { showControlsSheet = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(22.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = EmeraldNeon, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.BlurOn, contentDescription = null, tint = AmberNeon, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = RoseNeon, modifier = Modifier.size(22.dp))
+                        }
                     }
                 }
             }
@@ -563,7 +587,7 @@ private fun GlassParamSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = range,
-            modifier = Modifier.height(26.dp),
+            modifier = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = CyanNeon,

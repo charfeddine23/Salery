@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -61,6 +62,7 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
     uniform shader contents;
     uniform float2 uSize;
     uniform float uCornerRadius;
+    uniform float uRimWidth;
     uniform float uRefraction;
     uniform float uDispersion;
     uniform float uSpecular;
@@ -83,8 +85,8 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
         float dist = sdRoundedBox(p, halfSize, r);
         float edgeDist = max(-dist, 0.0);
 
-        // Bevel zone width near the glass perimeter where optical meniscus bending occurs
-        float rimWidth = clamp(r * 1.12, 16.0, 44.0);
+        // Density-aware bevel zone width near the glass perimeter where optical meniscus bending occurs
+        float rimWidth = clamp(max(uRimWidth, r * 0.85), 16.0, max(min(halfSize.x, halfSize.y), 16.0));
         float edgeFactor = 1.0 - smoothstep(0.0, rimWidth, edgeDist);
 
         // Analytical rounded-box outward normal (zero branching dead-zones at centerlines)
@@ -94,11 +96,12 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
             ? normalize(max(q, float2(0.0)) + float2(0.0001)) * signs
             : ((q.x > q.y) ? float2(signs.x, 0.0) : float2(0.0, signs.y));
 
-        // Convex meniscus inward refraction + slight chromatic aberration along the rim
+        // Convex meniscus inward refraction (bounded to rimWidth) + slight chromatic aberration along the rim
         float2 minBound = float2(0.5);
         float2 maxBound = max(uSize - float2(0.5), minBound);
 
-        float bend = edgeFactor * edgeFactor * uRefraction;
+        float safeRefraction = min(uRefraction, rimWidth * 0.85);
+        float bend = edgeFactor * edgeFactor * safeRefraction;
         float2 refracted = fragCoord - gradDir * bend;
         float disp = edgeFactor * uDispersion;
 
@@ -236,9 +239,11 @@ private class CachedRenderEffectHolder {
     var lastHeight: Float = -1f
     var lastBlurPx: Float = -1f
     var lastCornerPx: Float = -1f
+    var lastRimWidthPx: Float = -1f
     var lastRefraction: Float = -1f
     var lastAberration: Float = -1f
     var lastSpecular: Float = -1f
+    var lastEnableShader: Boolean = true
     var cachedEffect: RenderEffect? = null
 
     fun resolve(
@@ -246,6 +251,7 @@ private class CachedRenderEffectHolder {
         heightPx: Float,
         blurPx: Float,
         cornerPx: Float,
+        rimWidthPx: Float,
         refractionPx: Float,
         aberrationPx: Float,
         specular: Float,
@@ -259,9 +265,11 @@ private class CachedRenderEffectHolder {
             abs(lastHeight - heightPx) < 0.5f &&
             abs(lastBlurPx - blurPx) < 0.25f &&
             abs(lastCornerPx - cornerPx) < 0.25f &&
+            abs(lastRimWidthPx - rimWidthPx) < 0.25f &&
             abs(lastRefraction - refractionPx) < 0.25f &&
             abs(lastAberration - aberrationPx) < 0.1f &&
-            abs(lastSpecular - specular) < 0.02f
+            abs(lastSpecular - specular) < 0.02f &&
+            lastEnableShader == enableShader
 
         if (unchanged && cachedEffect != null) {
             return cachedEffect
@@ -271,9 +279,11 @@ private class CachedRenderEffectHolder {
         lastHeight = heightPx
         lastBlurPx = blurPx
         lastCornerPx = cornerPx
+        lastRimWidthPx = rimWidthPx
         lastRefraction = refractionPx
         lastAberration = aberrationPx
         lastSpecular = specular
+        lastEnableShader = enableShader
 
         val blurEffect: AndroidRenderEffect? = if (blurPx > 0.5f) {
             createApi31BlurEffect(blurPx)
@@ -288,6 +298,7 @@ private class CachedRenderEffectHolder {
                 widthPx = widthPx,
                 heightPx = heightPx,
                 cornerPx = cornerPx,
+                rimWidthPx = rimWidthPx,
                 refractionPx = refractionPx,
                 aberrationPx = aberrationPx,
                 specular = specular,
@@ -311,6 +322,7 @@ private class CachedRenderEffectHolder {
         widthPx: Float,
         heightPx: Float,
         cornerPx: Float,
+        rimWidthPx: Float,
         refractionPx: Float,
         aberrationPx: Float,
         specular: Float,
@@ -324,6 +336,7 @@ private class CachedRenderEffectHolder {
 
         activeShader.setFloatUniform("uSize", widthPx, heightPx)
         activeShader.setFloatUniform("uCornerRadius", cornerPx)
+        activeShader.setFloatUniform("uRimWidth", rimWidthPx)
         activeShader.setFloatUniform("uRefraction", refractionPx)
         activeShader.setFloatUniform("uDispersion", aberrationPx)
         activeShader.setFloatUniform("uSpecular", specular)
@@ -389,6 +402,7 @@ fun LiquidGlassSurface(
     val safeSpecular = specularStrength.coerceIn(0f, 1.5f)
     val safeGlowAlpha = accentGlowAlpha.coerceIn(0f, 0.55f)
     val hasAccentGlow = accentGlowColor != Color.Unspecified && safeGlowAlpha > 0.005f
+    val isDarkTint = tintColor.luminance() < 0.45f
 
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -416,8 +430,8 @@ fun LiquidGlassSurface(
                 val shadowExpand = 10.dp.toPx()
                 val shadowBrush = Brush.radialGradient(
                     colors = listOf(
-                        Color.Black.copy(alpha = 0.36f),
-                        Color.Black.copy(alpha = 0.14f),
+                        Color.Black.copy(alpha = if (isDarkTint) 0.36f else 0.16f),
+                        Color.Black.copy(alpha = if (isDarkTint) 0.14f else 0.05f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.5f, size.height * 0.56f),
@@ -469,6 +483,7 @@ fun LiquidGlassSurface(
                             heightPx = size.height,
                             blurPx = blurRadius.toPx(),
                             cornerPx = cornerRadius.toPx(),
+                            rimWidthPx = (cornerRadius * 1.15f).coerceIn(20.dp, 46.dp).toPx(),
                             refractionPx = refractionStrength.dp.toPx(),
                             aberrationPx = chromaticAberration.dp.toPx(),
                             specular = safeSpecular,
@@ -517,13 +532,13 @@ fun LiquidGlassSurface(
                         )
                     )
 
-                    // Subtle diagonal internal caustic wash (gives liquid-lens depth over dark backgrounds)
+                    // Subtle diagonal internal caustic wash (gives liquid-lens depth over dark & light backgrounds)
                     val internalCausticBrush = Brush.linearGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.14f * safeSpecular),
-                            if (hasAccentGlow) accentGlowColor.copy(alpha = safeGlowAlpha * 0.24f) else Color.White.copy(alpha = 0.03f),
+                            Color.White.copy(alpha = (if (isDarkTint) 0.14f else 0.30f) * safeSpecular),
+                            if (hasAccentGlow) accentGlowColor.copy(alpha = safeGlowAlpha * 0.24f) else Color.White.copy(alpha = 0.04f),
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.18f)
+                            Color.Black.copy(alpha = if (isDarkTint) 0.18f else 0.04f)
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width, size.height)
@@ -532,22 +547,25 @@ fun LiquidGlassSurface(
                     // Top inner soft specular sheen band
                     val topSheenBrush = Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.00f to Color.White.copy(alpha = 0.16f * safeSpecular),
-                            0.18f to Color.White.copy(alpha = 0.04f * safeSpecular),
+                            0.00f to Color.White.copy(alpha = (if (isDarkTint) 0.16f else 0.34f) * safeSpecular),
+                            0.18f to Color.White.copy(alpha = (if (isDarkTint) 0.04f else 0.12f) * safeSpecular),
                             0.42f to Color.Transparent
                         )
                     )
 
                     // Directional specular outer rim (strong top-leading catchlight -> soft mid -> accent tail)
+                    val trailingRimBase = when {
+                        hasAccentGlow -> accentGlowColor
+                        isDarkTint -> Color.White
+                        else -> Color(0xFF64748B)
+                    }
                     val rimBorderBrush = Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.00f to Color.White.copy(alpha = (0.64f * safeSpecular).coerceIn(0f, 0.92f)),
-                            0.22f to Color.White.copy(alpha = (0.28f * safeSpecular).coerceIn(0f, 0.60f)),
-                            0.55f to Color.White.copy(alpha = (0.07f * safeSpecular).coerceIn(0f, 0.30f)),
-                            0.82f to (if (hasAccentGlow) accentGlowColor else Color.White)
-                                .copy(alpha = (0.14f * safeSpecular).coerceIn(0f, 0.45f)),
-                            1.00f to (if (hasAccentGlow) accentGlowColor else Color.White)
-                                .copy(alpha = (0.34f * safeSpecular).coerceIn(0f, 0.65f))
+                            0.00f to Color.White.copy(alpha = ((if (isDarkTint) 0.64f else 0.85f) * safeSpecular).coerceIn(0f, 0.94f)),
+                            0.22f to Color.White.copy(alpha = ((if (isDarkTint) 0.28f else 0.45f) * safeSpecular).coerceIn(0f, 0.65f)),
+                            0.55f to trailingRimBase.copy(alpha = (0.10f * safeSpecular).coerceIn(0f, 0.32f)),
+                            0.82f to trailingRimBase.copy(alpha = (0.18f * safeSpecular).coerceIn(0f, 0.48f)),
+                            1.00f to trailingRimBase.copy(alpha = (0.34f * safeSpecular).coerceIn(0f, 0.65f))
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width, size.height)
@@ -556,9 +574,9 @@ fun LiquidGlassSurface(
                     // Inner recessed refractive highlight ring
                     val innerBevelBrush = Brush.linearGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = (0.22f * safeSpecular).coerceIn(0f, 0.45f)),
+                            Color.White.copy(alpha = ((if (isDarkTint) 0.22f else 0.38f) * safeSpecular).coerceIn(0f, 0.50f)),
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.22f)
+                            Color.Black.copy(alpha = if (isDarkTint) 0.22f else 0.05f)
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width * 0.65f, size.height)

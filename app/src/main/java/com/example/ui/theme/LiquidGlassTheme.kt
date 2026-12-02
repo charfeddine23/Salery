@@ -168,15 +168,27 @@ fun LiquidGlassColors.applyAppearanceOverrides(
     glassIntensity: String
 ): LiquidGlassColors {
     val withAmoled = if (amoledBlack && isDark) {
-        copy(
-            bgStart = Color.Black,
-            bgCenter = Color(0xFF040407),
-            bgEnd = Color.Black,
-            glassCard = Color(0xFF0A0C12).copy(alpha = glassCard.alpha.coerceAtLeast(0.45f)),
-            glassSurface = Color(0xFF10131C).copy(alpha = glassSurface.alpha.coerceAtLeast(0.42f)),
-            dialogBackground = Color(0xFA050608),
-            glassBorderSubtle = glassBorderSubtle.copy(alpha = maxOf(glassBorderSubtle.alpha, 0.24f))
-        )
+        if (isNeumorphic) {
+            copy(
+                bgStart = Color(0xFF0A0C10),
+                bgCenter = Color(0xFF0A0C10),
+                bgEnd = Color(0xFF0A0C10),
+                glassCard = Color(0xFF131722),
+                glassSurface = Color(0xFF0E1118),
+                dialogBackground = Color(0xFF121620),
+                glassBorderSubtle = glassBorderSubtle.copy(alpha = maxOf(glassBorderSubtle.alpha, 0.28f))
+            )
+        } else {
+            copy(
+                bgStart = Color.Black,
+                bgCenter = Color(0xFF040407),
+                bgEnd = Color.Black,
+                glassCard = Color(0xFF0A0C12).copy(alpha = glassCard.alpha.coerceAtLeast(0.45f)),
+                glassSurface = Color(0xFF10131C).copy(alpha = glassSurface.alpha.coerceAtLeast(0.42f)),
+                dialogBackground = Color(0xFA050608),
+                glassBorderSubtle = glassBorderSubtle.copy(alpha = maxOf(glassBorderSubtle.alpha, 0.24f))
+            )
+        }
     } else {
         this
     }
