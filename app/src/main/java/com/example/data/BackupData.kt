@@ -41,7 +41,18 @@ data class BackupPayload(
     val localUsername: String? = null,
     val localWilayaCode: String? = null,
     val localWilayaName: String? = null,
-    val localCommuneName: String? = null
+    val localCommuneName: String? = null,
+    val luxDesignEnabled: Boolean? = null,
+    val amoledBlackEnabled: Boolean? = null,
+    val glassIntensity: String? = null,
+    val cornerStyle: String? = null,
+    val fontStylePreference: String? = null,
+    val tabularNumbersEnabled: Boolean? = null,
+    val layoutDensity: String? = null,
+    val reduceMotionEnabled: Boolean? = null,
+    val hapticFeedbackEnabled: Boolean? = null,
+    val stealthOnLaunch: Boolean? = null,
+    val breathingGlowEnabled: Boolean? = null
 ) {
     fun toJsonString(includeSensitiveCardFields: Boolean = false): String {
         val root = JSONObject()
@@ -129,6 +140,34 @@ data class BackupPayload(
             if (localWilayaName != null) localAccountObj.put("wilayaName", localWilayaName)
             if (localCommuneName != null) localAccountObj.put("communeName", localCommuneName)
             root.put("localAccount", localAccountObj)
+        }
+
+        if (
+            luxDesignEnabled != null ||
+            amoledBlackEnabled != null ||
+            glassIntensity != null ||
+            cornerStyle != null ||
+            fontStylePreference != null ||
+            tabularNumbersEnabled != null ||
+            layoutDensity != null ||
+            reduceMotionEnabled != null ||
+            hapticFeedbackEnabled != null ||
+            stealthOnLaunch != null ||
+            breathingGlowEnabled != null
+        ) {
+            val appearanceObj = JSONObject()
+            if (luxDesignEnabled != null) appearanceObj.put("luxDesignEnabled", luxDesignEnabled)
+            if (amoledBlackEnabled != null) appearanceObj.put("amoledBlackEnabled", amoledBlackEnabled)
+            if (glassIntensity != null) appearanceObj.put("glassIntensity", glassIntensity)
+            if (cornerStyle != null) appearanceObj.put("cornerStyle", cornerStyle)
+            if (fontStylePreference != null) appearanceObj.put("fontStylePreference", fontStylePreference)
+            if (tabularNumbersEnabled != null) appearanceObj.put("tabularNumbersEnabled", tabularNumbersEnabled)
+            if (layoutDensity != null) appearanceObj.put("layoutDensity", layoutDensity)
+            if (reduceMotionEnabled != null) appearanceObj.put("reduceMotionEnabled", reduceMotionEnabled)
+            if (hapticFeedbackEnabled != null) appearanceObj.put("hapticFeedbackEnabled", hapticFeedbackEnabled)
+            if (stealthOnLaunch != null) appearanceObj.put("stealthOnLaunch", stealthOnLaunch)
+            if (breathingGlowEnabled != null) appearanceObj.put("breathingGlowEnabled", breathingGlowEnabled)
+            root.put("appearanceSettings", appearanceObj)
         }
 
         // Transactions
@@ -272,6 +311,45 @@ data class BackupPayload(
                 val localCommuneName = localAccountObj?.takeIf { it.has("communeName") && !it.isNull("communeName") }
                     ?.optString("communeName", "")
 
+                val appearanceObj = root.optJSONObject("appearanceSettings")
+                val luxDesignEnabled = appearanceObj?.takeIf {
+                    it.has("luxDesignEnabled") && !it.isNull("luxDesignEnabled")
+                }?.optBoolean("luxDesignEnabled")
+                val amoledBlackEnabled = appearanceObj?.takeIf {
+                    it.has("amoledBlackEnabled") && !it.isNull("amoledBlackEnabled")
+                }?.optBoolean("amoledBlackEnabled")
+                val glassIntensity = appearanceObj?.takeIf {
+                    it.has("glassIntensity") && !it.isNull("glassIntensity")
+                }?.optString("glassIntensity", "")
+                    ?.takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") }
+                val cornerStyle = appearanceObj?.takeIf {
+                    it.has("cornerStyle") && !it.isNull("cornerStyle")
+                }?.optString("cornerStyle", "")
+                    ?.takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") }
+                val fontStylePreference = appearanceObj?.takeIf {
+                    it.has("fontStylePreference") && !it.isNull("fontStylePreference")
+                }?.optString("fontStylePreference", "")
+                    ?.takeIf { it in setOf("DEFAULT", "MODERN", "ROUNDED", "MONO") }
+                val tabularNumbersEnabled = appearanceObj?.takeIf {
+                    it.has("tabularNumbersEnabled") && !it.isNull("tabularNumbersEnabled")
+                }?.optBoolean("tabularNumbersEnabled")
+                val layoutDensity = appearanceObj?.takeIf {
+                    it.has("layoutDensity") && !it.isNull("layoutDensity")
+                }?.optString("layoutDensity", "")
+                    ?.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") }
+                val reduceMotionEnabled = appearanceObj?.takeIf {
+                    it.has("reduceMotionEnabled") && !it.isNull("reduceMotionEnabled")
+                }?.optBoolean("reduceMotionEnabled")
+                val hapticFeedbackEnabled = appearanceObj?.takeIf {
+                    it.has("hapticFeedbackEnabled") && !it.isNull("hapticFeedbackEnabled")
+                }?.optBoolean("hapticFeedbackEnabled")
+                val stealthOnLaunch = appearanceObj?.takeIf {
+                    it.has("stealthOnLaunch") && !it.isNull("stealthOnLaunch")
+                }?.optBoolean("stealthOnLaunch")
+                val breathingGlowEnabled = appearanceObj?.takeIf {
+                    it.has("breathingGlowEnabled") && !it.isNull("breathingGlowEnabled")
+                }?.optBoolean("breathingGlowEnabled")
+
                 val transList = mutableListOf<TransactionEntity>()
                 val transArray = root.optJSONArray("transactions")
                 if (transArray != null) {
@@ -411,7 +489,18 @@ data class BackupPayload(
                     localUsername = localUsername,
                     localWilayaCode = localWilayaCode,
                     localWilayaName = localWilayaName,
-                    localCommuneName = localCommuneName
+                    localCommuneName = localCommuneName,
+                    luxDesignEnabled = luxDesignEnabled,
+                    amoledBlackEnabled = amoledBlackEnabled,
+                    glassIntensity = glassIntensity,
+                    cornerStyle = cornerStyle,
+                    fontStylePreference = fontStylePreference,
+                    tabularNumbersEnabled = tabularNumbersEnabled,
+                    layoutDensity = layoutDensity,
+                    reduceMotionEnabled = reduceMotionEnabled,
+                    hapticFeedbackEnabled = hapticFeedbackEnabled,
+                    stealthOnLaunch = stealthOnLaunch,
+                    breathingGlowEnabled = breathingGlowEnabled
                 )
             }.getOrNull()
         }

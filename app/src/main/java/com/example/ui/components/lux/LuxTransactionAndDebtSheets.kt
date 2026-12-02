@@ -1777,11 +1777,14 @@ fun LuxPersonDebtLedgerSection(
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            val netText = if (allSettled) {
-                                if (isArabic) "خالص" else "Settled"
-                            } else {
-                                val sign = if (netPerson >= 0.0) "+" else "-"
-                                isolateLtr("$sign${formatDzd(abs(netPerson), currencyCode)}")
+                            val isStealth = LocalStealthMode.current
+                            val netText = when {
+                                allSettled -> if (isArabic) "خالص" else "Settled"
+                                isStealth -> "••••••"
+                                else -> {
+                                    val sign = if (netPerson >= 0.0) "+" else "-"
+                                    isolateLtr("$sign${formatDzd(abs(netPerson), currencyCode)}")
+                                }
                             }
                             Text(
                                 text = netText,

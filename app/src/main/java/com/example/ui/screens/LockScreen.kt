@@ -63,6 +63,7 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
 import com.example.ui.theme.RoseNeon
@@ -94,7 +95,7 @@ fun LockScreen(
     val canUseAnyDeviceAuth = activity != null && BiometricAuthManager.canAuthenticateWithDeviceFallback(activity)
 
     var isVerifying by remember { mutableStateOf(false) }
-    var statusText by remember {
+    var statusText by remember(isArabic, canUseBiometrics, canUseAnyDeviceAuth) {
         mutableStateOf(
             when {
                 canUseBiometrics -> if (isArabic) "المس مستشعر البصمة للمتابعة" else "Touch fingerprint sensor to continue"
@@ -150,16 +151,22 @@ fun LockScreen(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
+    val reduceMotion = LocalReduceMotionEnabled.current
+    val pulseScale = if (reduceMotion) {
+        1f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+        val animatedScale by infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse_scale"
+        )
+        animatedScale
+    }
 
     GlassBackground(modifier = modifier) {
         Box(

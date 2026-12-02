@@ -832,6 +832,7 @@ private fun VaultKeyRowCard(
         if (isPressed) {
             didTriggerLongPress = false
             holdAnim.snapTo(0f)
+            delay(100L)
             holdAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 400, easing = LinearEasing)

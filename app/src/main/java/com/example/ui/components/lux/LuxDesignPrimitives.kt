@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +89,7 @@ import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.LuxArabicFontFamily
 import com.example.ui.theme.LuxDisplayFontFamily
 import com.example.ui.theme.LuxMonoFontFamily
@@ -221,18 +224,25 @@ fun LuxSearchBar(
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(colors.glassCard)
                     .clickable { onQueryChange("") },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Clear",
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(14.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(colors.glassCard),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Clear",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
     }
@@ -367,6 +377,7 @@ fun LuxAmountCalculatorField(
             quickChips.forEach { addVal ->
                 Box(
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(accentColor.copy(alpha = 0.12f))
                         .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape)
@@ -378,7 +389,7 @@ fun LuxAmountCalculatorField(
                                 else String.format(Locale.US, "%.2f", next)
                             )
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -393,11 +404,12 @@ fun LuxAmountCalculatorField(
             if (rawInput.isNotEmpty()) {
                 Box(
                     modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(RoseNeon.copy(alpha = 0.12f))
                         .border(1.dp, RoseNeon.copy(alpha = 0.35f), CircleShape)
                         .clickable { onRawInputChange("") }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -575,10 +587,10 @@ fun LuxUndoDeleteBar(
                     )
                 }
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = null,
+                    contentDescription = if (isArabic) "إغلاق" else "Dismiss",
                     tint = colors.textMuted,
                     modifier = Modifier.size(16.dp)
                 )
@@ -617,13 +629,26 @@ fun LuxNetWorthAndAnalyticsCard(
     }
     val totalExpense = remember(expenses) { expenses.sumOf { it.amount }.coerceAtLeast(1.0) }
     val categorySlices = remember(expenses) {
-        expenses
+        val grouped = expenses
             .groupBy { ExpenseCategories.findCategory(it.category).id }
-            .map { (catId, list) ->
-                catId to list.sumOf { it.amount }
-            }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+        val sorted = grouped.entries
+            .map { it.key to it.value }
             .sortedByDescending { it.second }
-            .take(5)
+        if (sorted.size <= 5) {
+            sorted
+        } else {
+            val top = sorted.take(4).toMutableList()
+            val restSum = sorted.drop(4).sumOf { it.second }
+            val otherIdx = top.indexOfFirst { it.first == "other" }
+            if (otherIdx >= 0) {
+                val prev = top[otherIdx]
+                top[otherIdx] = prev.first to (prev.second + restSum)
+            } else {
+                top.add("other" to restSum)
+            }
+            top.sortedByDescending { it.second }
+        }
     }
 
     // 7-day cashflow sparkline points
@@ -802,9 +827,12 @@ fun LuxNetWorthAndAnalyticsCard(
                         modifier = Modifier.size(104.dp),
                         contentAlignment = Alignment.Center
                     ) {
+                        val reduceMotion = LocalReduceMotionEnabled.current
+                        var donutStarted by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { donutStarted = true }
                         val animProgress by animateFloatAsState(
-                            targetValue = 1f,
-                            animationSpec = tween(750),
+                            targetValue = if (donutStarted || reduceMotion) 1f else 0f,
+                            animationSpec = tween(if (reduceMotion) 0 else 750),
                             label = "donut_anim"
                         )
                         Canvas(modifier = Modifier.size(100.dp)) {

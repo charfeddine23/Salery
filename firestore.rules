@@ -131,6 +131,16 @@ service cloud.firestore {
              data.stealthMode is bool &&
              data.breathingGlowEnabled is bool &&
              data.screenshotProtectionEnabled is bool &&
+             (!('luxDesignEnabled' in data) || data.luxDesignEnabled is bool) &&
+             (!('amoledBlackEnabled' in data) || data.amoledBlackEnabled is bool) &&
+             (!('glassIntensity' in data) || data.glassIntensity in ['TRANSLUCENT', 'BALANCED', 'SOLID']) &&
+             (!('cornerStyle' in data) || data.cornerStyle in ['SHARP', 'MEDIUM', 'ROUNDED', 'PILL']) &&
+             (!('fontStylePreference' in data) || data.fontStylePreference in ['DEFAULT', 'MODERN', 'ROUNDED', 'MONO']) &&
+             (!('tabularNumbersEnabled' in data) || data.tabularNumbersEnabled is bool) &&
+             (!('layoutDensity' in data) || data.layoutDensity in ['COMPACT', 'COMFORTABLE', 'LARGE']) &&
+             (!('reduceMotionEnabled' in data) || data.reduceMotionEnabled is bool) &&
+             (!('hapticFeedbackEnabled' in data) || data.hapticFeedbackEnabled is bool) &&
+             (!('stealthOnLaunch' in data) || data.stealthOnLaunch is bool) &&
              (!('lastBackupTimestamp' in data) || (data.lastBackupTimestamp is int && data.lastBackupTimestamp >= 0)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
@@ -338,6 +348,10 @@ service cloud.firestore {
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
+                           'luxDesignEnabled', 'amoledBlackEnabled', 'glassIntensity',
+                           'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
+                           'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
+                           'stealthOnLaunch',
                            'lastBackupTimestamp', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidVaultSettingsPrimary(incoming(), userId);
@@ -359,6 +373,10 @@ service cloud.firestore {
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
+                           'luxDesignEnabled', 'amoledBlackEnabled', 'glassIntensity',
+                           'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
+                           'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
+                           'stealthOnLaunch',
                            'lastBackupTimestamp', 'createdAt', 'updatedAt'
                          ]);
 

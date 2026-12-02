@@ -75,7 +75,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +86,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.AlgerianBankCardCatalog
+import com.example.security.ClipboardSecurityHelper
+import com.example.ui.components.CardNumberVisualTransformation
+import com.example.ui.components.ExpiryDateVisualTransformation
 import com.example.ui.components.GlassButton
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -145,7 +147,6 @@ fun LuxFlippableCardWrapper(
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val isStealth = LocalStealthMode.current
-    val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
@@ -278,11 +279,15 @@ fun LuxFlippableCardWrapper(
                                     modifier = Modifier.weight(1f),
                                     onClick = {
                                         onRequestBiometricReveal {
-                                            clipboard.setText(AnnotatedString(panDigits))
+                                            ClipboardSecurityHelper.copySensitiveText(
+                                                context = context,
+                                                label = "card_pan",
+                                                text = panDigits
+                                            )
                                             copiedBadge = "PAN"
                                             Toast.makeText(
                                                 context,
-                                                if (isArabic) "تم نسخ رقم البطاقة" else "Card number copied",
+                                                if (isArabic) "تم نسخ رقم البطاقة بأمان" else "Card number copied securely",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -294,7 +299,11 @@ fun LuxFlippableCardWrapper(
                                     accent = accentColor,
                                     modifier = Modifier.weight(0.85f),
                                     onClick = {
-                                        clipboard.setText(AnnotatedString(expiryDate))
+                                        ClipboardSecurityHelper.copySensitiveText(
+                                            context = context,
+                                            label = "card_expiry",
+                                            text = expiryDate
+                                        )
                                         copiedBadge = "EXP"
                                         Toast.makeText(
                                             context,
@@ -310,11 +319,15 @@ fun LuxFlippableCardWrapper(
                                     modifier = Modifier.weight(0.75f),
                                     onClick = {
                                         onRequestBiometricReveal {
-                                            clipboard.setText(AnnotatedString(cvcCode))
+                                            ClipboardSecurityHelper.copySensitiveText(
+                                                context = context,
+                                                label = "card_cvc",
+                                                text = cvcCode
+                                            )
                                             copiedBadge = "CVC"
                                             Toast.makeText(
                                                 context,
-                                                if (isArabic) "تم نسخ CVC" else "CVC copied",
+                                                if (isArabic) "تم نسخ CVC بأمان" else "CVC copied securely",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -418,7 +431,7 @@ private fun LuxCardCopyChip(
 ) {
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 36.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(Color.Black.copy(alpha = 0.42f))
             .border(0.75.dp, accent.copy(alpha = if (enabled) 0.55f else 0.2f), RoundedCornerShape(10.dp))
@@ -455,7 +468,7 @@ private fun LuxDockActionChip(
     val colors = LiquidGlassTheme.colors
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.glassCard)
             .border(0.75.dp, accent.copy(alpha = 0.32f), RoundedCornerShape(14.dp))
@@ -695,6 +708,7 @@ fun LuxClassicCardStudioSheet(
                             value = cardNumberDigits,
                             onValueChange = { cardNumberDigits = it.filter { ch -> ch.isDigit() }.take(16) },
                             label = { Text("${strings.cardNumberLabel} (${cardNumberDigits.length}/16)") },
+                            visualTransformation = CardNumberVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             isError = !isCardNumberValid,
@@ -711,7 +725,8 @@ fun LuxClassicCardStudioSheet(
                                 value = expiryDigits,
                                 onValueChange = { expiryDigits = it.filter { ch -> ch.isDigit() }.take(4) },
                                 label = { Text(strings.cardExpiryLabel) },
-                                placeholder = { Text("1129") },
+                                placeholder = { Text("11/29") },
+                                visualTransformation = ExpiryDateVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 isError = !isExpiryValid,
@@ -990,6 +1005,7 @@ fun LuxVisaCardStudioSheet(
                             value = cardNumberDigits,
                             onValueChange = { cardNumberDigits = it.filter { ch -> ch.isDigit() }.take(16) },
                             label = { Text("${strings.cardNumberLabel} (${cardNumberDigits.length}/16)") },
+                            visualTransformation = CardNumberVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             isError = !isCardNumberValid,
@@ -1006,7 +1022,8 @@ fun LuxVisaCardStudioSheet(
                                 value = expiryDigits,
                                 onValueChange = { expiryDigits = it.filter { ch -> ch.isDigit() }.take(4) },
                                 label = { Text(strings.cardExpiryLabel) },
-                                placeholder = { Text("0828") },
+                                placeholder = { Text("08/28") },
+                                visualTransformation = ExpiryDateVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 isError = !isExpiryValid,

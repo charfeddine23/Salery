@@ -109,13 +109,20 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
         half4 colG = contents.eval(clamp(refracted, minBound, maxBound));
         half4 colB = contents.eval(clamp(refracted - gradDir * disp, minBound, maxBound));
 
-        half4 result = half4(colR.r, colG.g, colB.b, colG.a);
+        // Preserve premultiplied alpha invariant (0 <= rgb <= a) across mixed dispersion taps
+        half r = (colR.a > 0.001) ? (colR.r / colR.a) * colG.a : 0.0;
+        half b = (colB.a > 0.001) ? (colB.b / colB.a) * colG.a : 0.0;
+        half4 result = half4(r, colG.g, b, colG.a);
 
         // Subtle top-leading directional caustic light catch inside the glass bevel
         float lightDot = dot(normalize(gradDir + float2(0.0001)), normalize(float2(-0.70, -0.71)));
         float caustic = edgeFactor * max(lightDot, 0.0) * 0.13 * uSpecular;
         float coolBounce = edgeFactor * max(-lightDot, 0.0) * 0.045 * uSpecular;
-        result.rgb += half3(caustic + coolBounce * 0.4, caustic + coolBounce * 0.7, caustic + coolBounce);
+        result.rgb = clamp(
+            result.rgb + half3(caustic + coolBounce * 0.4, caustic + coolBounce * 0.7, caustic + coolBounce) * colG.a,
+            half3(0.0),
+            half3(colG.a)
+        );
 
         return result;
     }

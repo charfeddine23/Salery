@@ -798,7 +798,7 @@ private fun formatCardDigitsPreview(digits: String): String {
     return padded.chunked(4).joinToString("  ")
 }
 
-private class CardNumberVisualTransformation : VisualTransformation {
+internal class CardNumberVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val out = StringBuilder()
@@ -836,7 +836,7 @@ private class CardNumberVisualTransformation : VisualTransformation {
     }
 }
 
-private class ExpiryDateVisualTransformation : VisualTransformation {
+internal class ExpiryDateVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val out = StringBuilder()

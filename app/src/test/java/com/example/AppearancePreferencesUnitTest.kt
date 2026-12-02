@@ -3,6 +3,7 @@ package com.example
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.example.data.BackupPayload
 import com.example.data.UserSettings
 import com.example.ui.theme.DarkLiquidGlassColors
 import com.example.ui.theme.LightLiquidGlassColors
@@ -123,5 +124,54 @@ class AppearancePreferencesUnitTest {
         assertTrue(style.specularStrength >= 0.7f)
         assertTrue(style.refractionStrength > 0f)
         assertTrue(style.accentGlowAlpha in 0.10f..0.35f)
+    }
+
+    @Test
+    fun backupPayload_preservesAppearancePreferencesAndLegacyDefaults() {
+        val payload = BackupPayload(
+            exportTimestamp = 1700000000000L,
+            appVersion = "1.0.5",
+            developer = "Test",
+            transactions = emptyList(),
+            debts = emptyList(),
+            salaryAmount = 85000.0,
+            salaryPayday = 25,
+            salaryEmployer = "Enterprise",
+            luxDesignEnabled = true,
+            amoledBlackEnabled = true,
+            glassIntensity = "TRANSLUCENT",
+            cornerStyle = "PILL",
+            fontStylePreference = "MONO",
+            tabularNumbersEnabled = true,
+            layoutDensity = "COMPACT",
+            reduceMotionEnabled = true,
+            hapticFeedbackEnabled = false,
+            stealthOnLaunch = true,
+            breathingGlowEnabled = false
+        )
+        assertEquals(true, payload.luxDesignEnabled)
+        assertEquals(true, payload.amoledBlackEnabled)
+        assertEquals("TRANSLUCENT", payload.glassIntensity)
+        assertEquals("PILL", payload.cornerStyle)
+        assertEquals("MONO", payload.fontStylePreference)
+        assertEquals(true, payload.tabularNumbersEnabled)
+        assertEquals("COMPACT", payload.layoutDensity)
+        assertEquals(true, payload.reduceMotionEnabled)
+        assertEquals(false, payload.hapticFeedbackEnabled)
+        assertEquals(true, payload.stealthOnLaunch)
+        assertEquals(false, payload.breathingGlowEnabled)
+
+        val legacyPayload = BackupPayload(
+            exportTimestamp = 1700000000000L,
+            appVersion = "1.0.0",
+            developer = "Test",
+            transactions = emptyList(),
+            debts = emptyList(),
+            salaryAmount = 50000.0,
+            salaryPayday = 1,
+            salaryEmployer = "Org"
+        )
+        assertNull(legacyPayload.luxDesignEnabled)
+        assertNull(legacyPayload.glassIntensity)
     }
 }

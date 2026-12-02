@@ -206,10 +206,11 @@ fun AccountSettingsScreen(
         localAvatarPath = "",
         remotePhotoUrl = signedIn?.photoUrl
     )
-    val avatarBitmap by rememberResolvedAvatarBitmap(
+    val localCustomAvatarBitmap by rememberResolvedAvatarBitmap(
         localAvatarPath = userSettings.profileAvatarPath,
-        remotePhotoUrl = signedIn?.photoUrl
+        remotePhotoUrl = null
     )
+    val avatarBitmap = localCustomAvatarBitmap ?: googleAvatarBitmap
 
     LazyColumn(
         modifier = modifier

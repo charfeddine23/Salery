@@ -105,12 +105,10 @@ fun AppearanceLivePreviewCard(
     val typo = LocalAdaptiveTypography.current
     val haptic = LocalHapticFeedback.current
     var previewHidden by remember(userSettings.stealthOnLaunch) {
-        mutableStateOf(userSettings.stealthOnLaunch)
+        mutableStateOf(userSettings.stealthMode || userSettings.stealthOnLaunch)
     }
-    LaunchedEffect(userSettings.stealthMode) {
-        if (userSettings.stealthMode) {
-            previewHidden = true
-        }
+    LaunchedEffect(userSettings.stealthMode, userSettings.stealthOnLaunch) {
+        previewHidden = userSettings.stealthMode || userSettings.stealthOnLaunch
     }
 
     val previewFont = resolvePreferredFontFamily(
@@ -184,7 +182,7 @@ fun AppearanceLivePreviewCard(
                             previewHidden = !previewHidden
                         },
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("preview_stealth_toggle_button")
                     ) {
                         Icon(

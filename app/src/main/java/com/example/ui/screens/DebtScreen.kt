@@ -110,7 +110,7 @@ fun DebtScreen(
     var debtToDelete by remember { mutableStateOf<DebtEntity?>(null) }
     var showClearSettledConfirm by remember { mutableStateOf(false) }
 
-    val now = System.currentTimeMillis()
+    val now = remember(debts) { System.currentTimeMillis() }
 
     // Global totals for both ledgers so user always sees the full picture
     val payableActive = remember(debts) { debts.filter { it.type == DebtType.OWED_BY_ME && !it.isPaid } }
@@ -192,9 +192,10 @@ fun DebtScreen(
 
     val hasActiveFilterOrSearch = searchQuery.isNotBlank() || effectiveFilter != DebtStatusFilter.ALL
 
-    LaunchedEffect(highlightedDebtId, debts) {
+    LaunchedEffect(highlightedDebtId, debts, isLux, layoutInfo.columns) {
         val targetId = highlightedDebtId ?: return@LaunchedEffect
         val targetDebt = debts.firstOrNull { it.id == targetId } ?: return@LaunchedEffect
+        isPersonLedgerView = false
         activeTab = targetDebt.type
         statusFilter = DebtStatusFilter.ALL
         searchQuery = ""
@@ -211,10 +212,11 @@ fun DebtScreen(
         val idxInTab = sortedForTarget.indexOfFirst { it.id == targetDebt.id }
         if (idxInTab >= 0) {
             kotlinx.coroutines.delay(90L)
+            val luxSwitcherOffset = if (isLux) 1 else 0
             if (layoutInfo.columns >= 2) {
-                tabletRightListState.animateScrollToItem(idxInTab + 2)
+                tabletRightListState.animateScrollToItem(idxInTab + 2 + luxSwitcherOffset)
             } else {
-                phoneListState.animateScrollToItem(idxInTab + 3)
+                phoneListState.animateScrollToItem(idxInTab + 3 + luxSwitcherOffset)
             }
         }
         onConsumeHighlightedDebt()

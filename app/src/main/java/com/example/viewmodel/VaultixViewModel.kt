@@ -2389,7 +2389,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             localUsername = userConfig.localUsername,
             localWilayaCode = userConfig.localWilayaCode,
             localWilayaName = userConfig.localWilayaName,
-            localCommuneName = userConfig.localCommuneName
+            localCommuneName = userConfig.localCommuneName,
+            luxDesignEnabled = userConfig.luxDesignEnabled,
+            amoledBlackEnabled = userConfig.amoledBlackEnabled,
+            glassIntensity = userConfig.glassIntensity,
+            cornerStyle = userConfig.cornerStyle,
+            fontStylePreference = userConfig.fontStylePreference,
+            tabularNumbersEnabled = userConfig.tabularNumbersEnabled,
+            layoutDensity = userConfig.layoutDensity,
+            reduceMotionEnabled = userConfig.reduceMotionEnabled,
+            hapticFeedbackEnabled = userConfig.hapticFeedbackEnabled,
+            stealthOnLaunch = userConfig.stealthOnLaunch,
+            breathingGlowEnabled = userConfig.breathingGlowEnabled
         )
 
         val output = if (usePassphraseEncryption) {
@@ -2470,6 +2481,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 localWilayaCode = payload.localWilayaCode?.ifBlank { null } ?: it.localWilayaCode,
                 localWilayaName = payload.localWilayaName?.ifBlank { null } ?: it.localWilayaName,
                 localCommuneName = payload.localCommuneName?.ifBlank { null } ?: it.localCommuneName,
+                luxDesignEnabled = payload.luxDesignEnabled ?: it.luxDesignEnabled,
+                amoledBlackEnabled = payload.amoledBlackEnabled ?: it.amoledBlackEnabled,
+                glassIntensity = payload.glassIntensity ?: it.glassIntensity,
+                cornerStyle = payload.cornerStyle ?: it.cornerStyle,
+                fontStylePreference = payload.fontStylePreference ?: it.fontStylePreference,
+                tabularNumbersEnabled = payload.tabularNumbersEnabled ?: it.tabularNumbersEnabled,
+                layoutDensity = payload.layoutDensity ?: it.layoutDensity,
+                reduceMotionEnabled = payload.reduceMotionEnabled ?: it.reduceMotionEnabled,
+                hapticFeedbackEnabled = payload.hapticFeedbackEnabled ?: it.hapticFeedbackEnabled,
+                stealthOnLaunch = payload.stealthOnLaunch ?: it.stealthOnLaunch,
+                breathingGlowEnabled = payload.breathingGlowEnabled ?: it.breathingGlowEnabled,
                 lastBackupTimestamp = System.currentTimeMillis()
             )
         }

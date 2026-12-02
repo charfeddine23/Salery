@@ -83,10 +83,25 @@ fun AddTransactionDialog(
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors
 
-    var selectedType by remember { mutableStateOf(initialType) }
-    var amountText by remember { mutableStateOf("") }
-    var titleText by remember { mutableStateOf("") }
-    var noteText by remember { mutableStateOf("") }
+    val initialResolvedType = existingTransaction?.type ?: initialType
+    val initialAmountFormatted = remember(existingTransaction?.id) {
+        existingTransaction?.amount?.let { amt ->
+            if (amt % 1.0 == 0.0) amt.toLong().toString() else amt.toString()
+        } ?: ""
+    }
+
+    var selectedType by remember(existingTransaction?.id, initialType) {
+        mutableStateOf(initialResolvedType)
+    }
+    var amountText by remember(existingTransaction?.id) {
+        mutableStateOf(initialAmountFormatted)
+    }
+    var titleText by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.title ?: "")
+    }
+    var noteText by remember(existingTransaction?.id) {
+        mutableStateOf(existingTransaction?.note ?: "")
+    }
 
     val currentCategories = if (selectedType == TransactionType.INCOME) {
         ExpenseCategories.getIncomeCategories()
@@ -94,8 +109,11 @@ fun AddTransactionDialog(
         ExpenseCategories.getExpenseCategories()
     }
 
-    var selectedCategory by remember {
-        mutableStateOf(if (initialType == TransactionType.INCOME) "salary" else "food")
+    var selectedCategory by remember(existingTransaction?.id, initialType) {
+        mutableStateOf(
+            existingTransaction?.category
+                ?: if (initialResolvedType == TransactionType.INCOME) "salary" else "food"
+        )
     }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
@@ -128,14 +146,20 @@ fun AddTransactionDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (selectedType == TransactionType.INCOME) strings.addIncome else strings.addExpense,
+                        text = if (existingTransaction != null) {
+                            if (isArabic) "تعديل العملية" else "Edit Transaction"
+                        } else if (selectedType == TransactionType.INCOME) {
+                            strings.addIncome
+                        } else {
+                            strings.addExpense
+                        },
                         color = colors.textPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -368,16 +392,37 @@ fun AddTransactionDialog(
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Save Button
+                // Save / Update Button
                 val isValid = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && titleText.isNotBlank()
                 GlassButton(
-                    text = strings.save,
+                    text = if (existingTransaction != null) {
+                        if (isArabic) "تحديث العملية" else "Update Transaction"
+                    } else strings.save,
                     enabled = isValid,
                     containerColor = if (selectedType == TransactionType.INCOME) EmeraldNeon else colors.primaryNeon,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val amount = amountText.toDoubleOrNull() ?: 0.0
-                        onSave(selectedType, amount, selectedCategory, titleText.trim(), noteText.trim(), System.currentTimeMillis())
+                        if (existingTransaction != null && onUpdate != null) {
+                            onUpdate(
+                                existingTransaction.copy(
+                                    type = selectedType,
+                                    amount = amount,
+                                    category = selectedCategory,
+                                    title = titleText.trim(),
+                                    note = noteText.trim()
+                                )
+                            )
+                        } else {
+                            onSave(
+                                selectedType,
+                                amount,
+                                selectedCategory,
+                                titleText.trim(),
+                                noteText.trim(),
+                                existingTransaction?.dateMillis ?: System.currentTimeMillis()
+                            )
+                        }
                         onDismiss()
                     }
                 )

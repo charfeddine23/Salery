@@ -709,7 +709,8 @@ private fun AuthenticatedVaultContent(
                             if (route in settingsCategoryRoutes &&
                                         currentRoute !in settingsCategoryRoutes &&
                                         currentRoute != "theme_engine" &&
-                                        currentRoute != "access_permissions"
+                                        currentRoute != "access_permissions" &&
+                                        currentRoute != "liquid_glass_demo"
                                     ) {
                                         routeBeforeSettings = currentRoute
                                     }
@@ -734,7 +735,20 @@ private fun AuthenticatedVaultContent(
                         val layoutInfo = LocalAdaptiveLayoutInfo.current
                         val showNavRail = layoutInfo.useNavRail && (isOnHubTabs || isInsideCard)
 
-                        GlassBackground {
+                        val outerColors = LiquidGlassTheme.colors
+                        val hostContainer: @Composable (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) -> Unit = { hostContent ->
+                            if (showNavRail) {
+                                GlassBackground(content = hostContent)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(outerColors.bgStart),
+                                    content = hostContent
+                                )
+                            }
+                        }
+                        hostContainer {
                             Row(modifier = Modifier.fillMaxSize()) {
                                 if (showNavRail) {
                                     LiquidGlassNavigationRail(
@@ -900,7 +914,9 @@ private fun AuthenticatedVaultContent(
                                                 backdropState = dockBackdropState,
                                                 modifier = Modifier.fillMaxSize()
                                             ) {
-                                                body()
+                                                GlassBackground(modifier = Modifier.fillMaxSize()) {
+                                                    body()
+                                                }
                                             }
                                         }
                                     }

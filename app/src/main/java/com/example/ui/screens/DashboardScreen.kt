@@ -729,7 +729,7 @@ fun TransactionRowItem(
             Column(horizontalAlignment = Alignment.End) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
-                        text = "$prefix ${formatDzd(transaction.amount, currencyCode)}",
+                        text = if (LocalStealthMode.current) "••••••" else "$prefix ${formatDzd(transaction.amount, currencyCode)}",
                         color = amountColor,
                         fontSize = typo.body,
                         fontWeight = FontWeight.Bold,
@@ -973,7 +973,7 @@ private fun BaridiMobSmsSuggestionBanner(
                 Spacer(modifier = Modifier.width(8.dp))
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
-                        text = (if (isExpense) "-" else "+") + formatDzd(latest.amount, strings.currencyCode),
+                        text = if (isStealth) "••••••" else (if (isExpense) "-" else "+") + formatDzd(latest.amount, strings.currencyCode),
                         color = accent,
                         fontSize = typo.body,
                         fontWeight = FontWeight.ExtraBold,

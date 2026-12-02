@@ -84,6 +84,7 @@ import com.example.data.DebtEntity
 import com.example.data.DebtType
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
+import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.StringsBundle
 import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.formatDzd
@@ -307,12 +308,15 @@ fun DebtBreathingHeroCard(
                     }
 
                     // Net Position Pill
+                    val isStealth = LocalStealthMode.current
                     val netColor = when {
+                        isStealth -> colors.textSecondary
                         netBalance > 0.5 -> receivableColor
                         netBalance < -0.5 -> payableColor
                         else -> settledColor
                     }
                     val netLabel = when {
+                        isStealth -> if (isArabic) "صافي: ••••••" else "Net: ••••••"
                         abs(netBalance) <= 0.5 -> if (isArabic) "صافي: متوازن" else "Net: Balanced"
                         netBalance > 0 -> {
                             val amt = isolateLtr(formatDzd(netBalance, strings.currencyCode))
@@ -903,8 +907,9 @@ fun ModernDebtCard(
     val isDark = colors.isDark
     val isArabic = strings is ArabicStrings
     val breathingEnabled = LocalBreathingGlowEnabled.current
+    val isStealth = LocalStealthMode.current
 
-    val now = System.currentTimeMillis()
+    val now = remember(debt.id, debt.dueDateMillis, debt.isPaid) { System.currentTimeMillis() }
     val isOverdue = !debt.isPaid && !debt.isRecurringMonthlyInstallment && debt.dueDateMillis < now
     val daysDiff = ((debt.dueDateMillis - now) / 86400000L)
     val isUrgentDueSoon = !debt.isPaid && !isOverdue && !debt.isRecurringMonthlyInstallment && daysDiff in 0L..2L
@@ -1170,11 +1175,13 @@ fun ModernDebtCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val pctText = if (isArabic) isolateLtr("$paidPercent٪") else "$paidPercent%"
                             Text(
-                                text = if (paidAmount > 0.5) {
-                                    if (isArabic) "مدفوع $pctText" else "$pctText paid"
-                                } else {
-                                    if (isArabic) "من ${isolateLtr(formatDzd(totalAmount, currencyCode))}"
-                                    else "of ${formatDzd(totalAmount, currencyCode)}"
+                                text = when {
+                                    isStealth -> "••••••"
+                                    paidAmount > 0.5 -> if (isArabic) "مدفوع $pctText" else "$pctText paid"
+                                    else -> {
+                                        if (isArabic) "من ${isolateLtr(formatDzd(totalAmount, currencyCode))}"
+                                        else "of ${formatDzd(totalAmount, currencyCode)}"
+                                    }
                                 },
                                 color = statusColor,
                                 fontSize = 10.5.sp,

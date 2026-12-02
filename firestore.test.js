@@ -248,9 +248,34 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       stealthMode: false,
       breathingGlowEnabled: true,
       screenshotProtectionEnabled: false,
+      luxDesignEnabled: true,
+      amoledBlackEnabled: true,
+      glassIntensity: "TRANSLUCENT",
+      cornerStyle: "PILL",
+      fontStylePreference: "MODERN",
+      tabularNumbersEnabled: true,
+      layoutDensity: "COMFORTABLE",
+      reduceMotionEnabled: false,
+      hapticFeedbackEnabled: true,
+      stealthOnLaunch: false,
       lastBackupTimestamp: 1700000123000,
       createdAt: created,
       updatedAt: created,
+    })
+  );
+
+  // Partial update of appearance settings succeeds; invalid enum fails
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      glassIntensity: "SOLID",
+      amoledBlackEnabled: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      glassIntensity: "INVALID_INTENSITY",
+      updatedAt: new Date(Date.now() - 1000),
     })
   );
 
