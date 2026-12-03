@@ -68,6 +68,7 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.RoseNeon
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private data class DemoColorfulTile(
@@ -148,6 +149,10 @@ fun LiquidGlassDemoScreen(
     var specularStrength by remember { mutableFloatStateOf(0.85f) }
     var tintAlpha by remember { mutableFloatStateOf(0.40f) }
     var refractionStrength by remember { mutableFloatStateOf(16f) }
+    var edgeFalloff by remember { mutableFloatStateOf(0.28f) }
+    var lensZoom by remember { mutableFloatStateOf(1.04f) }
+    var refractionCurve by remember { mutableFloatStateOf(2.2f) }
+    var chromaticDispersion by remember { mutableFloatStateOf(0.08f) }
     var accentGlowAlpha by remember { mutableFloatStateOf(0.24f) }
     var showControlsSheet by remember { mutableStateOf(true) }
 
@@ -290,8 +295,8 @@ fun LiquidGlassDemoScreen(
             val outerPadding = edgeFadeVerticalContentPadding(extraTop = 8.dp, extraBottom = 14.dp)
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val maxControlsHeight = ((maxHeight - outerPadding.calculateTopPadding() - outerPadding.calculateBottomPadding()) * 0.42f)
-                    .coerceIn(190.dp, 340.dp)
+                val maxControlsHeight = ((maxHeight - outerPadding.calculateTopPadding() - outerPadding.calculateBottomPadding()) * 0.44f)
+                    .coerceIn(200.dp, 360.dp)
 
                 // 1. Floating Liquid Glass Hero Card near top (scrolls vibrant tiles right beneath it!)
                 LiquidGlassSurface(
@@ -310,7 +315,10 @@ fun LiquidGlassDemoScreen(
                     tintAlpha = tintAlpha,
                     specularStrength = specularStrength,
                     refractionStrength = refractionStrength,
-                    chromaticAberration = (refractionStrength * 0.16f).coerceIn(0f, 4.5f),
+                    edgeFalloff = edgeFalloff,
+                    lensZoom = lensZoom,
+                    refractionCurve = refractionCurve,
+                    chromaticDispersion = chromaticDispersion,
                     accentGlowColor = CyanNeon,
                     accentGlowAlpha = accentGlowAlpha
                 ) {
@@ -434,7 +442,10 @@ fun LiquidGlassDemoScreen(
                         tintAlpha = (tintAlpha + 0.14f).coerceAtMost(0.86f),
                         specularStrength = specularStrength,
                         refractionStrength = refractionStrength,
-                        chromaticAberration = (refractionStrength * 0.14f).coerceIn(0f, 4f),
+                        edgeFalloff = edgeFalloff,
+                        lensZoom = lensZoom,
+                        refractionCurve = refractionCurve,
+                        chromaticDispersion = chromaticDispersion,
                         accentGlowColor = colors.secondaryNeon,
                         accentGlowAlpha = accentGlowAlpha
                     ) {
@@ -463,6 +474,10 @@ fun LiquidGlassDemoScreen(
                                         specularStrength = 0.85f
                                         tintAlpha = 0.40f
                                         refractionStrength = 16f
+                                        edgeFalloff = 0.28f
+                                        lensZoom = 1.04f
+                                        refractionCurve = 2.2f
+                                        chromaticDispersion = 0.08f
                                         accentGlowAlpha = 0.24f
                                     },
                                     modifier = Modifier
@@ -483,42 +498,80 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${cornerRadiusDp.roundToInt()} dp",
                                 value = cornerRadiusDp,
                                 range = 8f..36f,
-                                onValueChange = { cornerRadiusDp = it }
+                                onValueChange = { cornerRadiusDp = it },
+                                testTag = "slider_corner_radius"
                             )
                             GlassParamSlider(
                                 label = if (isArabic) "قوة الضبابية (Blur)" else "Blur Intensity",
                                 valueText = "${blurRadiusDp.roundToInt()} dp",
                                 value = blurRadiusDp,
                                 range = 0f..34f,
-                                onValueChange = { blurRadiusDp = it }
+                                onValueChange = { blurRadiusDp = it },
+                                testTag = "slider_blur_intensity"
                             )
                             GlassParamSlider(
                                 label = if (isArabic) "انكسار العدسة (AGSL)" else "AGSL Refraction",
                                 valueText = "${refractionStrength.roundToInt()} dp",
                                 value = refractionStrength,
                                 range = 0f..28f,
-                                onValueChange = { refractionStrength = it }
+                                onValueChange = { refractionStrength = it },
+                                testTag = "slider_agsl_refraction"
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "عرض منطقة الانكسار (Falloff)" else "Edge Falloff",
+                                valueText = "${(edgeFalloff * 100).roundToInt()}%",
+                                value = edgeFalloff,
+                                range = 0.10f..0.60f,
+                                onValueChange = { edgeFalloff = it },
+                                testTag = "slider_edge_falloff"
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "تكبير العدسة (Lens Zoom)" else "Lens Magnification",
+                                valueText = String.format(Locale.US, "%.2fx", lensZoom),
+                                value = lensZoom,
+                                range = 0.90f..1.15f,
+                                onValueChange = { lensZoom = it },
+                                testTag = "slider_lens_magnification"
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "منحنى الانكسار (Curve)" else "Refraction Curve",
+                                valueText = String.format(Locale.US, "%.1f", refractionCurve),
+                                value = refractionCurve,
+                                range = 1.0f..4.0f,
+                                onValueChange = { refractionCurve = it },
+                                testTag = "slider_refraction_curve"
+                            )
+                            GlassParamSlider(
+                                label = if (isArabic) "التشتت اللوني (Dispersion)" else "Chromatic Dispersion",
+                                valueText = "${(chromaticDispersion * 100).roundToInt()}%",
+                                value = chromaticDispersion,
+                                range = 0.00f..0.30f,
+                                onValueChange = { chromaticDispersion = it },
+                                testTag = "slider_chromatic_dispersion"
                             )
                             GlassParamSlider(
                                 label = if (isArabic) "لمعان الحواف (Specular)" else "Specular Rim",
                                 valueText = "${(specularStrength * 100).roundToInt()}%",
                                 value = specularStrength,
                                 range = 0f..1.4f,
-                                onValueChange = { specularStrength = it }
+                                onValueChange = { specularStrength = it },
+                                testTag = "slider_specular_rim"
                             )
                             GlassParamSlider(
                                 label = if (isArabic) "تعتيم الزجاج (Tint)" else "Tint Scrim",
                                 valueText = "${(tintAlpha * 100).roundToInt()}%",
                                 value = tintAlpha,
                                 range = 0.12f..0.78f,
-                                onValueChange = { tintAlpha = it }
+                                onValueChange = { tintAlpha = it },
+                                testTag = "slider_tint_scrim"
                             )
                             GlassParamSlider(
                                 label = if (isArabic) "توهج الإضاءة المحيطة (Glow)" else "Accent Glow",
                                 valueText = "${(accentGlowAlpha * 100).roundToInt()}%",
                                 value = accentGlowAlpha,
                                 range = 0f..0.50f,
-                                onValueChange = { accentGlowAlpha = it }
+                                onValueChange = { accentGlowAlpha = it },
+                                testTag = "slider_accent_glow"
                             )
                         }
                     }
@@ -535,6 +588,10 @@ fun LiquidGlassDemoScreen(
                         tintAlpha = tintAlpha,
                         specularStrength = specularStrength,
                         refractionStrength = refractionStrength,
+                        edgeFalloff = edgeFalloff,
+                        lensZoom = lensZoom,
+                        refractionCurve = refractionCurve,
+                        chromaticDispersion = chromaticDispersion,
                         accentGlowColor = CyanNeon,
                         accentGlowAlpha = accentGlowAlpha,
                         onClick = { showControlsSheet = true }
@@ -562,7 +619,8 @@ private fun GlassParamSlider(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    testTag: String
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -587,7 +645,9 @@ private fun GlassParamSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = range,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(testTag),
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = CyanNeon,

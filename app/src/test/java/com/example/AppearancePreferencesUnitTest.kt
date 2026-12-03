@@ -123,6 +123,10 @@ class AppearancePreferencesUnitTest {
         assertTrue(style.tintAlpha in 0.25f..0.60f)
         assertTrue(style.specularStrength >= 0.7f)
         assertTrue(style.refractionStrength > 0f)
+        assertEquals(0.28f, style.edgeFalloff, 0.0001f)
+        assertEquals(1.04f, style.lensZoom, 0.0001f)
+        assertEquals(2.2f, style.refractionCurve, 0.0001f)
+        assertEquals(0.08f, style.chromaticDispersion, 0.0001f)
         assertTrue(style.accentGlowAlpha in 0.10f..0.35f)
     }
 

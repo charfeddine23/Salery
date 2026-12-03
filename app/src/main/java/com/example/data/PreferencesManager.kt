@@ -292,6 +292,9 @@ class PreferencesManager(context: Context) {
     @Volatile
     private var isSelfUpdating = false
 
+    @Volatile
+    var onCloudMemoryUpdated: ((UserSettings) -> Unit)? = null
+
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (!isSelfUpdating && persistenceMode == PrefsPersistenceMode.GUEST_LOCAL) {
             _settingsFlow.value = loadSettings(decryptSecrets = secretsWarmed)
@@ -303,6 +306,12 @@ class PreferencesManager(context: Context) {
     }
 
     fun getPersistenceMode(): PrefsPersistenceMode = persistenceMode
+
+    @Synchronized
+    fun snapshotGuestSettingsDecrypted(): UserSettings {
+        secretsWarmed = true
+        return loadSettings(decryptSecrets = true)
+    }
 
     private fun buildCleanSignedOutSettings(): UserSettings {
         return UserSettings(
@@ -574,6 +583,7 @@ class PreferencesManager(context: Context) {
                     )
                 }
                 _settingsFlow.value = finalUpdated
+                onCloudMemoryUpdated?.invoke(finalUpdated)
             }
             PrefsPersistenceMode.SIGNED_OUT -> {
                 val prev = _settingsFlow.value

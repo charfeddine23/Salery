@@ -62,8 +62,10 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
     uniform shader contents;
     uniform float2 uSize;
     uniform float uCornerRadius;
-    uniform float uRimWidth;
+    uniform float uEdgeFalloff;
+    uniform float uLensZoom;
     uniform float uRefraction;
+    uniform float uRefractionCurve;
     uniform float uDispersion;
     uniform float uSpecular;
 
@@ -79,15 +81,19 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
 
         float2 center = uSize * 0.5;
         float2 halfSize = max(center, float2(1.0));
-        float r = clamp(uCornerRadius, 1.0, min(halfSize.x, halfSize.y));
+        float minHalf = min(halfSize.x, halfSize.y);
+        float r = clamp(uCornerRadius, 1.0, minHalf);
         float2 p = fragCoord - center;
 
+        // Smooth rounded-rectangle SDF and normalized edge proximity mask driven by uEdgeFalloff
         float dist = sdRoundedBox(p, halfSize, r);
         float edgeDist = max(-dist, 0.0);
-
-        // Density-aware bevel zone width near the glass perimeter where optical meniscus bending occurs
-        float rimWidth = clamp(max(uRimWidth, r * 0.85), 16.0, max(min(halfSize.x, halfSize.y), 16.0));
+        float rimWidth = max(minHalf * clamp(uEdgeFalloff, 0.05, 0.90), 6.0);
         float edgeFactor = 1.0 - smoothstep(0.0, rimWidth, edgeDist);
+
+        // Exponential refraction curve concentrates bending along the bevel while keeping center text sharp
+        float safeCurve = clamp(uRefractionCurve, 1.0, 4.0);
+        float curvedEdge = (edgeFactor > 0.0001) ? pow(edgeFactor, safeCurve) : 0.0;
 
         // Analytical rounded-box outward normal (zero branching dead-zones at centerlines)
         float2 q = abs(p) - (halfSize - r);
@@ -96,28 +102,34 @@ private const val LIQUID_GLASS_REFRACTION_AGSL = """
             ? normalize(max(q, float2(0.0)) + float2(0.0001)) * signs
             : ((q.x > q.y) ? float2(signs.x, 0.0) : float2(0.0, signs.y));
 
-        // Convex meniscus inward refraction (bounded to rimWidth) + slight chromatic aberration along the rim
+        // Subtle center lens magnification + meniscus edge bending + prismatic RGB dispersion along the normal
         float2 minBound = float2(0.5);
         float2 maxBound = max(uSize - float2(0.5), minBound);
 
-        float safeRefraction = min(uRefraction, rimWidth * 0.85);
-        float bend = edgeFactor * edgeFactor * safeRefraction;
-        float2 refracted = fragCoord - gradDir * bend;
-        float disp = edgeFactor * uDispersion;
+        float safeZoom = clamp(uLensZoom, 0.85, 1.25);
+        float2 zoomedCoord = center + p / safeZoom;
+
+        float safeRefraction = min(uRefraction, minHalf * 0.65);
+        float bend = curvedEdge * safeRefraction;
+        float2 refracted = zoomedCoord - gradDir * bend;
+
+        float maxDispPx = clamp(rimWidth * 0.55, 10.0, 28.0);
+        float disp = curvedEdge * clamp(uDispersion, 0.0, 0.5) * maxDispPx;
 
         half4 colR = contents.eval(clamp(refracted + gradDir * disp, minBound, maxBound));
         half4 colG = contents.eval(clamp(refracted, minBound, maxBound));
         half4 colB = contents.eval(clamp(refracted - gradDir * disp, minBound, maxBound));
 
         // Preserve premultiplied alpha invariant (0 <= rgb <= a) across mixed dispersion taps
-        half r = (colR.a > 0.001) ? (colR.r / colR.a) * colG.a : 0.0;
-        half b = (colB.a > 0.001) ? (colB.b / colB.a) * colG.a : 0.0;
-        half4 result = half4(r, colG.g, b, colG.a);
+        half rOut = (colR.a > 0.001) ? (colR.r / colR.a) * colG.a : 0.0;
+        half bOut = (colB.a > 0.001) ? (colB.b / colB.a) * colG.a : 0.0;
+        half4 result = half4(rOut, colG.g, bOut, colG.a);
 
         // Subtle top-leading directional caustic light catch inside the glass bevel
+        float causticMask = mix(edgeFactor, curvedEdge, 0.45);
         float lightDot = dot(normalize(gradDir + float2(0.0001)), normalize(float2(-0.70, -0.71)));
-        float caustic = edgeFactor * max(lightDot, 0.0) * 0.13 * uSpecular;
-        float coolBounce = edgeFactor * max(-lightDot, 0.0) * 0.045 * uSpecular;
+        float caustic = causticMask * max(lightDot, 0.0) * 0.13 * uSpecular;
+        float coolBounce = causticMask * max(-lightDot, 0.0) * 0.045 * uSpecular;
         result.rgb = clamp(
             result.rgb + half3(caustic + coolBounce * 0.4, caustic + coolBounce * 0.7, caustic + coolBounce) * colG.a,
             half3(0.0),
@@ -232,7 +244,10 @@ data class LiquidGlassStyle(
     val tintAlpha: Float = 0.42f,
     val specularStrength: Float = 0.80f,
     val refractionStrength: Float = 14f,
-    val chromaticAberration: Float = 2.2f,
+    val edgeFalloff: Float = 0.28f,
+    val lensZoom: Float = 1.04f,
+    val refractionCurve: Float = 2.2f,
+    val chromaticDispersion: Float = 0.08f,
     val accentGlowColor: Color = Color(0xFF38BDF8),
     val accentGlowAlpha: Float = 0.22f,
     val borderWidth: Dp = 1.dp
@@ -246,9 +261,11 @@ private class CachedRenderEffectHolder {
     var lastHeight: Float = -1f
     var lastBlurPx: Float = -1f
     var lastCornerPx: Float = -1f
-    var lastRimWidthPx: Float = -1f
+    var lastEdgeFalloff: Float = -1f
+    var lastLensZoom: Float = -1f
     var lastRefraction: Float = -1f
-    var lastAberration: Float = -1f
+    var lastRefractionCurve: Float = -1f
+    var lastDispersion: Float = -1f
     var lastSpecular: Float = -1f
     var lastEnableShader: Boolean = true
     var cachedEffect: RenderEffect? = null
@@ -258,9 +275,11 @@ private class CachedRenderEffectHolder {
         heightPx: Float,
         blurPx: Float,
         cornerPx: Float,
-        rimWidthPx: Float,
+        edgeFalloff: Float,
+        lensZoom: Float,
         refractionPx: Float,
-        aberrationPx: Float,
+        refractionCurve: Float,
+        dispersion: Float,
         specular: Float,
         enableShader: Boolean
     ): RenderEffect? {
@@ -272,9 +291,11 @@ private class CachedRenderEffectHolder {
             abs(lastHeight - heightPx) < 0.5f &&
             abs(lastBlurPx - blurPx) < 0.25f &&
             abs(lastCornerPx - cornerPx) < 0.25f &&
-            abs(lastRimWidthPx - rimWidthPx) < 0.25f &&
+            abs(lastEdgeFalloff - edgeFalloff) < 0.002f &&
+            abs(lastLensZoom - lensZoom) < 0.002f &&
             abs(lastRefraction - refractionPx) < 0.25f &&
-            abs(lastAberration - aberrationPx) < 0.1f &&
+            abs(lastRefractionCurve - refractionCurve) < 0.01f &&
+            abs(lastDispersion - dispersion) < 0.002f &&
             abs(lastSpecular - specular) < 0.02f &&
             lastEnableShader == enableShader
 
@@ -286,9 +307,11 @@ private class CachedRenderEffectHolder {
         lastHeight = heightPx
         lastBlurPx = blurPx
         lastCornerPx = cornerPx
-        lastRimWidthPx = rimWidthPx
+        lastEdgeFalloff = edgeFalloff
+        lastLensZoom = lensZoom
         lastRefraction = refractionPx
-        lastAberration = aberrationPx
+        lastRefractionCurve = refractionCurve
+        lastDispersion = dispersion
         lastSpecular = specular
         lastEnableShader = enableShader
 
@@ -305,9 +328,11 @@ private class CachedRenderEffectHolder {
                 widthPx = widthPx,
                 heightPx = heightPx,
                 cornerPx = cornerPx,
-                rimWidthPx = rimWidthPx,
+                edgeFalloff = edgeFalloff,
+                lensZoom = lensZoom,
                 refractionPx = refractionPx,
-                aberrationPx = aberrationPx,
+                refractionCurve = refractionCurve,
+                dispersion = dispersion,
                 specular = specular,
                 blurEffect = blurEffect
             )
@@ -329,9 +354,11 @@ private class CachedRenderEffectHolder {
         widthPx: Float,
         heightPx: Float,
         cornerPx: Float,
-        rimWidthPx: Float,
+        edgeFalloff: Float,
+        lensZoom: Float,
         refractionPx: Float,
-        aberrationPx: Float,
+        refractionCurve: Float,
+        dispersion: Float,
         specular: Float,
         blurEffect: AndroidRenderEffect?
     ): AndroidRenderEffect? {
@@ -343,9 +370,11 @@ private class CachedRenderEffectHolder {
 
         activeShader.setFloatUniform("uSize", widthPx, heightPx)
         activeShader.setFloatUniform("uCornerRadius", cornerPx)
-        activeShader.setFloatUniform("uRimWidth", rimWidthPx)
+        activeShader.setFloatUniform("uEdgeFalloff", edgeFalloff)
+        activeShader.setFloatUniform("uLensZoom", lensZoom)
         activeShader.setFloatUniform("uRefraction", refractionPx)
-        activeShader.setFloatUniform("uDispersion", aberrationPx)
+        activeShader.setFloatUniform("uRefractionCurve", refractionCurve)
+        activeShader.setFloatUniform("uDispersion", dispersion)
         activeShader.setFloatUniform("uSpecular", specular)
 
         val shaderEffect = AndroidRenderEffect.createRuntimeShaderEffect(activeShader, "contents")
@@ -375,7 +404,10 @@ private class CachedRenderEffectHolder {
  * @param tintAlpha Base scrim opacity (`0.25f..0.60f` ideal for dark glass over colorful media).
  * @param specularStrength Intensity of directional rim catchlights and inner top meniscus (`0f..1.5f`).
  * @param refractionStrength Edge lens displacement in dp-equivalent pixels (`0f..28f`) on Android 13+.
- * @param chromaticAberration RGB edge dispersion intensity (`0f..5f`) on Android 13+.
+ * @param edgeFalloff Fraction (`0.10f..0.60f`) controlling the curved refraction zone width from the rounded perimeter.
+ * @param lensZoom Optical center magnification (`0.90f..1.15f`) simulating thick curved glass depth.
+ * @param refractionCurve Exponential curve (`1.0f..4.0f`) concentrating distortion smoothly along edges.
+ * @param chromaticDispersion RGB edge dispersion ratio (`0f..0.30f`) along refracted edges on Android 13+.
  * @param accentGlowColor Optional subtle colored rim/ambient glow color; [Color.Unspecified] disables hue glow.
  * @param accentGlowAlpha Opacity multiplier for the subtle accent glow (`0f..0.5f`).
  * @param borderWidth Primary specular rim stroke thickness.
@@ -392,7 +424,10 @@ fun LiquidGlassSurface(
     tintAlpha: Float = 0.42f,
     specularStrength: Float = 0.80f,
     refractionStrength: Float = 14f,
-    chromaticAberration: Float = 2.2f,
+    edgeFalloff: Float = 0.28f,
+    lensZoom: Float = 1.04f,
+    refractionCurve: Float = 2.2f,
+    chromaticDispersion: Float = 0.08f,
     accentGlowColor: Color = Color(0xFF38BDF8),
     accentGlowAlpha: Float = 0.22f,
     borderWidth: Dp = 1.dp,
@@ -407,6 +442,10 @@ fun LiquidGlassSurface(
 
     val safeTintAlpha = tintAlpha.coerceIn(0.08f, 0.92f)
     val safeSpecular = specularStrength.coerceIn(0f, 1.5f)
+    val safeEdgeFalloff = edgeFalloff.coerceIn(0.10f, 0.60f)
+    val safeLensZoom = lensZoom.coerceIn(0.90f, 1.15f)
+    val safeRefractionCurve = refractionCurve.coerceIn(1.0f, 4.0f)
+    val safeDispersion = chromaticDispersion.coerceIn(0f, 0.30f)
     val safeGlowAlpha = accentGlowAlpha.coerceIn(0f, 0.55f)
     val hasAccentGlow = accentGlowColor != Color.Unspecified && safeGlowAlpha > 0.005f
     val isDarkTint = tintColor.luminance() < 0.45f
@@ -490,9 +529,11 @@ fun LiquidGlassSurface(
                             heightPx = size.height,
                             blurPx = blurRadius.toPx(),
                             cornerPx = cornerRadius.toPx(),
-                            rimWidthPx = (cornerRadius * 1.15f).coerceIn(20.dp, 46.dp).toPx(),
+                            edgeFalloff = safeEdgeFalloff,
+                            lensZoom = safeLensZoom,
                             refractionPx = refractionStrength.dp.toPx(),
-                            aberrationPx = chromaticAberration.dp.toPx(),
+                            refractionCurve = safeRefractionCurve,
+                            dispersion = safeDispersion,
                             specular = safeSpecular,
                             enableShader = enableRuntimeShader
                         )

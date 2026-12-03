@@ -82,6 +82,7 @@ import com.example.market.SquareMarketCodec
 import com.example.market.SquareMarketFetcher
 import com.example.market.SquareMarketSnapshot
 import com.example.cloud.CloudDebt
+import com.example.cloud.CloudPendingSyncCache
 import com.example.cloud.CloudPulledVault
 import com.example.cloud.CloudSyncUiState
 import com.example.cloud.CloudTransaction
@@ -866,6 +867,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     @Volatile
     private var isApplyingCloudPull: Boolean = false
     @Volatile
+    private var hasLocalCloudSettingEdits: Boolean = false
+    @Volatile
     private var initialCloudHandshakeDoneForUid: String? = null
     @Volatile
     private var needsInitialCloudPullBeforePushForUid: String? = null
@@ -880,6 +883,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     @Volatile
     private var lastSyncedAvatarBase64: String = ""
     private val lastGoogleCredentialPhotoUrlByUid = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private data class GuestMigrationPayload(
+        val settings: UserSettings,
+        val transactions: List<TransactionEntity>,
+        val debts: List<DebtEntity>,
+        val archivedSms: List<ArchivedAlgPosteSmsEntity>
+    )
 
     private val firebaseAuth: FirebaseAuth? by lazy {
         runCatching {
@@ -908,6 +918,21 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     init {
         val initialRealm = initialStartupRealm
 
+        prefsManager.onCloudMemoryUpdated = { updated ->
+            if (!isApplyingCloudPull && _storageRealm.value == StorageRealm.CLOUD_MEMORY) {
+                val uid = _activeCloudUid.value.ifBlank {
+                    runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
+                }
+                if (uid.isNotBlank() && updated.hasLocalAccount) {
+                    val fp = computeCloudSyncedSettingsFingerprint(updated)
+                    if (lastSyncedSettingsHash == 0L || fp != lastSyncedSettingsHash) {
+                        hasLocalCloudSettingEdits = true
+                        CloudPendingSyncCache.savePending(getApplication(), uid, updated)
+                    }
+                }
+            }
+        }
+
         // Safely clean legacy shared storage, warm Guest secrets, or silently sync Cloud-only RAM session off Main Thread
         viewModelScope.launch {
             kotlinx.coroutines.yield()
@@ -926,6 +951,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 if (user != null) {
                     _activeCloudUid.value = user.uid
                     updateGoogleAuthFromFirebaseUser(user)
+                    val cachedPending = withContext(Dispatchers.IO) {
+                        CloudPendingSyncCache.loadPending(appCtx, user.uid)
+                    }
+                    if (cachedPending != null) {
+                        isApplyingCloudPull = true
+                        try {
+                            prefsManager.switchToCloudMemoryMode(cachedPending.copy(hasLocalAccount = true))
+                            hasLocalCloudSettingEdits = true
+                        } finally {
+                            isApplyingCloudPull = false
+                        }
+                    }
                     try {
                         val completed = withTimeoutOrNull(8_000L) {
                             restoreCloudSessionOnLaunch(user)
@@ -2778,6 +2815,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+        hasLocalCloudSettingEdits = false
         initialCloudHandshakeDoneForUid = null
         needsInitialCloudPullBeforePushForUid = null
         lastSyncedSettingsHash = 0L
@@ -2948,7 +2986,15 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             return@withLock
                         }
 
-                        // If initial launch pull hadn't completed yet, pull first so empty RAM never overwrites Cloud
+                        val pendingCached = CloudPendingSyncCache.loadPending(appCtx, activeUser.uid)
+                        val dirtySettingsBeforePull = pendingCached?.let {
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it)
+                        } ?: settings.value
+                        val dirtyFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
+                        val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
+                            (lastSyncedSettingsHash != 0L && dirtyFingerprint != lastSyncedSettingsHash)
+
+                        // If initial launch pull hadn't completed yet, pull first and merge cleanly so empty RAM never overwrites Cloud
                         if (needsInitialCloudPullBeforePushForUid == activeUser.uid ||
                             initialCloudHandshakeDoneForUid != activeUser.uid
                         ) {
@@ -2971,22 +3017,33 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             }
                             val pulled = prePushPull.getOrNull()
                             if (pulled != null && pulled.hasExistingCloudData()) {
-                                val localTxEmpty = runCatching {
-                                    cloudSessionDatabase.appDao().getAllTransactionsList().isEmpty()
-                                }.getOrDefault(true)
-                                val localDebtEmpty = runCatching {
-                                    cloudSessionDatabase.appDao().getAllDebtsList().isEmpty()
-                                }.getOrDefault(true)
-                                if (localTxEmpty && localDebtEmpty) {
-                                    replaceActiveRealmWithCloudPull(
-                                        uid = activeUser.uid,
-                                        pulled = pulled,
-                                        forceApplySettings = false
-                                    )
+                                applyPulledVaultWithOptionalMerge(
+                                    uid = activeUser.uid,
+                                    pulled = pulled,
+                                    preserveLocalOfflineEdits = hadOfflineEdits,
+                                    pendingLocalSnapshot = dirtySettingsBeforePull
+                                )
+                            } else if (pendingCached != null) {
+                                isApplyingCloudPull = true
+                                try {
+                                    prefsManager.updateSettings { current ->
+                                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                                    }
+                                } finally {
+                                    isApplyingCloudPull = false
                                 }
                             }
                             initialCloudHandshakeDoneForUid = activeUser.uid
                             needsInitialCloudPullBeforePushForUid = null
+                        } else if (pendingCached != null) {
+                            isApplyingCloudPull = true
+                            try {
+                                prefsManager.updateSettings { current ->
+                                    CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                                }
+                            } finally {
+                                isApplyingCloudPull = false
+                            }
                         }
 
                         val freshSettings = settings.value
@@ -3018,6 +3075,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         }
 
                         if (pushOutcome != null && pushOutcome.isSuccess) {
+                            hasLocalCloudSettingEdits = false
+                            CloudPendingSyncCache.clear(appCtx, liveUser.uid)
                             lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(freshSettings)
                             lastSyncedTxHash = txList.hashCode()
                             lastSyncedDebtHash = debtList.hashCode()
@@ -3345,12 +3404,20 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
                 .conflate()
                 .collect {
-                    if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) return@collect
-                    val currentUser = firebaseAuth?.currentUser ?: return@collect
-                    if (currentUser.uid != uid) return@collect
-                    if (!settings.value.hasLocalAccount) return@collect
-                    if (isApplyingCloudPull) return@collect
-                    performImmediateCloudSyncStep(currentUser)
+                    val retryDelays = longArrayOf(3_000L, 8_000L, 20_000L)
+                    var attempt = 0
+                    while (isActive && _storageRealm.value == StorageRealm.CLOUD_MEMORY) {
+                        val currentUser = firebaseAuth?.currentUser ?: break
+                        if (currentUser.uid != uid || !settings.value.hasLocalAccount || isApplyingCloudPull) {
+                            break
+                        }
+                        val stepResult = performImmediateCloudSyncStep(currentUser)
+                        if (stepResult.isSuccess || attempt >= retryDelays.size) {
+                            break
+                        }
+                        delay(retryDelays[attempt])
+                        attempt++
+                    }
                 }
         }
     }
@@ -3371,6 +3438,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val repo = cloudRepository ?: return@withContext Result.failure(
             IllegalStateException("Cloud repository unavailable")
         )
+        val appCtx = getApplication<Application>()
         val uid = user.uid
         cloudSyncPushMutex.withLock {
             if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) return@withLock Result.success(Unit)
@@ -3380,11 +3448,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             if (activeUser.uid != uid || !settings.value.hasLocalAccount) return@withLock Result.success(Unit)
             if (isApplyingCloudPull && !forceSettingsAndSecrets) return@withLock Result.success(Unit)
 
+            val pendingCached = CloudPendingSyncCache.loadPending(appCtx, uid)
+            var forceOnce = forceSettingsAndSecrets || pendingCached != null
+
             // If initial Cloud handshake/pull didn't finish (e.g. offline at cold launch), pull first before pushing
             // so we never overwrite existing Cloud vault data, while preserving any edits made offline this session.
             if (needsInitialCloudPullBeforePushForUid == uid || initialCloudHandshakeDoneForUid != uid) {
-                val dirtySettingsBeforePull = settings.value
+                val dirtySettingsBeforePull = pendingCached?.let {
+                    CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it)
+                } ?: settings.value
                 val dirtySettingsFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
+                val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
+                    (lastSyncedSettingsHash != 0L && dirtySettingsFingerprint != lastSyncedSettingsHash)
                 val pullRes = repo.pullVaultFromCloud()
                 pullRes.onFailure { err ->
                     val isAr = settings.value.language == "ar"
@@ -3393,32 +3468,41 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val pulled = pullRes.getOrNull()
                 if (pulled != null && pulled.hasExistingCloudData()) {
-                    val userEditedBeforePull = dirtySettingsFingerprint != lastSyncedSettingsHash &&
-                        lastSyncedSettingsHash != 0L
-                    replaceActiveRealmWithCloudPull(
+                    applyPulledVaultWithOptionalMerge(
                         uid = uid,
                         pulled = pulled,
-                        forceApplySettings = !userEditedBeforePull
+                        preserveLocalOfflineEdits = hadOfflineEdits,
+                        pendingLocalSnapshot = dirtySettingsBeforePull
                     )
-                    if (userEditedBeforePull) {
-                        prefsManager.updateSettings { pulledSettings ->
-                            pulledSettings.copy(
-                                firstName = dirtySettingsBeforePull.firstName.ifBlank { pulledSettings.firstName },
-                                lastName = dirtySettingsBeforePull.lastName.ifBlank { pulledSettings.lastName },
-                                localUsername = dirtySettingsBeforePull.localUsername.ifBlank { pulledSettings.localUsername },
-                                vaultKeysJson = if (dirtySettingsBeforePull.vaultKeysJson != "[]") dirtySettingsBeforePull.vaultKeysJson else pulledSettings.vaultKeysJson,
-                                ccpAccountsJson = if (dirtySettingsBeforePull.ccpAccountsJson != "[]") dirtySettingsBeforePull.ccpAccountsJson else pulledSettings.ccpAccountsJson,
-                                profileAvatarPath = dirtySettingsBeforePull.profileAvatarPath.ifBlank { pulledSettings.profileAvatarPath }
-                            )
-                        }
+                    if (hadOfflineEdits) {
+                        forceOnce = true
                     }
+                } else if (pendingCached != null) {
+                    isApplyingCloudPull = true
+                    try {
+                        prefsManager.updateSettings { current ->
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                        }
+                    } finally {
+                        isApplyingCloudPull = false
+                    }
+                    forceOnce = true
                 }
                 initialCloudHandshakeDoneForUid = uid
                 needsInitialCloudPullBeforePushForUid = null
+            } else if (pendingCached != null) {
+                isApplyingCloudPull = true
+                try {
+                    prefsManager.updateSettings { current ->
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                    }
+                } finally {
+                    isApplyingCloudPull = false
+                }
             }
 
             var pass = 0
-            var forceOnce = forceSettingsAndSecrets
+            var allSyncedCleanly = false
             while (pass < 3) {
                 pass++
                 if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) break
@@ -3444,7 +3528,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 forceOnce = false
 
                 if (!settingsChanged && !avatarChanged && !txChanged && !debtChanged && !archivedChanged) {
-                    return@withLock Result.success(Unit)
+                    allSyncedCleanly = true
+                    break
                 }
 
                 _cloudSyncState.value = CloudSyncUiState.Syncing
@@ -3486,8 +3571,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     activeDao().getAllTransactionsList().hashCode() == lastSyncedTxHash &&
                     activeDao().getAllDebtsList().hashCode() == lastSyncedDebtHash
                 ) {
+                    allSyncedCleanly = true
                     break
                 }
+            }
+            if (allSyncedCleanly) {
+                hasLocalCloudSettingEdits = false
+                CloudPendingSyncCache.clear(appCtx, uid)
             }
             Result.success(Unit)
         }
@@ -3835,6 +3925,26 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         _isRestoringCloudSession.value = true
         try {
             withTimeoutOrNull(4_000L) { activeCloudTransitionJob?.join() }
+            val guestMigration: GuestMigrationPayload? = if (_storageRealm.value == StorageRealm.GUEST) {
+                withContext(Dispatchers.IO) {
+                    val gSettings = prefsManager.snapshotGuestSettingsDecrypted()
+                    val gTx = runCatching { guestDatabase.appDao().getAllTransactionsList() }.getOrDefault(emptyList())
+                    val gDebts = runCatching { guestDatabase.appDao().getAllDebtsList() }.getOrDefault(emptyList())
+                    val gSms = runCatching { guestDatabase.appDao().getAllArchivedAlgPosteSmsList() }.getOrDefault(emptyList())
+                    if (CloudPendingSyncCache.hasMeaningfulVaultData(gSettings, gTx.size, gDebts.size) || gSms.isNotEmpty()) {
+                        GuestMigrationPayload(
+                            settings = gSettings,
+                            transactions = gTx,
+                            debts = gDebts,
+                            archivedSms = gSms
+                        )
+                    } else {
+                        null
+                    }
+                }
+            } else {
+                null
+            }
             prepareCleanCloudSessionForUser(user)
             updateGoogleAuthFromFirebaseUser(user)
             syncAfterCloudSignIn(
@@ -3842,7 +3952,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 showFeedback = false,
                 registrationFirstName = firstName,
                 registrationLastName = lastName,
-                registrationUsername = username
+                registrationUsername = username,
+                guestMigration = guestMigration
             )
         } finally {
             _isRestoringCloudSession.value = false
@@ -3898,11 +4009,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val activeUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
         val currentSettings = settings.value
         val repo = cloudRepository
-        val shouldFlushCloud = wasCloudRealm &&
-            activeUser != null &&
-            repo != null &&
+        val pendingCachedOnDisk = if (activeUser != null) {
+            CloudPendingSyncCache.loadPending(appCtx, activeUser.uid)
+        } else null
+        val effectiveSettings = pendingCachedOnDisk?.let {
+            CloudPendingSyncCache.mergeCloudAndLocalSettings(currentSettings, it)
+        } ?: currentSettings
+        val hadLocalEditsSnapshot = hasLocalCloudSettingEdits || pendingCachedOnDisk != null
+        val handshakeWasDone = activeUser != null &&
             initialCloudHandshakeDoneForUid == activeUser.uid &&
             needsInitialCloudPullBeforePushForUid != activeUser.uid
+        val canAttemptCloudFlush = wasCloudRealm && activeUser != null && repo != null
         val prevSettingsHash = lastSyncedSettingsHash
         val prevTxHash = lastSyncedTxHash
         val prevDebtHash = lastSyncedDebtHash
@@ -3924,6 +4041,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         _isRestoringCloudSession.value = false
         _isInitialCloudLaunchSyncPending.value = false
         _lastCloudSyncMillis.value = 0L
+        hasLocalCloudSettingEdits = false
         if (activeUser != null) {
             SessionMetaStore.clearCloudBiometricGate(appCtx, activeUser.uid)
         }
@@ -3956,53 +4074,155 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         SessionMetaStore.setExplicitGoogleSignedOut(appCtx, true)
         activeCloudTransitionJob = viewModelScope.launch {
             withContext(NonCancellable + Dispatchers.IO) {
-                val txList = if (shouldFlushCloud) {
+                val txList = if (canAttemptCloudFlush) {
                     runCatching { cloudSessionDatabase.appDao().getAllTransactionsList() }.getOrDefault(emptyList())
                 } else emptyList()
-                val debtList = if (shouldFlushCloud) {
+                val debtList = if (canAttemptCloudFlush) {
                     runCatching { cloudSessionDatabase.appDao().getAllDebtsList() }.getOrDefault(emptyList())
                 } else emptyList()
-                val smsList = if (shouldFlushCloud) {
+                val smsList = if (canAttemptCloudFlush) {
                     runCatching { cloudSessionDatabase.appDao().getAllArchivedAlgPosteSmsList() }.getOrDefault(emptyList())
                 } else emptyList()
-                val avatarB64 = if (shouldFlushCloud) {
-                    encodeAvatarFileToBase64(currentSettings.profileAvatarPath)
+                val avatarB64 = if (canAttemptCloudFlush) {
+                    encodeAvatarFileToBase64(effectiveSettings.profileAvatarPath)
                 } else ""
 
-                // Immediately clear RAM records & session avatars before any network I/O
+                val sChanged = computeCloudSyncedSettingsFingerprint(effectiveSettings) != prevSettingsHash
+                val aChanged = avatarB64 != prevAvatarB64
+                val tChanged = txList.hashCode() != prevTxHash
+                val dChanged = debtList.hashCode() != prevDebtHash
+                val sSmsChanged = smsList.hashCode() != prevArchivedHash
+                val needsPush = hadLocalEditsSnapshot || sChanged || aChanged || tChanged || dChanged || sSmsChanged
+
+                if (needsPush && activeUser.uid.isNotBlank()) {
+                    CloudPendingSyncCache.savePending(appCtx, activeUser.uid, effectiveSettings)
+                }
+
+                // Clear active Room/avatar files from RAM realm after snapshotting them cleanly above
                 cloudSessionMutex.withLock {
                     clearCloudSessionInMemoryStorage(appCtx)
                 }
 
-                if (shouldFlushCloud && repo != null) {
+                var pushSucceededOrNotNeeded = !needsPush
+                if (canAttemptCloudFlush && needsPush && repo != null) {
                     cloudSyncPushMutex.withLock {
                         val stillSameUser = runCatching {
                             firebaseAuth?.currentUser?.uid == activeUser.uid
                         }.getOrDefault(false)
                         if (stillSameUser) {
-                            val sChanged = computeCloudSyncedSettingsFingerprint(currentSettings) != prevSettingsHash
-                            val aChanged = avatarB64 != prevAvatarB64
-                            val tChanged = txList.hashCode() != prevTxHash
-                            val dChanged = debtList.hashCode() != prevDebtHash
-                            val sSmsChanged = smsList.hashCode() != prevArchivedHash
-                            if (sChanged || aChanged || tChanged || dChanged || sSmsChanged) {
-                                withTimeoutOrNull(8_000L) {
-                                    runCatching {
-                                        repo.pushVaultToCloud(
-                                            user = activeUser,
-                                            settings = currentSettings,
-                                            transactions = txList,
-                                            debts = debtList,
-                                            archivedSms = smsList,
-                                            avatarBase64 = avatarB64,
-                                            syncSettings = sChanged,
-                                            syncTransactions = tChanged,
-                                            syncDebts = dChanged,
-                                            syncSecrets = sChanged || aChanged,
-                                            syncArchivedSms = sSmsChanged
-                                        )
-                                    }
+                            var finalSettingsForPush = effectiveSettings
+                            var finalTx = txList
+                            var finalDebts = debtList
+                            var finalSms = smsList
+                            var finalAvatar = avatarB64
+
+                            if (!handshakeWasDone) {
+                                val pullRes = withTimeoutOrNull(8_000L) {
+                                    repo.pullVaultFromCloud()
                                 }
+                                val pulled = pullRes?.getOrNull()
+                                if (pullRes == null || pullRes.isFailure) {
+                                    return@withLock
+                                }
+                                if (pulled != null && pulled.hasExistingCloudData()) {
+                                    val cloudBase = applyCloudVaultSettingsSafely(
+                                        current = UserSettings(hasLocalAccount = true),
+                                        cloud = pulled.settings ?: CloudVaultSettings(),
+                                        overwritePreferences = true,
+                                        cloudAssets = pulled.assets,
+                                        cloudSmsSync = pulled.smsSync,
+                                        cloudSecrets = pulled.secrets
+                                    )
+                                    finalSettingsForPush = CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                        cloud = cloudBase,
+                                        localPending = effectiveSettings
+                                    )
+                                    if (finalAvatar.isBlank()) {
+                                        finalAvatar = pulled.secrets?.avatarBase64.orEmpty()
+                                    }
+                                    val mergedTxKeys = HashSet<String>()
+                                    val combinedTx = mutableListOf<TransactionEntity>()
+                                    for (ctx in pulled.transactions) {
+                                        val txType = runCatching { TransactionType.valueOf(ctx.type) }.getOrNull() ?: continue
+                                        if (!ctx.amount.isFinite() || ctx.amount < 0.0) continue
+                                        val entity = TransactionEntity(
+                                            id = ctx.id.removePrefix("tx_").toLongOrNull() ?: 0L,
+                                            type = txType,
+                                            amount = ctx.amount,
+                                            category = ctx.category.ifBlank { "other" },
+                                            title = ctx.title.ifBlank { ctx.category.ifBlank { "Transaction" } },
+                                            note = ctx.note,
+                                            dateMillis = ctx.dateMillis.coerceAtLeast(0L),
+                                            isSalaryCredit = ctx.salaryCredit,
+                                            isPaidFromSavings = ctx.paidFromSavings
+                                        )
+                                        mergedTxKeys.add(buildTransactionDedupeKey(entity.type.name, entity.amount, entity.category, entity.title, entity.dateMillis))
+                                        combinedTx.add(entity)
+                                    }
+                                    for (ltx in txList) {
+                                        val key = buildTransactionDedupeKey(ltx.type.name, ltx.amount, ltx.category, ltx.title, ltx.dateMillis)
+                                        if (mergedTxKeys.add(key)) {
+                                            combinedTx.add(ltx.copy(id = 0L))
+                                        }
+                                    }
+                                    finalTx = combinedTx
+
+                                    val mergedDebtKeys = HashSet<String>()
+                                    val combinedDebts = mutableListOf<DebtEntity>()
+                                    for (cd in pulled.debts) {
+                                        val dType = runCatching { DebtType.valueOf(cd.type) }.getOrNull() ?: continue
+                                        if (!cd.amount.isFinite() || cd.amount < 0.0) continue
+                                        val entity = DebtEntity(
+                                            id = cd.id.removePrefix("debt_").toLongOrNull() ?: 0L,
+                                            type = dType,
+                                            personName = cd.personName.trim().ifBlank { "Contact" },
+                                            amount = cd.amount,
+                                            note = cd.note,
+                                            dueDateMillis = cd.dueDateMillis.coerceAtLeast(0L),
+                                            autoPayOnDueDate = cd.autoPayOnDueDate,
+                                            isPaid = cd.paid,
+                                            paidDateMillis = cd.paidDateMillis,
+                                            createdDateMillis = cd.createdDateMillis.coerceAtLeast(0L),
+                                            isRecurringMonthlyInstallment = cd.recurringMonthlyInstallment,
+                                            monthlyInstallmentAmount = cd.monthlyInstallmentAmount.coerceAtLeast(0.0),
+                                            installmentDayOfMonth = cd.installmentDayOfMonth.coerceIn(1, 31),
+                                            remainingAmount = cd.remainingAmount.coerceAtLeast(0.0),
+                                            lastInstallmentCreditedMonth = cd.lastInstallmentCreditedMonth
+                                        )
+                                        mergedDebtKeys.add(buildDebtDedupeKey(entity.type.name, entity.personName, entity.amount, entity.createdDateMillis))
+                                        combinedDebts.add(entity)
+                                    }
+                                    for (ld in debtList) {
+                                        val key = buildDebtDedupeKey(ld.type.name, ld.personName, ld.amount, ld.createdDateMillis)
+                                        if (mergedDebtKeys.add(key)) {
+                                            combinedDebts.add(ld.copy(id = 0L))
+                                        }
+                                    }
+                                    finalDebts = combinedDebts
+                                    finalSms = (pulled.archivedSms + smsList).distinctBy { it.id }
+                                }
+                            }
+
+                            val pushOutcome = withTimeoutOrNull(12_000L) {
+                                runCatching {
+                                    repo.pushVaultToCloud(
+                                        user = activeUser,
+                                        settings = finalSettingsForPush,
+                                        transactions = finalTx,
+                                        debts = finalDebts,
+                                        archivedSms = finalSms,
+                                        avatarBase64 = finalAvatar,
+                                        syncSettings = true,
+                                        syncTransactions = tChanged || finalTx.isNotEmpty(),
+                                        syncDebts = dChanged || finalDebts.isNotEmpty(),
+                                        syncSecrets = true,
+                                        syncArchivedSms = sSmsChanged || finalSms.isNotEmpty()
+                                    )
+                                }.getOrNull()
+                            }
+                            if (pushOutcome != null && pushOutcome.isSuccess) {
+                                pushSucceededOrNotNeeded = true
+                                CloudPendingSyncCache.clear(appCtx, activeUser.uid)
                             }
                         }
                     }
@@ -4017,8 +4237,16 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         _googleAuthState.value = GoogleAuthUiState.SignedOut
                         viewModelScope.launch {
                             _toastEvent.emit(
-                                if (isAr) "تم تسجيل الخروج بالكامل ومحو الجلسة من الجهاز • بياناتك محفوظة في السحابة فقط"
-                                else "Signed out & cleared session from device • Data stays safely in Cloud only"
+                                when {
+                                    pushSucceededOrNotNeeded && isAr ->
+                                        "تم تسجيل الخروج بالكامل ومحو الجلسة من الجهاز • بياناتك محفوظة في السحابة فقط"
+                                    pushSucceededOrNotNeeded ->
+                                        "Signed out & cleared session from device • Data stays safely in Cloud only"
+                                    isAr ->
+                                        "تم تسجيل الخروج • بقي تعديل غير متزامن محفوظاً مشفراً لهذا الحساب وسيُرفع عند عودة الاتصال"
+                                    else ->
+                                        "Signed out • Unsynced edits were encrypted for this account and will upload on next sign-in"
+                                }
                             )
                         }
                     }
@@ -4029,10 +4257,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun restoreCloudSessionOnLaunch(user: FirebaseUser) {
         val repo = cloudRepository ?: return
+        val appCtx = getApplication<Application>()
         val isAr = settings.value.language == "ar"
         _cloudSyncState.value = CloudSyncUiState.Syncing
 
-        val prePullSettingsHash = computeCloudSyncedSettingsFingerprint(settings.value)
+        val pendingCached = withContext(Dispatchers.IO) {
+            CloudPendingSyncCache.loadPending(appCtx, user.uid)
+        }
+        val prePullSnapshot = pendingCached?.let {
+            CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it)
+        } ?: settings.value
+        val prePullSettingsHash = computeCloudSyncedSettingsFingerprint(prePullSnapshot)
+
         val pullResult = withContext(Dispatchers.IO) {
             cloudSyncPushMutex.withLock {
                 repo.pullVaultFromCloud()
@@ -4041,13 +4277,32 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         pullResult.onSuccess { pulled ->
             val currentSettings = settings.value
             val userEditedDuringPull = computeCloudSyncedSettingsFingerprint(currentSettings) != prePullSettingsHash
+            val localToPreserve = if (userEditedDuringPull) {
+                pendingCached?.let { CloudPendingSyncCache.mergeCloudAndLocalSettings(it, currentSettings) }
+                    ?: currentSettings
+            } else {
+                pendingCached
+            }
+            val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null || userEditedDuringPull
+
             if (pulled.hasExistingCloudData()) {
-                replaceActiveRealmWithCloudPull(
+                applyPulledVaultWithOptionalMerge(
                     uid = user.uid,
                     pulled = pulled,
-                    forceApplySettings = !userEditedDuringPull
+                    preserveLocalOfflineEdits = hadOfflineEdits,
+                    pendingLocalSnapshot = localToPreserve
                 )
             } else {
+                if (localToPreserve != null) {
+                    isApplyingCloudPull = true
+                    try {
+                        prefsManager.updateSettings { current ->
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, localToPreserve)
+                        }
+                    } finally {
+                        isApplyingCloudPull = false
+                    }
+                }
                 activateGoogleConnectedAccount(user)
             }
             initialCloudHandshakeDoneForUid = user.uid
@@ -4062,8 +4317,14 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 debtCount = debtCount
             )
             startCloudProfileListener(user.uid)
-            if (userEditedDuringPull) {
+            if (hadOfflineEdits) {
+                hasLocalCloudSettingEdits = true
                 flushPendingCloudChangesAsync()
+            } else {
+                hasLocalCloudSettingEdits = false
+                withContext(Dispatchers.IO) {
+                    CloudPendingSyncCache.clear(appCtx, user.uid)
+                }
             }
         }.onFailure { err ->
             needsInitialCloudPullBeforePushForUid = user.uid
@@ -4082,11 +4343,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         showFeedback: Boolean,
         registrationFirstName: String? = null,
         registrationLastName: String? = null,
-        registrationUsername: String? = null
+        registrationUsername: String? = null,
+        guestMigration: GuestMigrationPayload? = null
     ) {
         val repo = cloudRepository ?: return
+        val appCtx = getApplication<Application>()
         val isAr = settings.value.language == "ar"
         _cloudSyncState.value = CloudSyncUiState.Syncing
+
+        val pendingCached = withContext(Dispatchers.IO) {
+            CloudPendingSyncCache.loadPending(appCtx, user.uid)
+        }
 
         fun applyDefaultProfileFields() {
             if (!registrationUsername.isNullOrBlank()) {
@@ -4101,12 +4368,62 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
+        suspend fun insertExtraGuestRecords(migration: GuestMigrationPayload?) {
+            if (migration == null) return
+            if (migration.transactions.isEmpty() && migration.debts.isEmpty() && migration.archivedSms.isEmpty()) return
+            withContext(Dispatchers.IO) {
+                val db = activeDatabase()
+                val daoRef = activeDao()
+                val existingTxKeys = daoRef.getAllTransactionsList().map {
+                    buildTransactionDedupeKey(it.type.name, it.amount, it.category, it.title, it.dateMillis)
+                }.toHashSet()
+                val toInsertTx = migration.transactions.filter { tx ->
+                    existingTxKeys.add(buildTransactionDedupeKey(tx.type.name, tx.amount, tx.category, tx.title, tx.dateMillis))
+                }.map { it.copy(id = 0L) }
+
+                val existingDebtKeys = daoRef.getAllDebtsList().map {
+                    buildDebtDedupeKey(it.type.name, it.personName, it.amount, it.createdDateMillis)
+                }.toHashSet()
+                val toInsertDebts = migration.debts.filter { debt ->
+                    existingDebtKeys.add(buildDebtDedupeKey(debt.type.name, debt.personName, debt.amount, debt.createdDateMillis))
+                }.map { it.copy(id = 0L) }
+
+                db.withTransaction {
+                    if (toInsertTx.isNotEmpty()) daoRef.insertTransactions(toInsertTx)
+                    if (toInsertDebts.isNotEmpty()) daoRef.insertDebts(toInsertDebts)
+                    if (migration.archivedSms.isNotEmpty()) daoRef.insertArchivedSmsIfMissing(migration.archivedSms)
+                }
+            }
+        }
+
+        val combinedLocalForMerge: UserSettings? = when {
+            guestMigration != null && pendingCached != null ->
+                CloudPendingSyncCache.mergeCloudAndLocalSettings(guestMigration.settings, pendingCached)
+            guestMigration != null -> guestMigration.settings
+            else -> pendingCached
+        }
+
         cloudSyncPushMutex.withLock {
             val pullResult = withContext(Dispatchers.IO) {
                 repo.pullVaultFromCloud()
             }
             pullResult.onFailure { err ->
                 applyDefaultProfileFields()
+                if (combinedLocalForMerge != null) {
+                    isApplyingCloudPull = true
+                    try {
+                        prefsManager.updateSettings { current ->
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, combinedLocalForMerge)
+                        }
+                    } finally {
+                        isApplyingCloudPull = false
+                    }
+                    hasLocalCloudSettingEdits = true
+                    withContext(Dispatchers.IO) {
+                        CloudPendingSyncCache.savePending(appCtx, user.uid, settings.value)
+                    }
+                }
+                insertExtraGuestRecords(guestMigration)
                 needsInitialCloudPullBeforePushForUid = user.uid
                 val msg = friendlyCloudErrorMessage(err, isAr)
                 _cloudSyncState.value = CloudSyncUiState.Error(msg)
@@ -4121,14 +4438,72 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
             val pulled = pullResult.getOrNull() ?: return@withLock
             if (pulled.hasExistingCloudData()) {
-                val (restoredTxCount, restoredDebtCount) = replaceActiveRealmWithCloudPull(
+                var (restoredTxCount, restoredDebtCount) = applyPulledVaultWithOptionalMerge(
                     uid = user.uid,
                     pulled = pulled,
-                    forceApplySettings = true
+                    preserveLocalOfflineEdits = combinedLocalForMerge != null,
+                    pendingLocalSnapshot = combinedLocalForMerge
                 )
                 if (pulled.settings == null) {
                     applyDefaultProfileFields()
                 }
+                if (guestMigration != null) {
+                    insertExtraGuestRecords(guestMigration)
+                    val (updatedTxCount, updatedDebtCount) = withContext(Dispatchers.IO) {
+                        activeDao().getAllTransactionsList().size to activeDao().getAllDebtsList().size
+                    }
+                    restoredTxCount = updatedTxCount
+                    restoredDebtCount = updatedDebtCount
+                }
+                initialCloudHandshakeDoneForUid = user.uid
+                needsInitialCloudPullBeforePushForUid = null
+
+                val hasExtraLocalDataToPush = guestMigration != null || pendingCached != null
+                if (hasExtraLocalDataToPush) {
+                    val latestSettings = settings.value
+                    withContext(Dispatchers.IO) {
+                        CloudPendingSyncCache.savePending(appCtx, user.uid, latestSettings)
+                    }
+                    val (txList, debtList, smsList) = withContext(Dispatchers.IO) {
+                        Triple(
+                            activeDao().getAllTransactionsList(),
+                            activeDao().getAllDebtsList(),
+                            activeDao().getAllArchivedAlgPosteSmsList()
+                        )
+                    }
+                    val avatarB64 = withContext(Dispatchers.IO) { encodeAvatarFileToBase64(latestSettings.profileAvatarPath) }
+                    val pushMergedRes = withContext(Dispatchers.IO) {
+                        repo.pushVaultToCloud(
+                            user = user,
+                            settings = latestSettings,
+                            transactions = txList,
+                            debts = debtList,
+                            archivedSms = smsList,
+                            avatarBase64 = avatarB64,
+                            syncSettings = true,
+                            syncTransactions = txList.isNotEmpty(),
+                            syncDebts = debtList.isNotEmpty(),
+                            syncSecrets = true,
+                            syncArchivedSms = smsList.isNotEmpty()
+                        )
+                    }
+                    pushMergedRes.onSuccess { summary ->
+                        hasLocalCloudSettingEdits = false
+                        withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
+                        lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
+                        lastSyncedTxHash = txList.hashCode()
+                        lastSyncedDebtHash = debtList.hashCode()
+                        lastSyncedArchivedSmsHash = smsList.hashCode()
+                        lastSyncedAvatarBase64 = avatarB64
+                        recordLastCloudSyncMillis(summary.syncedAtMillis)
+                    }.onFailure {
+                        hasLocalCloudSettingEdits = true
+                    }
+                } else {
+                    hasLocalCloudSettingEdits = false
+                    withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
+                }
+
                 val resolvedDisplayName = listOf(settings.value.firstName, settings.value.lastName)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
@@ -4142,8 +4517,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         uid = user.uid
                     )
                 }
-                initialCloudHandshakeDoneForUid = user.uid
-                needsInitialCloudPullBeforePushForUid = null
                 val now = System.currentTimeMillis()
                 recordLastCloudSyncMillis(now)
                 _cloudSyncState.value = CloudSyncUiState.Success(
@@ -4160,13 +4533,32 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 return@withLock
             }
 
-            // Brand-new Cloud account with no remote vault yet -> apply profile defaults and push initial clean Cloud state ONLY
+            // Brand-new Cloud account with no remote vault yet -> apply profile defaults + migrate any Guest/pending data cleanly
+            clearCloudSessionInMemoryStorage(appCtx)
             applyDefaultProfileFields()
+            if (combinedLocalForMerge != null) {
+                isApplyingCloudPull = true
+                try {
+                    prefsManager.updateSettings { current ->
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, combinedLocalForMerge)
+                    }
+                } finally {
+                    isApplyingCloudPull = false
+                }
+            }
+            insertExtraGuestRecords(guestMigration)
+
             val latestSettings = settings.value
-            val txList = emptyList<TransactionEntity>()
-            val debtList = emptyList<DebtEntity>()
-            val smsList = emptyList<ArchivedAlgPosteSmsEntity>()
-            clearCloudSessionInMemoryStorage(getApplication())
+            val (txList, debtList, smsList) = withContext(Dispatchers.IO) {
+                Triple(
+                    activeDao().getAllTransactionsList(),
+                    activeDao().getAllDebtsList(),
+                    activeDao().getAllArchivedAlgPosteSmsList()
+                )
+            }
+            withContext(Dispatchers.IO) {
+                CloudPendingSyncCache.savePending(appCtx, user.uid, latestSettings)
+            }
             // Pull confirmed Firestore is empty, so allow future immediate auto-syncs even if initial push fails transiently
             initialCloudHandshakeDoneForUid = user.uid
             needsInitialCloudPullBeforePushForUid = null
@@ -4180,13 +4572,15 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     archivedSms = smsList,
                     avatarBase64 = avatarB64,
                     syncSettings = true,
-                    syncTransactions = false,
-                    syncDebts = false,
+                    syncTransactions = txList.isNotEmpty(),
+                    syncDebts = debtList.isNotEmpty(),
                     syncSecrets = true,
-                    syncArchivedSms = false
+                    syncArchivedSms = smsList.isNotEmpty()
                 )
             }
             pushResult.onSuccess { summary ->
+                hasLocalCloudSettingEdits = false
+                withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                 lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
                 lastSyncedTxHash = txList.hashCode()
                 lastSyncedDebtHash = debtList.hashCode()
@@ -4205,6 +4599,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
             }.onFailure { err ->
+                hasLocalCloudSettingEdits = true
                 val msg = friendlyCloudErrorMessage(err, isAr)
                 _cloudSyncState.value = CloudSyncUiState.Error(msg)
                 if (showFeedback) {
@@ -4220,6 +4615,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun syncNowWithCloud(showFeedback: Boolean = true) {
         val user = firebaseAuth?.currentUser
         val repo = cloudRepository
+        val appCtx = getApplication<Application>()
         val isAr = settings.value.language == "ar"
         if (user == null || repo == null || _storageRealm.value != StorageRealm.CLOUD_MEMORY) {
             val msg = if (isAr) "سجّل الدخول بحساب سحابي أولاً للمزامنة" else "Sign in with a Cloud account first to sync"
@@ -4232,7 +4628,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             cloudSyncPushMutex.withLock {
+                val pendingCached = withContext(Dispatchers.IO) {
+                    CloudPendingSyncCache.loadPending(appCtx, user.uid)
+                }
                 if (needsInitialCloudPullBeforePushForUid == user.uid || initialCloudHandshakeDoneForUid != user.uid) {
+                    val dirtySettingsBeforePull = pendingCached?.let {
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it)
+                    } ?: settings.value
+                    val dirtyFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
+                    val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
+                        (lastSyncedSettingsHash != 0L && dirtyFingerprint != lastSyncedSettingsHash)
+
                     val pullRes = withContext(Dispatchers.IO) { repo.pullVaultFromCloud() }
                     pullRes.onFailure { err ->
                         val msg = friendlyCloudErrorMessage(err, isAr)
@@ -4247,10 +4653,33 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     }
                     val pulled = pullRes.getOrNull()
                     if (pulled != null && pulled.hasExistingCloudData()) {
-                        replaceActiveRealmWithCloudPull(uid = user.uid, pulled = pulled, forceApplySettings = false)
+                        applyPulledVaultWithOptionalMerge(
+                            uid = user.uid,
+                            pulled = pulled,
+                            preserveLocalOfflineEdits = hadOfflineEdits,
+                            pendingLocalSnapshot = dirtySettingsBeforePull
+                        )
+                    } else if (pendingCached != null) {
+                        isApplyingCloudPull = true
+                        try {
+                            prefsManager.updateSettings { current ->
+                                CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                            }
+                        } finally {
+                            isApplyingCloudPull = false
+                        }
                     }
                     initialCloudHandshakeDoneForUid = user.uid
                     needsInitialCloudPullBeforePushForUid = null
+                } else if (pendingCached != null) {
+                    isApplyingCloudPull = true
+                    try {
+                        prefsManager.updateSettings { current ->
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached)
+                        }
+                    } finally {
+                        isApplyingCloudPull = false
+                    }
                 }
 
                 _cloudSyncState.value = CloudSyncUiState.Syncing
@@ -4279,6 +4708,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
                 result.onSuccess { summary ->
+                    hasLocalCloudSettingEdits = false
+                    withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                     lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
                     lastSyncedTxHash = txList.hashCode()
                     lastSyncedDebtHash = debtList.hashCode()
@@ -4335,6 +4766,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         pulled = pulled,
                         forceApplySettings = true
                     )
+                    hasLocalCloudSettingEdits = false
+                    withContext(Dispatchers.IO) {
+                        CloudPendingSyncCache.clear(getApplication(), user.uid)
+                    }
                     initialCloudHandshakeDoneForUid = user.uid
                     needsInitialCloudPullBeforePushForUid = null
                     val now = System.currentTimeMillis()
@@ -4405,10 +4840,45 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun applyPulledVaultWithOptionalMerge(
+        uid: String,
+        pulled: CloudPulledVault,
+        preserveLocalOfflineEdits: Boolean,
+        pendingLocalSnapshot: UserSettings?
+    ): Pair<Int, Int> {
+        val localForMerge = if (preserveLocalOfflineEdits) {
+            pendingLocalSnapshot ?: settings.value
+        } else {
+            null
+        }
+        val counts = replaceActiveRealmWithCloudPull(
+            uid = uid,
+            pulled = pulled,
+            forceApplySettings = true,
+            preserveLocalRecords = preserveLocalOfflineEdits
+        )
+        if (localForMerge != null) {
+            isApplyingCloudPull = true
+            try {
+                prefsManager.updateSettings { pulledSettings ->
+                    CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                        cloud = pulledSettings,
+                        localPending = localForMerge
+                    )
+                }
+                hasLocalCloudSettingEdits = true
+            } finally {
+                isApplyingCloudPull = false
+            }
+        }
+        return counts
+    }
+
     private suspend fun replaceActiveRealmWithCloudPull(
         uid: String,
         pulled: CloudPulledVault,
-        forceApplySettings: Boolean = true
+        forceApplySettings: Boolean = true,
+        preserveLocalRecords: Boolean = false
     ): Pair<Int, Int> {
         var restoredTxCount = 0
         var restoredDebtCount = 0
@@ -4418,53 +4888,79 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             val db = activeDatabase()
             val daoRef = activeDao()
 
+            val existingLocalTx = if (preserveLocalRecords) {
+                withContext(Dispatchers.IO) { daoRef.getAllTransactionsList() }
+            } else emptyList()
+            val existingLocalDebts = if (preserveLocalRecords) {
+                withContext(Dispatchers.IO) { daoRef.getAllDebtsList() }
+            } else emptyList()
+            val existingLocalSms = if (preserveLocalRecords) {
+                withContext(Dispatchers.IO) { daoRef.getAllArchivedAlgPosteSmsList() }
+            } else emptyList()
+
             val seenTxIds = HashSet<Long>()
+            val seenTxKeys = HashSet<String>()
             val txEntities = mutableListOf<TransactionEntity>()
             for (cloudTx in pulled.transactions) {
                 val txType = runCatching { TransactionType.valueOf(cloudTx.type) }.getOrNull() ?: continue
                 if (!cloudTx.amount.isFinite() || cloudTx.amount < 0.0) continue
                 val parsedId = cloudTx.id.removePrefix("tx_").toLongOrNull()?.takeIf { it > 0L && seenTxIds.add(it) } ?: 0L
-                txEntities.add(
-                    TransactionEntity(
-                        id = parsedId,
-                        type = txType,
-                        amount = cloudTx.amount,
-                        category = cloudTx.category.ifBlank { "other" },
-                        title = cloudTx.title.ifBlank { cloudTx.category.ifBlank { "Transaction" } },
-                        note = cloudTx.note,
-                        dateMillis = cloudTx.dateMillis.coerceAtLeast(0L),
-                        isSalaryCredit = cloudTx.salaryCredit,
-                        isPaidFromSavings = cloudTx.paidFromSavings
-                    )
+                val entity = TransactionEntity(
+                    id = parsedId,
+                    type = txType,
+                    amount = cloudTx.amount,
+                    category = cloudTx.category.ifBlank { "other" },
+                    title = cloudTx.title.ifBlank { cloudTx.category.ifBlank { "Transaction" } },
+                    note = cloudTx.note,
+                    dateMillis = cloudTx.dateMillis.coerceAtLeast(0L),
+                    isSalaryCredit = cloudTx.salaryCredit,
+                    isPaidFromSavings = cloudTx.paidFromSavings
                 )
+                seenTxKeys.add(buildTransactionDedupeKey(entity.type.name, entity.amount, entity.category, entity.title, entity.dateMillis))
+                txEntities.add(entity)
+            }
+            for (localTx in existingLocalTx) {
+                val key = buildTransactionDedupeKey(localTx.type.name, localTx.amount, localTx.category, localTx.title, localTx.dateMillis)
+                if (seenTxKeys.add(key)) {
+                    txEntities.add(localTx.copy(id = 0L))
+                }
             }
 
             val seenDebtIds = HashSet<Long>()
+            val seenDebtKeys = HashSet<String>()
             val debtEntities = mutableListOf<DebtEntity>()
             for (cloudDebt in pulled.debts) {
                 val debtType = runCatching { DebtType.valueOf(cloudDebt.type) }.getOrNull() ?: continue
                 if (!cloudDebt.amount.isFinite() || cloudDebt.amount < 0.0) continue
                 val parsedId = cloudDebt.id.removePrefix("debt_").toLongOrNull()?.takeIf { it > 0L && seenDebtIds.add(it) } ?: 0L
-                debtEntities.add(
-                    DebtEntity(
-                        id = parsedId,
-                        type = debtType,
-                        personName = cloudDebt.personName.trim().ifBlank { "Contact" },
-                        amount = cloudDebt.amount,
-                        note = cloudDebt.note,
-                        dueDateMillis = cloudDebt.dueDateMillis.coerceAtLeast(0L),
-                        autoPayOnDueDate = cloudDebt.autoPayOnDueDate,
-                        isPaid = cloudDebt.paid,
-                        paidDateMillis = cloudDebt.paidDateMillis,
-                        createdDateMillis = cloudDebt.createdDateMillis.coerceAtLeast(0L),
-                        isRecurringMonthlyInstallment = cloudDebt.recurringMonthlyInstallment,
-                        monthlyInstallmentAmount = cloudDebt.monthlyInstallmentAmount.coerceAtLeast(0.0),
-                        installmentDayOfMonth = cloudDebt.installmentDayOfMonth.coerceIn(1, 31),
-                        remainingAmount = cloudDebt.remainingAmount.coerceAtLeast(0.0),
-                        lastInstallmentCreditedMonth = cloudDebt.lastInstallmentCreditedMonth
-                    )
+                val entity = DebtEntity(
+                    id = parsedId,
+                    type = debtType,
+                    personName = cloudDebt.personName.trim().ifBlank { "Contact" },
+                    amount = cloudDebt.amount,
+                    note = cloudDebt.note,
+                    dueDateMillis = cloudDebt.dueDateMillis.coerceAtLeast(0L),
+                    autoPayOnDueDate = cloudDebt.autoPayOnDueDate,
+                    isPaid = cloudDebt.paid,
+                    paidDateMillis = cloudDebt.paidDateMillis,
+                    createdDateMillis = cloudDebt.createdDateMillis.coerceAtLeast(0L),
+                    isRecurringMonthlyInstallment = cloudDebt.recurringMonthlyInstallment,
+                    monthlyInstallmentAmount = cloudDebt.monthlyInstallmentAmount.coerceAtLeast(0.0),
+                    installmentDayOfMonth = cloudDebt.installmentDayOfMonth.coerceIn(1, 31),
+                    remainingAmount = cloudDebt.remainingAmount.coerceAtLeast(0.0),
+                    lastInstallmentCreditedMonth = cloudDebt.lastInstallmentCreditedMonth
                 )
+                seenDebtKeys.add(buildDebtDedupeKey(entity.type.name, entity.personName, entity.amount, entity.createdDateMillis))
+                debtEntities.add(entity)
             }
+            for (localDebt in existingLocalDebts) {
+                val key = buildDebtDedupeKey(localDebt.type.name, localDebt.personName, localDebt.amount, localDebt.createdDateMillis)
+                if (seenDebtKeys.add(key)) {
+                    debtEntities.add(localDebt.copy(id = 0L))
+                }
+            }
+
+            val combinedSms = (pulled.archivedSms + existingLocalSms).distinctBy { it.id }
 
             withContext(Dispatchers.IO) {
                 db.withTransaction {
@@ -4477,8 +4973,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     if (debtEntities.isNotEmpty()) {
                         daoRef.insertDebts(debtEntities)
                     }
-                    if (pulled.archivedSms.isNotEmpty()) {
-                        daoRef.insertArchivedSmsIfMissing(pulled.archivedSms)
+                    if (combinedSms.isNotEmpty()) {
+                        daoRef.insertArchivedSmsIfMissing(combinedSms)
                     }
                 }
             }
