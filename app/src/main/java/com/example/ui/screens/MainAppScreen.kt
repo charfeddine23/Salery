@@ -1159,6 +1159,9 @@ private fun AuthenticatedVaultContent(
                                     onToggleLuxDesign = { enabled ->
                                         viewModel.setLuxDesignEnabled(enabled)
                                     },
+                                    onToggleLiquidGlassLab = { enabled ->
+                                        viewModel.setLiquidGlassLabEnabled(enabled)
+                                    },
                                     onToggleBreathingGlow = { enabled ->
                                         viewModel.setBreathingGlowEnabled(enabled)
                                     },
@@ -1227,7 +1230,39 @@ private fun AuthenticatedVaultContent(
                                         viewModel.setThemeMode(mode)
                                     }
                                 )
-                                "liquid_glass_demo" -> LiquidGlassDemoScreen()
+                                "liquid_glass_demo" -> LiquidGlassDemoScreen(
+                                    isLabActive = userSettings.liquidGlassLabEnabled,
+                                    onToggleLabActive = { enabled ->
+                                        viewModel.setLiquidGlassLabEnabled(enabled)
+                                    },
+                                    initialCornerRadiusDp = userSettings.liquidGlassCornerRadiusDp,
+                                    initialBlurRadiusDp = userSettings.liquidGlassBlurRadiusDp,
+                                    initialRefractionStrength = userSettings.liquidGlassRefractionStrength,
+                                    initialEdgeFalloff = userSettings.liquidGlassEdgeFalloff,
+                                    initialLensZoom = userSettings.liquidGlassLensZoom,
+                                    initialRefractionCurve = userSettings.liquidGlassRefractionCurve,
+                                    initialChromaticDispersion = userSettings.liquidGlassChromaticDispersion,
+                                    initialSpecularStrength = userSettings.liquidGlassSpecularStrength,
+                                    initialTintAlpha = userSettings.liquidGlassTintAlpha,
+                                    initialAccentGlowAlpha = userSettings.liquidGlassAccentGlowAlpha,
+                                    onOpticsChanged = { c, b, r, ef, lz, rc, cd, sp, ta, ag ->
+                                        viewModel.updateLiquidGlassLabOptics(
+                                            cornerRadiusDp = c,
+                                            blurRadiusDp = b,
+                                            refractionStrength = r,
+                                            edgeFalloff = ef,
+                                            lensZoom = lz,
+                                            refractionCurve = rc,
+                                            chromaticDispersion = cd,
+                                            specularStrength = sp,
+                                            tintAlpha = ta,
+                                            accentGlowAlpha = ag
+                                        )
+                                    },
+                                    onResetOptics = {
+                                        viewModel.resetLiquidGlassLabOptics()
+                                    }
+                                )
                                 "dashboard_details" -> DashboardScreen(
                                     summary = summary,
                                     transactions = transactions,
@@ -2654,12 +2689,20 @@ fun LiquidGlassBottomBar(
         NavigationItem("baridimob_sync", if (isArabic) "الرسائل" else "SMS", Icons.Default.Sms)
     )
 
-    val dockCorner = resolveCornerRadiusOverride(26.dp, visualConfig.cornerStyle)
+    val optics = visualConfig.liquidGlassOptics
+    val dockCorner = resolveCornerRadiusOverride(
+        if (optics.enabled) optics.cornerRadiusDp.dp else 26.dp,
+        visualConfig.cornerStyle
+    )
     val dockItemCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
-    val dockTintAlpha = when (visualConfig.glassIntensity) {
-        "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
-        "SOLID" -> if (colors.isDark) 0.82f else 0.88f
-        else -> if (colors.isDark) 0.56f else 0.72f
+    val dockTintAlpha = if (optics.enabled) {
+        if (colors.isDark) optics.tintAlpha else (optics.tintAlpha + 0.18f).coerceAtMost(0.86f)
+    } else {
+        when (visualConfig.glassIntensity) {
+            "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
+            "SOLID" -> if (colors.isDark) 0.82f else 0.88f
+            else -> if (colors.isDark) 0.56f else 0.72f
+        }
     }
 
     Box(
@@ -2676,13 +2719,22 @@ fun LiquidGlassBottomBar(
                     .widthIn(max = 580.dp)
                     .fillMaxWidth(),
                 cornerRadius = dockCorner,
-                blurRadius = 20.dp,
+                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
                 tintColor = colors.bgStart,
                 tintAlpha = dockTintAlpha,
-                specularStrength = if (colors.isDark) 0.90f else 0.62f,
-                refractionStrength = 12f,
+                specularStrength = if (optics.enabled) {
+                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
+                } else {
+                    if (colors.isDark) 0.90f else 0.62f
+                },
+                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
+                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
+                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
+                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
+                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
                 accentGlowColor = colors.primaryNeon,
-                accentGlowAlpha = 0.16f
+                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
+                enableRuntimeShader = optics.enabled
             ) {
                 Row(
                     modifier = Modifier
@@ -2849,12 +2901,20 @@ fun HubBottomBar(
         NavigationItem("square", if (isArabic) "السكوار" else "Square", Icons.Default.CurrencyExchange)
     )
 
-    val dockCorner = resolveCornerRadiusOverride(26.dp, visualConfig.cornerStyle)
+    val optics = visualConfig.liquidGlassOptics
+    val dockCorner = resolveCornerRadiusOverride(
+        if (optics.enabled) optics.cornerRadiusDp.dp else 26.dp,
+        visualConfig.cornerStyle
+    )
     val dockItemCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
-    val dockTintAlpha = when (visualConfig.glassIntensity) {
-        "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
-        "SOLID" -> if (colors.isDark) 0.82f else 0.88f
-        else -> if (colors.isDark) 0.56f else 0.72f
+    val dockTintAlpha = if (optics.enabled) {
+        if (colors.isDark) optics.tintAlpha else (optics.tintAlpha + 0.18f).coerceAtMost(0.86f)
+    } else {
+        when (visualConfig.glassIntensity) {
+            "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
+            "SOLID" -> if (colors.isDark) 0.82f else 0.88f
+            else -> if (colors.isDark) 0.56f else 0.72f
+        }
     }
 
     val dockRow: @Composable (Modifier) -> Unit = { rowModifier ->
@@ -2924,13 +2984,22 @@ fun HubBottomBar(
                     .fillMaxWidth()
                     .testTag("hub_bottom_banner"),
                 cornerRadius = dockCorner,
-                blurRadius = 20.dp,
+                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
                 tintColor = colors.bgStart,
                 tintAlpha = dockTintAlpha,
-                specularStrength = if (colors.isDark) 0.90f else 0.62f,
-                refractionStrength = 12f,
+                specularStrength = if (optics.enabled) {
+                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
+                } else {
+                    if (colors.isDark) 0.90f else 0.62f
+                },
+                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
+                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
+                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
+                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
+                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
                 accentGlowColor = colors.primaryNeon,
-                accentGlowAlpha = 0.16f
+                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
+                enableRuntimeShader = optics.enabled
             ) {
                 dockRow(Modifier)
             }

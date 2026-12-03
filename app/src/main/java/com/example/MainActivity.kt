@@ -23,6 +23,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.screens.MainAppScreen
+import com.example.ui.theme.LiquidGlassOpticsConfig
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.VaultixTheme
 import com.example.viewmodel.VaultixViewModel
@@ -64,7 +65,20 @@ class MainActivity : FragmentActivity() {
                 tabularNumbersEnabled = userSettings.tabularNumbersEnabled,
                 layoutDensity = userSettings.layoutDensity,
                 reduceMotionEnabled = userSettings.reduceMotionEnabled,
-                hapticFeedbackEnabled = userSettings.hapticFeedbackEnabled
+                hapticFeedbackEnabled = userSettings.hapticFeedbackEnabled,
+                liquidGlassOptics = LiquidGlassOpticsConfig(
+                    enabled = userSettings.liquidGlassLabEnabled,
+                    cornerRadiusDp = userSettings.liquidGlassCornerRadiusDp,
+                    blurRadiusDp = userSettings.liquidGlassBlurRadiusDp,
+                    refractionStrength = userSettings.liquidGlassRefractionStrength,
+                    edgeFalloff = userSettings.liquidGlassEdgeFalloff,
+                    lensZoom = userSettings.liquidGlassLensZoom,
+                    refractionCurve = userSettings.liquidGlassRefractionCurve,
+                    chromaticDispersion = userSettings.liquidGlassChromaticDispersion,
+                    specularStrength = userSettings.liquidGlassSpecularStrength,
+                    tintAlpha = userSettings.liquidGlassTintAlpha,
+                    accentGlowAlpha = userSettings.liquidGlassAccentGlowAlpha
+                )
             ) {
                 val activeGlassColors = LiquidGlassTheme.colors
                 val useLightSystemBarIcons = activeGlassColors.bgStart.luminance() >= 0.5f

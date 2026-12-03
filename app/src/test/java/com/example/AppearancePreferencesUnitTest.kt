@@ -35,6 +35,17 @@ class AppearancePreferencesUnitTest {
         assertFalse(defaults.reduceMotionEnabled)
         assertTrue(defaults.hapticFeedbackEnabled)
         assertFalse(defaults.stealthOnLaunch)
+        assertFalse(defaults.liquidGlassLabEnabled)
+        assertEquals(26f, defaults.liquidGlassCornerRadiusDp, 0.0001f)
+        assertEquals(22f, defaults.liquidGlassBlurRadiusDp, 0.0001f)
+        assertEquals(16f, defaults.liquidGlassRefractionStrength, 0.0001f)
+        assertEquals(0.28f, defaults.liquidGlassEdgeFalloff, 0.0001f)
+        assertEquals(1.04f, defaults.liquidGlassLensZoom, 0.0001f)
+        assertEquals(2.2f, defaults.liquidGlassRefractionCurve, 0.0001f)
+        assertEquals(0.08f, defaults.liquidGlassChromaticDispersion, 0.0001f)
+        assertEquals(0.85f, defaults.liquidGlassSpecularStrength, 0.0001f)
+        assertEquals(0.40f, defaults.liquidGlassTintAlpha, 0.0001f)
+        assertEquals(0.24f, defaults.liquidGlassAccentGlowAlpha, 0.0001f)
     }
 
     @Test
@@ -177,5 +188,55 @@ class AppearancePreferencesUnitTest {
         )
         assertNull(legacyPayload.luxDesignEnabled)
         assertNull(legacyPayload.glassIntensity)
+        assertNull(legacyPayload.liquidGlassLabEnabled)
+    }
+
+    @Test
+    fun backupPayload_preservesLiquidGlassLabOpticsAndConfigDefaults() {
+        val opticsConfig = com.example.ui.theme.LiquidGlassOpticsConfig()
+        assertFalse(opticsConfig.enabled)
+        assertEquals(26f, opticsConfig.cornerRadiusDp, 0.0001f)
+        assertEquals(22f, opticsConfig.blurRadiusDp, 0.0001f)
+        assertEquals(16f, opticsConfig.refractionStrength, 0.0001f)
+        assertEquals(0.28f, opticsConfig.edgeFalloff, 0.0001f)
+        assertEquals(1.04f, opticsConfig.lensZoom, 0.0001f)
+        assertEquals(2.2f, opticsConfig.refractionCurve, 0.0001f)
+        assertEquals(0.08f, opticsConfig.chromaticDispersion, 0.0001f)
+        assertEquals(0.85f, opticsConfig.specularStrength, 0.0001f)
+        assertEquals(0.40f, opticsConfig.tintAlpha, 0.0001f)
+        assertEquals(0.24f, opticsConfig.accentGlowAlpha, 0.0001f)
+
+        val payload = BackupPayload(
+            exportTimestamp = 1700000000000L,
+            appVersion = "1.0.5",
+            developer = "Test",
+            transactions = emptyList(),
+            debts = emptyList(),
+            salaryAmount = 85000.0,
+            salaryPayday = 25,
+            salaryEmployer = "Enterprise",
+            liquidGlassLabEnabled = true,
+            liquidGlassCornerRadiusDp = 30f,
+            liquidGlassBlurRadiusDp = 28f,
+            liquidGlassRefractionStrength = 21f,
+            liquidGlassEdgeFalloff = 0.35f,
+            liquidGlassLensZoom = 1.08f,
+            liquidGlassRefractionCurve = 2.8f,
+            liquidGlassChromaticDispersion = 0.14f,
+            liquidGlassSpecularStrength = 1.1f,
+            liquidGlassTintAlpha = 0.48f,
+            liquidGlassAccentGlowAlpha = 0.32f
+        )
+        assertEquals(true, payload.liquidGlassLabEnabled)
+        assertEquals(30f, payload.liquidGlassCornerRadiusDp ?: -1f, 0.01f)
+        assertEquals(28f, payload.liquidGlassBlurRadiusDp ?: -1f, 0.01f)
+        assertEquals(21f, payload.liquidGlassRefractionStrength ?: -1f, 0.01f)
+        assertEquals(0.35f, payload.liquidGlassEdgeFalloff ?: -1f, 0.005f)
+        assertEquals(1.08f, payload.liquidGlassLensZoom ?: -1f, 0.005f)
+        assertEquals(2.8f, payload.liquidGlassRefractionCurve ?: -1f, 0.01f)
+        assertEquals(0.14f, payload.liquidGlassChromaticDispersion ?: -1f, 0.005f)
+        assertEquals(1.1f, payload.liquidGlassSpecularStrength ?: -1f, 0.01f)
+        assertEquals(0.48f, payload.liquidGlassTintAlpha ?: -1f, 0.005f)
+        assertEquals(0.32f, payload.liquidGlassAccentGlowAlpha ?: -1f, 0.005f)
     }
 }

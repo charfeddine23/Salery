@@ -259,8 +259,13 @@ fun SidebarDrawer(
                     icon = Icons.Default.Palette,
                     title = if (isArabic) "المظهر (Appearance)" else "Appearance",
                     iconTint = colors.secondaryNeon,
-                    isSelected = selectedRoute == "settings_appearance" || selectedRoute == "theme_engine",
-                    badgeText = if (userSettings.luxDesignEnabled) "LUX" else null,
+                    isSelected = selectedRoute == "settings_appearance" || selectedRoute == "theme_engine" || selectedRoute == "liquid_glass_demo",
+                    badgeText = when {
+                        userSettings.luxDesignEnabled && userSettings.liquidGlassLabEnabled -> "LUX • LAB"
+                        userSettings.luxDesignEnabled -> "LUX"
+                        userSettings.liquidGlassLabEnabled -> "GLASS"
+                        else -> null
+                    },
                     testTag = "settings_category_appearance",
                     onClick = { onNavigate("settings_appearance") }
                 )

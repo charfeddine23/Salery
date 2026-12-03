@@ -414,7 +414,9 @@ fun GlassCard(
             content = content
         )
     } else {
-        val useLiquidOptics = colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
+        val optics = visualConfig.liquidGlassOptics
+        val useLiquidOptics = optics.enabled ||
+            colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
             colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
         Box(
             modifier = modifier
@@ -426,7 +428,13 @@ fun GlassCard(
                             val strokePx = effectiveBorderWidth.toPx().coerceAtLeast(1f)
                             val innerStrokePx = (strokePx * 0.72f).coerceAtLeast(0.75f)
                             val rPx = effectiveCornerRadius.toPx()
-                            val specularBoost = if (colors.isDark) 1f else 0.65f
+                            val labSpecularRatio = if (optics.enabled) {
+                                (optics.specularStrength / 0.85f).coerceIn(0.35f, 1.65f)
+                            } else {
+                                1f
+                            }
+                            val labGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0f
+                            val specularBoost = (if (colors.isDark) 1f else 0.65f) * labSpecularRatio
 
                             val depthBodyBrush = Brush.verticalGradient(
                                 colorStops = arrayOf(
@@ -435,20 +443,38 @@ fun GlassCard(
                                     1.00f to backgroundColor.copy(alpha = (backgroundColor.alpha * 1.12f).coerceIn(0.08f, 0.96f))
                                 )
                             )
+                            val topCausticAlpha = if (colors.isDark) {
+                                (0.11f * labSpecularRatio).coerceAtMost(0.24f)
+                            } else {
+                                (0.34f * labSpecularRatio).coerceAtMost(0.48f)
+                            }
                             val topCausticBrush = Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = if (colors.isDark) 0.11f else 0.34f),
-                                    0.22f to Color.White.copy(alpha = if (colors.isDark) 0.03f else 0.10f),
+                                    0.00f to Color.White.copy(alpha = topCausticAlpha),
+                                    0.22f to Color.White.copy(alpha = if (colors.isDark) 0.03f * labSpecularRatio else 0.10f),
                                     0.50f to Color.Transparent
                                 )
                             )
+                            val accentCatchBrush = if (labGlowAlpha > 0.01f) {
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        colors.primaryNeon.copy(alpha = (labGlowAlpha * 0.36f).coerceAtMost(0.20f)),
+                                        colors.secondaryNeon.copy(alpha = (labGlowAlpha * 0.16f).coerceAtMost(0.10f)),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.18f, size.height * 0.12f),
+                                    radius = maxOf(size.width, size.height).coerceAtLeast(120f) * 0.72f
+                                )
+                            } else {
+                                null
+                            }
                             val directionalSpecularBrush = Brush.linearGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = (0.48f * specularBoost).coerceAtMost(0.85f)),
-                                    0.20f to borderColor.copy(alpha = 0.78f),
-                                    0.52f to borderColor.copy(alpha = 0.18f),
-                                    0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM) colors.secondaryNeon else borderColor)
-                                        .copy(alpha = 0.34f),
+                                    0.00f to Color.White.copy(alpha = (0.48f * specularBoost).coerceAtMost(0.92f)),
+                                    0.20f to borderColor.copy(alpha = (0.78f * labSpecularRatio).coerceAtMost(0.95f)),
+                                    0.52f to borderColor.copy(alpha = if (optics.enabled) 0.24f else 0.18f),
+                                    0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) colors.secondaryNeon else borderColor)
+                                        .copy(alpha = if (optics.enabled) 0.42f else 0.34f),
                                     1.00f to borderColor.copy(alpha = 0.56f)
                                 ),
                                 start = Offset.Zero,
@@ -456,7 +482,7 @@ fun GlassCard(
                             )
                             val innerBevelBrush = Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = if (colors.isDark) 0.16f else 0.42f),
+                                    Color.White.copy(alpha = ((if (colors.isDark) 0.16f else 0.42f) * labSpecularRatio).coerceAtMost(0.55f)),
                                     Color.Transparent,
                                     Color.Black.copy(alpha = if (colors.isDark) 0.18f else 0.04f)
                                 ),
@@ -468,6 +494,9 @@ fun GlassCard(
                                 val halfStroke = strokePx * 0.5f
                                 val inset = strokePx + innerStrokePx * 0.5f
                                 drawRect(brush = depthBodyBrush)
+                                if (accentCatchBrush != null) {
+                                    drawRect(brush = accentCatchBrush)
+                                }
                                 drawRect(brush = topCausticBrush)
                                 if (size.width > inset * 2f && size.height > inset * 2f) {
                                     drawRoundRect(

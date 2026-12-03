@@ -314,6 +314,17 @@ internal fun applyCloudVaultSettingsSafely(
         reduceMotionEnabled = cloud.reduceMotionEnabled,
         hapticFeedbackEnabled = cloud.hapticFeedbackEnabled,
         stealthOnLaunch = cloud.stealthOnLaunch,
+        liquidGlassLabEnabled = cloud.liquidGlassLabEnabled,
+        liquidGlassCornerRadiusDp = cloud.liquidGlassCornerRadiusDp.takeIf { it.isFinite() }?.toFloat()?.coerceIn(8f, 36f) ?: current.liquidGlassCornerRadiusDp,
+        liquidGlassBlurRadiusDp = cloud.liquidGlassBlurRadiusDp.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 34f) ?: current.liquidGlassBlurRadiusDp,
+        liquidGlassRefractionStrength = cloud.liquidGlassRefractionStrength.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 28f) ?: current.liquidGlassRefractionStrength,
+        liquidGlassEdgeFalloff = cloud.liquidGlassEdgeFalloff.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.10f, 0.60f) ?: current.liquidGlassEdgeFalloff,
+        liquidGlassLensZoom = cloud.liquidGlassLensZoom.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.90f, 1.15f) ?: current.liquidGlassLensZoom,
+        liquidGlassRefractionCurve = cloud.liquidGlassRefractionCurve.takeIf { it.isFinite() }?.toFloat()?.coerceIn(1.0f, 4.0f) ?: current.liquidGlassRefractionCurve,
+        liquidGlassChromaticDispersion = cloud.liquidGlassChromaticDispersion.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.0f, 0.30f) ?: current.liquidGlassChromaticDispersion,
+        liquidGlassSpecularStrength = cloud.liquidGlassSpecularStrength.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 1.4f) ?: current.liquidGlassSpecularStrength,
+        liquidGlassTintAlpha = cloud.liquidGlassTintAlpha.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0.12f, 0.78f) ?: current.liquidGlassTintAlpha,
+        liquidGlassAccentGlowAlpha = cloud.liquidGlassAccentGlowAlpha.takeIf { it.isFinite() }?.toFloat()?.coerceIn(0f, 0.50f) ?: current.liquidGlassAccentGlowAlpha,
         lastBackupTimestamp = if (cloud.lastBackupTimestamp > 0L) cloud.lastBackupTimestamp else current.lastBackupTimestamp,
         classicCardNumber = cloudSecrets?.classicCardNumber ?: current.classicCardNumber,
         classicCardCvc = cloudSecrets?.classicCardCvc ?: current.classicCardCvc,
@@ -366,6 +377,17 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.reduceMotionEnabled)
     mix(s.hapticFeedbackEnabled)
     mix(s.stealthOnLaunch)
+    mix(s.liquidGlassLabEnabled)
+    mix(s.liquidGlassCornerRadiusDp)
+    mix(s.liquidGlassBlurRadiusDp)
+    mix(s.liquidGlassRefractionStrength)
+    mix(s.liquidGlassEdgeFalloff)
+    mix(s.liquidGlassLensZoom)
+    mix(s.liquidGlassRefractionCurve)
+    mix(s.liquidGlassChromaticDispersion)
+    mix(s.liquidGlassSpecularStrength)
+    mix(s.liquidGlassTintAlpha)
+    mix(s.liquidGlassAccentGlowAlpha)
     mix(s.vaultKeysJson)
     mix(s.ccpAccountsJson)
     mix(s.visaCardProvider)
@@ -1966,6 +1988,55 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         prefsManager.updateSettings { it.copy(stealthOnLaunch = enabled) }
     }
 
+    fun setLiquidGlassLabEnabled(enabled: Boolean) {
+        prefsManager.updateSettings { it.copy(liquidGlassLabEnabled = enabled) }
+    }
+
+    fun updateLiquidGlassLabOptics(
+        cornerRadiusDp: Float? = null,
+        blurRadiusDp: Float? = null,
+        refractionStrength: Float? = null,
+        edgeFalloff: Float? = null,
+        lensZoom: Float? = null,
+        refractionCurve: Float? = null,
+        chromaticDispersion: Float? = null,
+        specularStrength: Float? = null,
+        tintAlpha: Float? = null,
+        accentGlowAlpha: Float? = null
+    ) {
+        prefsManager.updateSettings { cur ->
+            cur.copy(
+                liquidGlassCornerRadiusDp = (cornerRadiusDp ?: cur.liquidGlassCornerRadiusDp).coerceIn(8f, 36f),
+                liquidGlassBlurRadiusDp = (blurRadiusDp ?: cur.liquidGlassBlurRadiusDp).coerceIn(0f, 34f),
+                liquidGlassRefractionStrength = (refractionStrength ?: cur.liquidGlassRefractionStrength).coerceIn(0f, 28f),
+                liquidGlassEdgeFalloff = (edgeFalloff ?: cur.liquidGlassEdgeFalloff).coerceIn(0.10f, 0.60f),
+                liquidGlassLensZoom = (lensZoom ?: cur.liquidGlassLensZoom).coerceIn(0.90f, 1.15f),
+                liquidGlassRefractionCurve = (refractionCurve ?: cur.liquidGlassRefractionCurve).coerceIn(1.0f, 4.0f),
+                liquidGlassChromaticDispersion = (chromaticDispersion ?: cur.liquidGlassChromaticDispersion).coerceIn(0.0f, 0.30f),
+                liquidGlassSpecularStrength = (specularStrength ?: cur.liquidGlassSpecularStrength).coerceIn(0f, 1.4f),
+                liquidGlassTintAlpha = (tintAlpha ?: cur.liquidGlassTintAlpha).coerceIn(0.12f, 0.78f),
+                liquidGlassAccentGlowAlpha = (accentGlowAlpha ?: cur.liquidGlassAccentGlowAlpha).coerceIn(0f, 0.50f)
+            )
+        }
+    }
+
+    fun resetLiquidGlassLabOptics() {
+        prefsManager.updateSettings {
+            it.copy(
+                liquidGlassCornerRadiusDp = 26f,
+                liquidGlassBlurRadiusDp = 22f,
+                liquidGlassRefractionStrength = 16f,
+                liquidGlassEdgeFalloff = 0.28f,
+                liquidGlassLensZoom = 1.04f,
+                liquidGlassRefractionCurve = 2.2f,
+                liquidGlassChromaticDispersion = 0.08f,
+                liquidGlassSpecularStrength = 0.85f,
+                liquidGlassTintAlpha = 0.40f,
+                liquidGlassAccentGlowAlpha = 0.24f
+            )
+        }
+    }
+
     fun resetAppearanceSettings() {
         prefsManager.updateSettings {
             it.copy(
@@ -1978,7 +2049,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 reduceMotionEnabled = false,
                 hapticFeedbackEnabled = true,
                 stealthOnLaunch = false,
-                breathingGlowEnabled = true
+                breathingGlowEnabled = true,
+                liquidGlassLabEnabled = false,
+                liquidGlassCornerRadiusDp = 26f,
+                liquidGlassBlurRadiusDp = 22f,
+                liquidGlassRefractionStrength = 16f,
+                liquidGlassEdgeFalloff = 0.28f,
+                liquidGlassLensZoom = 1.04f,
+                liquidGlassRefractionCurve = 2.2f,
+                liquidGlassChromaticDispersion = 0.08f,
+                liquidGlassSpecularStrength = 0.85f,
+                liquidGlassTintAlpha = 0.40f,
+                liquidGlassAccentGlowAlpha = 0.24f
             )
         }
     }
@@ -2437,7 +2519,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             reduceMotionEnabled = userConfig.reduceMotionEnabled,
             hapticFeedbackEnabled = userConfig.hapticFeedbackEnabled,
             stealthOnLaunch = userConfig.stealthOnLaunch,
-            breathingGlowEnabled = userConfig.breathingGlowEnabled
+            breathingGlowEnabled = userConfig.breathingGlowEnabled,
+            liquidGlassLabEnabled = userConfig.liquidGlassLabEnabled,
+            liquidGlassCornerRadiusDp = userConfig.liquidGlassCornerRadiusDp,
+            liquidGlassBlurRadiusDp = userConfig.liquidGlassBlurRadiusDp,
+            liquidGlassRefractionStrength = userConfig.liquidGlassRefractionStrength,
+            liquidGlassEdgeFalloff = userConfig.liquidGlassEdgeFalloff,
+            liquidGlassLensZoom = userConfig.liquidGlassLensZoom,
+            liquidGlassRefractionCurve = userConfig.liquidGlassRefractionCurve,
+            liquidGlassChromaticDispersion = userConfig.liquidGlassChromaticDispersion,
+            liquidGlassSpecularStrength = userConfig.liquidGlassSpecularStrength,
+            liquidGlassTintAlpha = userConfig.liquidGlassTintAlpha,
+            liquidGlassAccentGlowAlpha = userConfig.liquidGlassAccentGlowAlpha
         )
 
         val output = if (usePassphraseEncryption) {
@@ -2529,6 +2622,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 hapticFeedbackEnabled = payload.hapticFeedbackEnabled ?: it.hapticFeedbackEnabled,
                 stealthOnLaunch = payload.stealthOnLaunch ?: it.stealthOnLaunch,
                 breathingGlowEnabled = payload.breathingGlowEnabled ?: it.breathingGlowEnabled,
+                liquidGlassLabEnabled = payload.liquidGlassLabEnabled ?: it.liquidGlassLabEnabled,
+                liquidGlassCornerRadiusDp = payload.liquidGlassCornerRadiusDp ?: it.liquidGlassCornerRadiusDp,
+                liquidGlassBlurRadiusDp = payload.liquidGlassBlurRadiusDp ?: it.liquidGlassBlurRadiusDp,
+                liquidGlassRefractionStrength = payload.liquidGlassRefractionStrength ?: it.liquidGlassRefractionStrength,
+                liquidGlassEdgeFalloff = payload.liquidGlassEdgeFalloff ?: it.liquidGlassEdgeFalloff,
+                liquidGlassLensZoom = payload.liquidGlassLensZoom ?: it.liquidGlassLensZoom,
+                liquidGlassRefractionCurve = payload.liquidGlassRefractionCurve ?: it.liquidGlassRefractionCurve,
+                liquidGlassChromaticDispersion = payload.liquidGlassChromaticDispersion ?: it.liquidGlassChromaticDispersion,
+                liquidGlassSpecularStrength = payload.liquidGlassSpecularStrength ?: it.liquidGlassSpecularStrength,
+                liquidGlassTintAlpha = payload.liquidGlassTintAlpha ?: it.liquidGlassTintAlpha,
+                liquidGlassAccentGlowAlpha = payload.liquidGlassAccentGlowAlpha ?: it.liquidGlassAccentGlowAlpha,
                 lastBackupTimestamp = System.currentTimeMillis()
             )
         }

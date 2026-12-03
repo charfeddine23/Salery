@@ -37,9 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -138,23 +141,87 @@ private val demoShowcaseTiles = listOf(
  */
 @Composable
 fun LiquidGlassDemoScreen(
+    isLabActive: Boolean = false,
+    onToggleLabActive: ((Boolean) -> Unit)? = null,
+    initialCornerRadiusDp: Float = 26f,
+    initialBlurRadiusDp: Float = 22f,
+    initialRefractionStrength: Float = 16f,
+    initialEdgeFalloff: Float = 0.28f,
+    initialLensZoom: Float = 1.04f,
+    initialRefractionCurve: Float = 2.2f,
+    initialChromaticDispersion: Float = 0.08f,
+    initialSpecularStrength: Float = 0.85f,
+    initialTintAlpha: Float = 0.40f,
+    initialAccentGlowAlpha: Float = 0.24f,
+    onOpticsChanged: (
+        cornerRadiusDp: Float,
+        blurRadiusDp: Float,
+        refractionStrength: Float,
+        edgeFalloff: Float,
+        lensZoom: Float,
+        refractionCurve: Float,
+        chromaticDispersion: Float,
+        specularStrength: Float,
+        tintAlpha: Float,
+        accentGlowAlpha: Float
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
+    onResetOptics: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val isArabic = AppStrings.current is ArabicStrings
     val colors = LiquidGlassTheme.colors
     val backdropState = rememberLiquidGlassBackdropState()
 
-    var cornerRadiusDp by remember { mutableFloatStateOf(26f) }
-    var blurRadiusDp by remember { mutableFloatStateOf(22f) }
-    var specularStrength by remember { mutableFloatStateOf(0.85f) }
-    var tintAlpha by remember { mutableFloatStateOf(0.40f) }
-    var refractionStrength by remember { mutableFloatStateOf(16f) }
-    var edgeFalloff by remember { mutableFloatStateOf(0.28f) }
-    var lensZoom by remember { mutableFloatStateOf(1.04f) }
-    var refractionCurve by remember { mutableFloatStateOf(2.2f) }
-    var chromaticDispersion by remember { mutableFloatStateOf(0.08f) }
-    var accentGlowAlpha by remember { mutableFloatStateOf(0.24f) }
+    var cornerRadiusDp by remember { mutableFloatStateOf(initialCornerRadiusDp) }
+    var blurRadiusDp by remember { mutableFloatStateOf(initialBlurRadiusDp) }
+    var specularStrength by remember { mutableFloatStateOf(initialSpecularStrength) }
+    var tintAlpha by remember { mutableFloatStateOf(initialTintAlpha) }
+    var refractionStrength by remember { mutableFloatStateOf(initialRefractionStrength) }
+    var edgeFalloff by remember { mutableFloatStateOf(initialEdgeFalloff) }
+    var lensZoom by remember { mutableFloatStateOf(initialLensZoom) }
+    var refractionCurve by remember { mutableFloatStateOf(initialRefractionCurve) }
+    var chromaticDispersion by remember { mutableFloatStateOf(initialChromaticDispersion) }
+    var accentGlowAlpha by remember { mutableFloatStateOf(initialAccentGlowAlpha) }
     var showControlsSheet by remember { mutableStateOf(true) }
+
+    LaunchedEffect(
+        initialCornerRadiusDp,
+        initialBlurRadiusDp,
+        initialRefractionStrength,
+        initialEdgeFalloff,
+        initialLensZoom,
+        initialRefractionCurve,
+        initialChromaticDispersion,
+        initialSpecularStrength,
+        initialTintAlpha,
+        initialAccentGlowAlpha
+    ) {
+        if (kotlin.math.abs(cornerRadiusDp - initialCornerRadiusDp) > 0.01f) cornerRadiusDp = initialCornerRadiusDp
+        if (kotlin.math.abs(blurRadiusDp - initialBlurRadiusDp) > 0.01f) blurRadiusDp = initialBlurRadiusDp
+        if (kotlin.math.abs(refractionStrength - initialRefractionStrength) > 0.01f) refractionStrength = initialRefractionStrength
+        if (kotlin.math.abs(edgeFalloff - initialEdgeFalloff) > 0.002f) edgeFalloff = initialEdgeFalloff
+        if (kotlin.math.abs(lensZoom - initialLensZoom) > 0.002f) lensZoom = initialLensZoom
+        if (kotlin.math.abs(refractionCurve - initialRefractionCurve) > 0.01f) refractionCurve = initialRefractionCurve
+        if (kotlin.math.abs(chromaticDispersion - initialChromaticDispersion) > 0.002f) chromaticDispersion = initialChromaticDispersion
+        if (kotlin.math.abs(specularStrength - initialSpecularStrength) > 0.01f) specularStrength = initialSpecularStrength
+        if (kotlin.math.abs(tintAlpha - initialTintAlpha) > 0.002f) tintAlpha = initialTintAlpha
+        if (kotlin.math.abs(accentGlowAlpha - initialAccentGlowAlpha) > 0.002f) accentGlowAlpha = initialAccentGlowAlpha
+    }
+
+    val emitOpticsUpdate = {
+        onOpticsChanged(
+            cornerRadiusDp,
+            blurRadiusDp,
+            refractionStrength,
+            edgeFalloff,
+            lensZoom,
+            refractionCurve,
+            chromaticDispersion,
+            specularStrength,
+            tintAlpha,
+            accentGlowAlpha
+        )
+    }
 
     val runtimeStatus = remember(isArabic) {
         when {
@@ -465,8 +532,37 @@ fun LiquidGlassDemoScreen(
                                     text = if (isArabic) "معايرة طبقات الزجاج السائل" else "Optics & Shader Controls",
                                     color = Color.White,
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                if (onToggleLabActive != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isArabic) {
+                                                if (isLabActive) "مفعّل" else "تفعيل"
+                                            } else {
+                                                if (isLabActive) "ACTIVE" else "APPLY"
+                                            },
+                                            color = if (isLabActive) EmeraldNeon else Color.White.copy(alpha = 0.72f),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Switch(
+                                            checked = isLabActive,
+                                            onCheckedChange = onToggleLabActive,
+                                            modifier = Modifier.testTag("liquid_glass_demo_enable_switch"),
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = EmeraldNeon,
+                                                checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f),
+                                                uncheckedThumbColor = Color.White.copy(alpha = 0.72f),
+                                                uncheckedTrackColor = Color.White.copy(alpha = 0.18f)
+                                            )
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     onClick = {
                                         cornerRadiusDp = 26f
@@ -479,6 +575,11 @@ fun LiquidGlassDemoScreen(
                                         refractionCurve = 2.2f
                                         chromaticDispersion = 0.08f
                                         accentGlowAlpha = 0.24f
+                                        if (onResetOptics != null) {
+                                            onResetOptics()
+                                        } else {
+                                            emitOpticsUpdate()
+                                        }
                                     },
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -498,7 +599,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${cornerRadiusDp.roundToInt()} dp",
                                 value = cornerRadiusDp,
                                 range = 8f..36f,
-                                onValueChange = { cornerRadiusDp = it },
+                                onValueChange = {
+                                    cornerRadiusDp = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_corner_radius"
                             )
                             GlassParamSlider(
@@ -506,7 +610,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${blurRadiusDp.roundToInt()} dp",
                                 value = blurRadiusDp,
                                 range = 0f..34f,
-                                onValueChange = { blurRadiusDp = it },
+                                onValueChange = {
+                                    blurRadiusDp = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_blur_intensity"
                             )
                             GlassParamSlider(
@@ -514,7 +621,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${refractionStrength.roundToInt()} dp",
                                 value = refractionStrength,
                                 range = 0f..28f,
-                                onValueChange = { refractionStrength = it },
+                                onValueChange = {
+                                    refractionStrength = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_agsl_refraction"
                             )
                             GlassParamSlider(
@@ -522,7 +632,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${(edgeFalloff * 100).roundToInt()}%",
                                 value = edgeFalloff,
                                 range = 0.10f..0.60f,
-                                onValueChange = { edgeFalloff = it },
+                                onValueChange = {
+                                    edgeFalloff = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_edge_falloff"
                             )
                             GlassParamSlider(
@@ -530,7 +643,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = String.format(Locale.US, "%.2fx", lensZoom),
                                 value = lensZoom,
                                 range = 0.90f..1.15f,
-                                onValueChange = { lensZoom = it },
+                                onValueChange = {
+                                    lensZoom = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_lens_magnification"
                             )
                             GlassParamSlider(
@@ -538,7 +654,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = String.format(Locale.US, "%.1f", refractionCurve),
                                 value = refractionCurve,
                                 range = 1.0f..4.0f,
-                                onValueChange = { refractionCurve = it },
+                                onValueChange = {
+                                    refractionCurve = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_refraction_curve"
                             )
                             GlassParamSlider(
@@ -546,7 +665,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${(chromaticDispersion * 100).roundToInt()}%",
                                 value = chromaticDispersion,
                                 range = 0.00f..0.30f,
-                                onValueChange = { chromaticDispersion = it },
+                                onValueChange = {
+                                    chromaticDispersion = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_chromatic_dispersion"
                             )
                             GlassParamSlider(
@@ -554,7 +676,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${(specularStrength * 100).roundToInt()}%",
                                 value = specularStrength,
                                 range = 0f..1.4f,
-                                onValueChange = { specularStrength = it },
+                                onValueChange = {
+                                    specularStrength = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_specular_rim"
                             )
                             GlassParamSlider(
@@ -562,7 +687,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${(tintAlpha * 100).roundToInt()}%",
                                 value = tintAlpha,
                                 range = 0.12f..0.78f,
-                                onValueChange = { tintAlpha = it },
+                                onValueChange = {
+                                    tintAlpha = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_tint_scrim"
                             )
                             GlassParamSlider(
@@ -570,7 +698,10 @@ fun LiquidGlassDemoScreen(
                                 valueText = "${(accentGlowAlpha * 100).roundToInt()}%",
                                 value = accentGlowAlpha,
                                 range = 0f..0.50f,
-                                onValueChange = { accentGlowAlpha = it },
+                                onValueChange = {
+                                    accentGlowAlpha = it
+                                    emitOpticsUpdate()
+                                },
                                 testTag = "slider_accent_glow"
                             )
                         }

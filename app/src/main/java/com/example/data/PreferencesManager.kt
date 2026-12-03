@@ -86,7 +86,18 @@ data class UserSettings(
     val layoutDensity: String = "COMFORTABLE", // "COMPACT", "COMFORTABLE", "LARGE"
     val reduceMotionEnabled: Boolean = false,
     val hapticFeedbackEnabled: Boolean = true,
-    val stealthOnLaunch: Boolean = false
+    val stealthOnLaunch: Boolean = false,
+    val liquidGlassLabEnabled: Boolean = false,
+    val liquidGlassCornerRadiusDp: Float = 26f,
+    val liquidGlassBlurRadiusDp: Float = 22f,
+    val liquidGlassRefractionStrength: Float = 16f,
+    val liquidGlassEdgeFalloff: Float = 0.28f,
+    val liquidGlassLensZoom: Float = 1.04f,
+    val liquidGlassRefractionCurve: Float = 2.2f,
+    val liquidGlassChromaticDispersion: Float = 0.08f,
+    val liquidGlassSpecularStrength: Float = 0.85f,
+    val liquidGlassTintAlpha: Float = 0.40f,
+    val liquidGlassAccentGlowAlpha: Float = 0.24f
 )
 
 enum class PrefsPersistenceMode {
@@ -409,6 +420,20 @@ class PreferencesManager(context: Context) {
         }
     }
 
+    private fun safeFloat(all: Map<String, *>, key: String, default: Float, min: Float, max: Float): Float {
+        return try {
+            val parsed = when (val raw = all[key]) {
+                is Float -> raw
+                is Number -> raw.toFloat()
+                is String -> raw.toFloatOrNull() ?: default
+                else -> default
+            }
+            if (parsed.isFinite()) parsed.coerceIn(min, max) else default
+        } catch (_: Exception) {
+            default
+        }
+    }
+
     private fun safeBoolean(all: Map<String, *>, key: String, default: Boolean): Boolean {
         return try {
             when (val raw = all[key]) {
@@ -555,7 +580,18 @@ class PreferencesManager(context: Context) {
                 .takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: "COMFORTABLE",
             reduceMotionEnabled = safeBoolean(all, "reduce_motion_enabled", false),
             hapticFeedbackEnabled = safeBoolean(all, "haptic_feedback_enabled", true),
-            stealthOnLaunch = safeBoolean(all, "stealth_on_launch", false)
+            stealthOnLaunch = safeBoolean(all, "stealth_on_launch", false),
+            liquidGlassLabEnabled = safeBoolean(all, "liquid_glass_lab_enabled", false),
+            liquidGlassCornerRadiusDp = safeFloat(all, "liquid_glass_corner_radius_dp", 26f, 8f, 36f),
+            liquidGlassBlurRadiusDp = safeFloat(all, "liquid_glass_blur_radius_dp", 22f, 0f, 34f),
+            liquidGlassRefractionStrength = safeFloat(all, "liquid_glass_refraction_strength", 16f, 0f, 28f),
+            liquidGlassEdgeFalloff = safeFloat(all, "liquid_glass_edge_falloff", 0.28f, 0.10f, 0.60f),
+            liquidGlassLensZoom = safeFloat(all, "liquid_glass_lens_zoom", 1.04f, 0.90f, 1.15f),
+            liquidGlassRefractionCurve = safeFloat(all, "liquid_glass_refraction_curve", 2.2f, 1.0f, 4.0f),
+            liquidGlassChromaticDispersion = safeFloat(all, "liquid_glass_chromatic_dispersion", 0.08f, 0.0f, 0.30f),
+            liquidGlassSpecularStrength = safeFloat(all, "liquid_glass_specular_strength", 0.85f, 0f, 1.4f),
+            liquidGlassTintAlpha = safeFloat(all, "liquid_glass_tint_alpha", 0.40f, 0.12f, 0.78f),
+            liquidGlassAccentGlowAlpha = safeFloat(all, "liquid_glass_accent_glow_alpha", 0.24f, 0f, 0.50f)
         )
         preservedEncryptedBlobs = failedEncrypted
         return loaded
@@ -710,6 +746,17 @@ class PreferencesManager(context: Context) {
                 .putBoolean("reduce_motion_enabled", finalUpdated.reduceMotionEnabled)
                 .putBoolean("haptic_feedback_enabled", finalUpdated.hapticFeedbackEnabled)
                 .putBoolean("stealth_on_launch", finalUpdated.stealthOnLaunch)
+                .putBoolean("liquid_glass_lab_enabled", finalUpdated.liquidGlassLabEnabled)
+                .putFloat("liquid_glass_corner_radius_dp", finalUpdated.liquidGlassCornerRadiusDp.coerceIn(8f, 36f))
+                .putFloat("liquid_glass_blur_radius_dp", finalUpdated.liquidGlassBlurRadiusDp.coerceIn(0f, 34f))
+                .putFloat("liquid_glass_refraction_strength", finalUpdated.liquidGlassRefractionStrength.coerceIn(0f, 28f))
+                .putFloat("liquid_glass_edge_falloff", finalUpdated.liquidGlassEdgeFalloff.coerceIn(0.10f, 0.60f))
+                .putFloat("liquid_glass_lens_zoom", finalUpdated.liquidGlassLensZoom.coerceIn(0.90f, 1.15f))
+                .putFloat("liquid_glass_refraction_curve", finalUpdated.liquidGlassRefractionCurve.coerceIn(1.0f, 4.0f))
+                .putFloat("liquid_glass_chromatic_dispersion", finalUpdated.liquidGlassChromaticDispersion.coerceIn(0.0f, 0.30f))
+                .putFloat("liquid_glass_specular_strength", finalUpdated.liquidGlassSpecularStrength.coerceIn(0f, 1.4f))
+                .putFloat("liquid_glass_tint_alpha", finalUpdated.liquidGlassTintAlpha.coerceIn(0.12f, 0.78f))
+                .putFloat("liquid_glass_accent_glow_alpha", finalUpdated.liquidGlassAccentGlowAlpha.coerceIn(0f, 0.50f))
                 .apply()
             _settingsFlow.value = finalUpdated
         } finally {

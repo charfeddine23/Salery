@@ -152,6 +152,21 @@ val LightNeumorphicColors = LiquidGlassColors(
 )
 
 @Immutable
+data class LiquidGlassOpticsConfig(
+    val enabled: Boolean = false,
+    val cornerRadiusDp: Float = 26f,
+    val blurRadiusDp: Float = 22f,
+    val refractionStrength: Float = 16f,
+    val edgeFalloff: Float = 0.28f,
+    val lensZoom: Float = 1.04f,
+    val refractionCurve: Float = 2.2f,
+    val chromaticDispersion: Float = 0.08f,
+    val specularStrength: Float = 0.85f,
+    val tintAlpha: Float = 0.40f,
+    val accentGlowAlpha: Float = 0.24f
+)
+
+@Immutable
 data class AppearanceVisualConfig(
     val amoledBlackEnabled: Boolean = false,
     val glassIntensity: String = "BALANCED",
@@ -160,7 +175,8 @@ data class AppearanceVisualConfig(
     val reduceMotionEnabled: Boolean = false,
     val hapticFeedbackEnabled: Boolean = true,
     val tabularNumbersEnabled: Boolean = false,
-    val fontStylePreference: String = "DEFAULT"
+    val fontStylePreference: String = "DEFAULT",
+    val liquidGlassOptics: LiquidGlassOpticsConfig = LiquidGlassOpticsConfig()
 )
 
 fun LiquidGlassColors.applyAppearanceOverrides(

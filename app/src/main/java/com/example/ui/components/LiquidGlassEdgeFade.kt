@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalAppearanceVisualConfig
 
 val LocalEdgeFadeOuterPadding = compositionLocalOf { PaddingValues(0.dp) }
 
@@ -74,6 +75,8 @@ fun FadeToBlurLiquidGlassHost(
     val ownedLayer = rememberGraphicsLayer()
     val contentLayer = backdropState?.layer ?: ownedLayer
     val colors = LiquidGlassTheme.colors
+    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
+    val veilBlurRadius = if (optics.enabled) optics.blurRadiusDp.coerceIn(8f, 30f).dp else 22.dp
     val isDark = colors.isDark
     var nestedScrollTick by remember { mutableIntStateOf(0) }
 
@@ -125,6 +128,7 @@ fun FadeToBlurLiquidGlassHost(
             val topBandHeight = topEdgeHeight + 28.dp
             TopLiquidGlassFadeVeil(
                 height = topBandHeight,
+                blurRadius = veilBlurRadius,
                 contentLayer = contentLayer,
                 scrollVersionProvider = effectiveScrollVersion,
                 bgStart = colors.bgStart,
@@ -143,6 +147,7 @@ fun FadeToBlurLiquidGlassHost(
             val bottomBandHeight = bottomEdgeHeight + 34.dp
             BottomLiquidGlassFadeVeil(
                 height = bottomBandHeight,
+                blurRadius = veilBlurRadius,
                 contentLayer = contentLayer,
                 scrollVersionProvider = effectiveScrollVersion,
                 bgEnd = colors.bgEnd,
@@ -160,6 +165,7 @@ fun FadeToBlurLiquidGlassHost(
 @Composable
 private fun TopLiquidGlassFadeVeil(
     height: Dp,
+    blurRadius: Dp,
     contentLayer: GraphicsLayer,
     scrollVersionProvider: () -> Int,
     bgStart: Color,
@@ -172,7 +178,7 @@ private fun TopLiquidGlassFadeVeil(
     val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier
             .fillMaxSize()
-            .blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Rectangle)
     } else {
         Modifier.fillMaxSize()
     }
@@ -240,6 +246,7 @@ private fun TopLiquidGlassFadeVeil(
 @Composable
 private fun BottomLiquidGlassFadeVeil(
     height: Dp,
+    blurRadius: Dp,
     contentLayer: GraphicsLayer,
     scrollVersionProvider: () -> Int,
     bgEnd: Color,
@@ -251,7 +258,7 @@ private fun BottomLiquidGlassFadeVeil(
     val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         Modifier
             .fillMaxSize()
-            .blur(radius = 22.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Rectangle)
     } else {
         Modifier.fillMaxSize()
     }

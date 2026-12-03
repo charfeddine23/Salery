@@ -160,6 +160,22 @@ fun AppearanceLivePreviewCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    if (userSettings.liquidGlassLabEnabled) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.secondaryNeon.copy(alpha = 0.18f))
+                                .border(1.dp, colors.secondaryNeon.copy(alpha = 0.50f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "GLASS LAB",
+                                color = colors.secondaryNeon,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
                     if (userSettings.amoledBlackEnabled && colors.isDark) {
                         Box(
                             modifier = Modifier

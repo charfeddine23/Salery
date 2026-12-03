@@ -52,7 +52,18 @@ data class BackupPayload(
     val reduceMotionEnabled: Boolean? = null,
     val hapticFeedbackEnabled: Boolean? = null,
     val stealthOnLaunch: Boolean? = null,
-    val breathingGlowEnabled: Boolean? = null
+    val breathingGlowEnabled: Boolean? = null,
+    val liquidGlassLabEnabled: Boolean? = null,
+    val liquidGlassCornerRadiusDp: Float? = null,
+    val liquidGlassBlurRadiusDp: Float? = null,
+    val liquidGlassRefractionStrength: Float? = null,
+    val liquidGlassEdgeFalloff: Float? = null,
+    val liquidGlassLensZoom: Float? = null,
+    val liquidGlassRefractionCurve: Float? = null,
+    val liquidGlassChromaticDispersion: Float? = null,
+    val liquidGlassSpecularStrength: Float? = null,
+    val liquidGlassTintAlpha: Float? = null,
+    val liquidGlassAccentGlowAlpha: Float? = null
 ) {
     fun toJsonString(includeSensitiveCardFields: Boolean = false): String {
         val root = JSONObject()
@@ -153,7 +164,18 @@ data class BackupPayload(
             reduceMotionEnabled != null ||
             hapticFeedbackEnabled != null ||
             stealthOnLaunch != null ||
-            breathingGlowEnabled != null
+            breathingGlowEnabled != null ||
+            liquidGlassLabEnabled != null ||
+            liquidGlassCornerRadiusDp != null ||
+            liquidGlassBlurRadiusDp != null ||
+            liquidGlassRefractionStrength != null ||
+            liquidGlassEdgeFalloff != null ||
+            liquidGlassLensZoom != null ||
+            liquidGlassRefractionCurve != null ||
+            liquidGlassChromaticDispersion != null ||
+            liquidGlassSpecularStrength != null ||
+            liquidGlassTintAlpha != null ||
+            liquidGlassAccentGlowAlpha != null
         ) {
             val appearanceObj = JSONObject()
             if (luxDesignEnabled != null) appearanceObj.put("luxDesignEnabled", luxDesignEnabled)
@@ -167,6 +189,17 @@ data class BackupPayload(
             if (hapticFeedbackEnabled != null) appearanceObj.put("hapticFeedbackEnabled", hapticFeedbackEnabled)
             if (stealthOnLaunch != null) appearanceObj.put("stealthOnLaunch", stealthOnLaunch)
             if (breathingGlowEnabled != null) appearanceObj.put("breathingGlowEnabled", breathingGlowEnabled)
+            if (liquidGlassLabEnabled != null) appearanceObj.put("liquidGlassLabEnabled", liquidGlassLabEnabled)
+            if (liquidGlassCornerRadiusDp != null) appearanceObj.put("liquidGlassCornerRadiusDp", liquidGlassCornerRadiusDp.toDouble())
+            if (liquidGlassBlurRadiusDp != null) appearanceObj.put("liquidGlassBlurRadiusDp", liquidGlassBlurRadiusDp.toDouble())
+            if (liquidGlassRefractionStrength != null) appearanceObj.put("liquidGlassRefractionStrength", liquidGlassRefractionStrength.toDouble())
+            if (liquidGlassEdgeFalloff != null) appearanceObj.put("liquidGlassEdgeFalloff", liquidGlassEdgeFalloff.toDouble())
+            if (liquidGlassLensZoom != null) appearanceObj.put("liquidGlassLensZoom", liquidGlassLensZoom.toDouble())
+            if (liquidGlassRefractionCurve != null) appearanceObj.put("liquidGlassRefractionCurve", liquidGlassRefractionCurve.toDouble())
+            if (liquidGlassChromaticDispersion != null) appearanceObj.put("liquidGlassChromaticDispersion", liquidGlassChromaticDispersion.toDouble())
+            if (liquidGlassSpecularStrength != null) appearanceObj.put("liquidGlassSpecularStrength", liquidGlassSpecularStrength.toDouble())
+            if (liquidGlassTintAlpha != null) appearanceObj.put("liquidGlassTintAlpha", liquidGlassTintAlpha.toDouble())
+            if (liquidGlassAccentGlowAlpha != null) appearanceObj.put("liquidGlassAccentGlowAlpha", liquidGlassAccentGlowAlpha.toDouble())
             root.put("appearanceSettings", appearanceObj)
         }
 
@@ -349,6 +382,25 @@ data class BackupPayload(
                 val breathingGlowEnabled = appearanceObj?.takeIf {
                     it.has("breathingGlowEnabled") && !it.isNull("breathingGlowEnabled")
                 }?.optBoolean("breathingGlowEnabled")
+                val liquidGlassLabEnabled = appearanceObj?.takeIf {
+                    it.has("liquidGlassLabEnabled") && !it.isNull("liquidGlassLabEnabled")
+                }?.optBoolean("liquidGlassLabEnabled")
+                fun optBoundedFloat(key: String, min: Float, max: Float): Float? {
+                    val obj = appearanceObj ?: return null
+                    if (!obj.has(key) || obj.isNull(key)) return null
+                    val d = obj.optDouble(key, Double.NaN)
+                    return if (d.isFinite()) d.toFloat().coerceIn(min, max) else null
+                }
+                val liquidGlassCornerRadiusDp = optBoundedFloat("liquidGlassCornerRadiusDp", 8f, 36f)
+                val liquidGlassBlurRadiusDp = optBoundedFloat("liquidGlassBlurRadiusDp", 0f, 34f)
+                val liquidGlassRefractionStrength = optBoundedFloat("liquidGlassRefractionStrength", 0f, 28f)
+                val liquidGlassEdgeFalloff = optBoundedFloat("liquidGlassEdgeFalloff", 0.10f, 0.60f)
+                val liquidGlassLensZoom = optBoundedFloat("liquidGlassLensZoom", 0.90f, 1.15f)
+                val liquidGlassRefractionCurve = optBoundedFloat("liquidGlassRefractionCurve", 1.0f, 4.0f)
+                val liquidGlassChromaticDispersion = optBoundedFloat("liquidGlassChromaticDispersion", 0.0f, 0.30f)
+                val liquidGlassSpecularStrength = optBoundedFloat("liquidGlassSpecularStrength", 0f, 1.4f)
+                val liquidGlassTintAlpha = optBoundedFloat("liquidGlassTintAlpha", 0.12f, 0.78f)
+                val liquidGlassAccentGlowAlpha = optBoundedFloat("liquidGlassAccentGlowAlpha", 0f, 0.50f)
 
                 val transList = mutableListOf<TransactionEntity>()
                 val transArray = root.optJSONArray("transactions")
@@ -500,7 +552,18 @@ data class BackupPayload(
                     reduceMotionEnabled = reduceMotionEnabled,
                     hapticFeedbackEnabled = hapticFeedbackEnabled,
                     stealthOnLaunch = stealthOnLaunch,
-                    breathingGlowEnabled = breathingGlowEnabled
+                    breathingGlowEnabled = breathingGlowEnabled,
+                    liquidGlassLabEnabled = liquidGlassLabEnabled,
+                    liquidGlassCornerRadiusDp = liquidGlassCornerRadiusDp,
+                    liquidGlassBlurRadiusDp = liquidGlassBlurRadiusDp,
+                    liquidGlassRefractionStrength = liquidGlassRefractionStrength,
+                    liquidGlassEdgeFalloff = liquidGlassEdgeFalloff,
+                    liquidGlassLensZoom = liquidGlassLensZoom,
+                    liquidGlassRefractionCurve = liquidGlassRefractionCurve,
+                    liquidGlassChromaticDispersion = liquidGlassChromaticDispersion,
+                    liquidGlassSpecularStrength = liquidGlassSpecularStrength,
+                    liquidGlassTintAlpha = liquidGlassTintAlpha,
+                    liquidGlassAccentGlowAlpha = liquidGlassAccentGlowAlpha
                 )
             }.getOrNull()
         }

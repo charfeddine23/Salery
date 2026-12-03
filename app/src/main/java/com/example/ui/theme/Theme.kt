@@ -31,6 +31,7 @@ fun VaultixTheme(
     layoutDensity: String = "COMFORTABLE",
     reduceMotionEnabled: Boolean = false,
     hapticFeedbackEnabled: Boolean = true,
+    liquidGlassOptics: LiquidGlassOpticsConfig = LiquidGlassOpticsConfig(),
     content: @Composable () -> Unit
 ) {
     val baseGlassColors = ThemeEngineCatalog.resolveColors(
@@ -115,7 +116,8 @@ fun VaultixTheme(
         reduceMotionEnabled,
         hapticFeedbackEnabled,
         tabularNumbersEnabled,
-        fontStylePreference
+        fontStylePreference,
+        liquidGlassOptics
     ) {
         AppearanceVisualConfig(
             amoledBlackEnabled = amoledBlackEnabled,
@@ -125,7 +127,8 @@ fun VaultixTheme(
             reduceMotionEnabled = reduceMotionEnabled,
             hapticFeedbackEnabled = hapticFeedbackEnabled,
             tabularNumbersEnabled = tabularNumbersEnabled,
-            fontStylePreference = fontStylePreference
+            fontStylePreference = fontStylePreference,
+            liquidGlassOptics = liquidGlassOptics
         )
     }
 
