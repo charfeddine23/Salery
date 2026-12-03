@@ -56,7 +56,6 @@ class MainActivity : FragmentActivity() {
             VaultixTheme(
                 darkTheme = isDarkTheme,
                 designStyle = userSettings.designStyle,
-                luxDesignEnabled = userSettings.luxDesignEnabled,
                 isArabic = userSettings.language == "ar",
                 amoledBlackEnabled = userSettings.amoledBlackEnabled,
                 glassIntensity = userSettings.glassIntensity,

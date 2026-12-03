@@ -58,7 +58,6 @@ import com.example.ui.components.GlassPill
 import com.example.ui.components.ModernDebtCard
 import com.example.ui.components.PartialPaymentDialog
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxPersonDebtLedgerSection
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatDzd
@@ -68,7 +67,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 
 @Composable
@@ -92,14 +90,12 @@ fun DebtScreen(
     val typo = LocalAdaptiveTypography.current
     val isDark = colors.isDark
     val isArabic = strings is ArabicStrings
-    val isLux = LocalLuxDesignEnabled.current
 
     var activeTab by remember { mutableStateOf(DebtType.OWED_BY_ME) }
     var statusFilter by remember { mutableStateOf(DebtStatusFilter.ALL) }
     var sortMode by remember { mutableStateOf(DebtSortMode.SOONEST) }
     var searchQuery by remember { mutableStateOf("") }
     var expandedDebtIds by remember { mutableStateOf(setOf<Long>()) }
-    var isPersonLedgerView by remember { mutableStateOf(false) }
     val phoneListState = rememberLazyListState()
     val tabletRightListState = rememberLazyListState()
 
@@ -192,10 +188,9 @@ fun DebtScreen(
 
     val hasActiveFilterOrSearch = searchQuery.isNotBlank() || effectiveFilter != DebtStatusFilter.ALL
 
-    LaunchedEffect(highlightedDebtId, debts, isLux, layoutInfo.columns) {
+    LaunchedEffect(highlightedDebtId, debts, layoutInfo.columns) {
         val targetId = highlightedDebtId ?: return@LaunchedEffect
         val targetDebt = debts.firstOrNull { it.id == targetId } ?: return@LaunchedEffect
-        isPersonLedgerView = false
         activeTab = targetDebt.type
         statusFilter = DebtStatusFilter.ALL
         searchQuery = ""
@@ -212,11 +207,10 @@ fun DebtScreen(
         val idxInTab = sortedForTarget.indexOfFirst { it.id == targetDebt.id }
         if (idxInTab >= 0) {
             kotlinx.coroutines.delay(90L)
-            val luxSwitcherOffset = if (isLux) 1 else 0
             if (layoutInfo.columns >= 2) {
-                tabletRightListState.animateScrollToItem(idxInTab + 2 + luxSwitcherOffset)
+                tabletRightListState.animateScrollToItem(idxInTab + 2)
             } else {
-                phoneListState.animateScrollToItem(idxInTab + 3 + luxSwitcherOffset)
+                phoneListState.animateScrollToItem(idxInTab + 3)
             }
         }
         onConsumeHighlightedDebt()
@@ -291,26 +285,6 @@ fun DebtScreen(
                     )
                 }
 
-                if (isLux) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            GlassPill(
-                                text = if (isArabic) "حسب الدين" else "By Debt",
-                                isSelected = !isPersonLedgerView,
-                                onClick = { isPersonLedgerView = false }
-                            )
-                            GlassPill(
-                                text = if (isArabic) "حسب الشخص" else "By Person",
-                                isSelected = isPersonLedgerView,
-                                onClick = { isPersonLedgerView = true }
-                            )
-                        }
-                    }
-                }
-
                 if (displayedDebts.isEmpty()) {
                     item {
                         DebtBreathingEmptyState(
@@ -333,20 +307,6 @@ fun DebtScreen(
                                     onAddDebtClick(activeTab)
                                 }
                             }
-                        )
-                    }
-                } else if (isLux && isPersonLedgerView) {
-                    item {
-                        LuxPersonDebtLedgerSection(
-                            debts = displayedDebts,
-                            currencyCode = strings.currencyCode,
-                            expandedDebtIds = expandedDebtIds,
-                            onToggleExpandDebt = toggleCardExpand,
-                            onPartialPayClick = { partialPaymentDebt = it },
-                            onAddMoreClick = { addMoreDebtTarget = it },
-                            onPayNow = { onPayDebtNow(it) },
-                            onEdit = { editingDebt = it },
-                            onDelete = { debtToDelete = it }
                         )
                     }
                 } else {
@@ -419,26 +379,6 @@ fun DebtScreen(
                 )
             }
 
-            if (isLux) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GlassPill(
-                            text = if (isArabic) "حسب الدين" else "By Debt",
-                            isSelected = !isPersonLedgerView,
-                            onClick = { isPersonLedgerView = false }
-                        )
-                        GlassPill(
-                            text = if (isArabic) "حسب الشخص" else "By Person",
-                            isSelected = isPersonLedgerView,
-                            onClick = { isPersonLedgerView = true }
-                        )
-                    }
-                }
-            }
-
             if (displayedDebts.isEmpty()) {
                 item {
                     DebtBreathingEmptyState(
@@ -461,20 +401,6 @@ fun DebtScreen(
                                 onAddDebtClick(activeTab)
                             }
                         }
-                    )
-                }
-            } else if (isLux && isPersonLedgerView) {
-                item {
-                    LuxPersonDebtLedgerSection(
-                        debts = displayedDebts,
-                        currencyCode = strings.currencyCode,
-                        expandedDebtIds = expandedDebtIds,
-                        onToggleExpandDebt = toggleCardExpand,
-                        onPartialPayClick = { partialPaymentDebt = it },
-                        onAddMoreClick = { addMoreDebtTarget = it },
-                        onPayNow = { onPayDebtNow(it) },
-                        onEdit = { editingDebt = it },
-                        onDelete = { debtToDelete = it }
                     )
                 }
             } else {

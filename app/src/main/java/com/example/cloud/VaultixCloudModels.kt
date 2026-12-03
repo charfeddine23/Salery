@@ -115,7 +115,6 @@ data class CloudVaultSettings(
     val stealthMode: Boolean = false,
     val breathingGlowEnabled: Boolean = true,
     val screenshotProtectionEnabled: Boolean = false,
-    val luxDesignEnabled: Boolean = false,
     val amoledBlackEnabled: Boolean = false,
     val glassIntensity: String = "BALANCED",
     val cornerStyle: String = "ROUNDED",

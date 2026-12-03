@@ -52,12 +52,10 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.ExpenseCategories
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
-import com.example.ui.components.lux.LuxTransactionBottomSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
 
@@ -69,16 +67,6 @@ fun AddTransactionDialog(
     onSave: (type: TransactionType, amount: Double, category: String, title: String, note: String, dateMillis: Long) -> Unit,
     onUpdate: ((TransactionEntity) -> Unit)? = null
 ) {
-    if (LocalLuxDesignEnabled.current) {
-        LuxTransactionBottomSheet(
-            initialType = initialType,
-            existingTransaction = existingTransaction,
-            onDismiss = onDismiss,
-            onSave = onSave,
-            onUpdate = onUpdate
-        )
-        return
-    }
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors

@@ -36,12 +36,10 @@ import com.example.ui.components.SavingsTransferDialog
 import com.example.ui.components.SavingsTransferMode
 import com.example.ui.components.SovereignSavingsHeroCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxNetWorthAndAnalyticsCard
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.viewmodel.FinancialSummary
 
 /**
@@ -79,7 +77,6 @@ fun FinancialInsightsScreen(
     val dimens = LocalAdaptiveDimens.current
     val isArabic = userSettings.language == "ar"
     val isStealth = LocalStealthMode.current
-    val isLux = LocalLuxDesignEnabled.current
 
     var showGoalDialog by remember { mutableStateOf(false) }
     var activeTransferModalMode by remember { mutableStateOf<SavingsTransferMode?>(null) }
@@ -171,23 +168,6 @@ fun FinancialInsightsScreen(
                 ) {
                     item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
 
-                    if (isLux) {
-                        item {
-                            LuxNetWorthAndAnalyticsCard(
-                                availableWallet = summary.totalBalance,
-                                savingsBalance = summary.savingsBalance,
-                                ccpBalance = userSettings.latestSmsBalanceAmount.coerceAtLeast(0.0),
-                                goldDzd = goldSummary.totalValueDzdParallel,
-                                cryptoDzd = cryptoDzdApprox,
-                                totalDebtsOwedByMe = pendingDebtsOwedByMe,
-                                transactions = transactions,
-                                currencyCode = strings.currencyCode,
-                                isArabic = isArabic,
-                                isStealth = isStealth
-                            )
-                        }
-                    }
-
                     item {
                         SavingsLedgerPulseSection(
                             entries = savingsHistory,
@@ -247,23 +227,6 @@ fun FinancialInsightsScreen(
                         isStealth = isStealth,
                         onOpenAssetsScreen = onOpenAssetsScreen
                     )
-                }
-
-                if (isLux) {
-                    item {
-                        LuxNetWorthAndAnalyticsCard(
-                            availableWallet = summary.totalBalance,
-                            savingsBalance = summary.savingsBalance,
-                            ccpBalance = userSettings.latestSmsBalanceAmount.coerceAtLeast(0.0),
-                            goldDzd = goldSummary.totalValueDzdParallel,
-                            cryptoDzd = cryptoDzdApprox,
-                            totalDebtsOwedByMe = pendingDebtsOwedByMe,
-                            transactions = transactions,
-                            currencyCode = strings.currencyCode,
-                            isArabic = isArabic,
-                            isStealth = isStealth
-                        )
-                    }
                 }
 
                 item {

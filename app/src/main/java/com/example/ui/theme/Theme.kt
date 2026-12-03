@@ -21,7 +21,6 @@ private object NoOpHapticFeedback : HapticFeedback {
 fun VaultixTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     designStyle: String = "LIQUID_GLASS",
-    luxDesignEnabled: Boolean = false,
     isArabic: Boolean = false,
     amoledBlackEnabled: Boolean = false,
     glassIntensity: String = "BALANCED",
@@ -38,10 +37,11 @@ fun VaultixTheme(
         designStyle = designStyle,
         isDark = darkTheme
     )
-    val glassColors = remember(baseGlassColors, amoledBlackEnabled, glassIntensity) {
+    val glassColors = remember(baseGlassColors, amoledBlackEnabled, glassIntensity, liquidGlassOptics) {
         baseGlassColors.applyAppearanceOverrides(
             amoledBlack = amoledBlackEnabled,
-            glassIntensity = glassIntensity
+            glassIntensity = glassIntensity,
+            liquidGlassOptics = liquidGlassOptics
         )
     }
 
@@ -97,13 +97,11 @@ fun VaultixTheme(
     val activeTypography = remember(
         isArabic,
         fontStylePreference,
-        luxDesignEnabled,
         tabularNumbersEnabled
     ) {
         buildAppTypography(
             isArabic = isArabic,
             fontStylePreference = fontStylePreference,
-            luxDesignEnabled = luxDesignEnabled,
             tabularNumbersEnabled = tabularNumbersEnabled
         )
     }
@@ -141,7 +139,6 @@ fun VaultixTheme(
     ) {
         CompositionLocalProvider(
             LocalLiquidGlass provides glassColors,
-            LocalLuxDesignEnabled provides luxDesignEnabled,
             LocalReduceMotionEnabled provides reduceMotionEnabled,
             LocalAppearanceVisualConfig provides visualConfig,
             LocalHapticFeedback provides effectiveHaptic

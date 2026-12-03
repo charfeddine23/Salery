@@ -42,7 +42,6 @@ data class BackupPayload(
     val localWilayaCode: String? = null,
     val localWilayaName: String? = null,
     val localCommuneName: String? = null,
-    val luxDesignEnabled: Boolean? = null,
     val amoledBlackEnabled: Boolean? = null,
     val glassIntensity: String? = null,
     val cornerStyle: String? = null,
@@ -154,7 +153,6 @@ data class BackupPayload(
         }
 
         if (
-            luxDesignEnabled != null ||
             amoledBlackEnabled != null ||
             glassIntensity != null ||
             cornerStyle != null ||
@@ -178,7 +176,6 @@ data class BackupPayload(
             liquidGlassAccentGlowAlpha != null
         ) {
             val appearanceObj = JSONObject()
-            if (luxDesignEnabled != null) appearanceObj.put("luxDesignEnabled", luxDesignEnabled)
             if (amoledBlackEnabled != null) appearanceObj.put("amoledBlackEnabled", amoledBlackEnabled)
             if (glassIntensity != null) appearanceObj.put("glassIntensity", glassIntensity)
             if (cornerStyle != null) appearanceObj.put("cornerStyle", cornerStyle)
@@ -345,9 +342,6 @@ data class BackupPayload(
                     ?.optString("communeName", "")
 
                 val appearanceObj = root.optJSONObject("appearanceSettings")
-                val luxDesignEnabled = appearanceObj?.takeIf {
-                    it.has("luxDesignEnabled") && !it.isNull("luxDesignEnabled")
-                }?.optBoolean("luxDesignEnabled")
                 val amoledBlackEnabled = appearanceObj?.takeIf {
                     it.has("amoledBlackEnabled") && !it.isNull("amoledBlackEnabled")
                 }?.optBoolean("amoledBlackEnabled")
@@ -542,7 +536,6 @@ data class BackupPayload(
                     localWilayaCode = localWilayaCode,
                     localWilayaName = localWilayaName,
                     localCommuneName = localCommuneName,
-                    luxDesignEnabled = luxDesignEnabled,
                     amoledBlackEnabled = amoledBlackEnabled,
                     glassIntensity = glassIntensity,
                     cornerStyle = cornerStyle,

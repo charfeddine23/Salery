@@ -52,34 +52,27 @@ val LuxMonoFontFamily = FontFamily(
 
 fun resolvePreferredFontFamily(
     isArabic: Boolean,
-    fontStylePreference: String,
-    luxDesignEnabled: Boolean
+    fontStylePreference: String
 ): FontFamily = when (fontStylePreference) {
     "MODERN" -> if (isArabic) LuxArabicFontFamily else LuxDisplayFontFamily
     "ROUNDED" -> LuxRoundedFontFamily
     "MONO" -> LuxMonoFontFamily
-    else -> if (luxDesignEnabled) {
-        if (isArabic) LuxArabicFontFamily else LuxDisplayFontFamily
-    } else {
-        FontFamily.Default
-    }
+    else -> FontFamily.Default
 }
 
 fun buildAppTypography(
     isArabic: Boolean,
     fontStylePreference: String = "DEFAULT",
-    luxDesignEnabled: Boolean = false,
     tabularNumbersEnabled: Boolean = false
 ): Typography {
-    if (!luxDesignEnabled && fontStylePreference == "DEFAULT" && !tabularNumbersEnabled) {
+    if (fontStylePreference == "DEFAULT" && !tabularNumbersEnabled) {
         return Typography
     }
     val primaryFamily = resolvePreferredFontFamily(
         isArabic = isArabic,
-        fontStylePreference = fontStylePreference,
-        luxDesignEnabled = luxDesignEnabled
+        fontStylePreference = fontStylePreference
     )
-    val featureSettings = if (tabularNumbersEnabled || (luxDesignEnabled && fontStylePreference == "DEFAULT")) {
+    val featureSettings = if (tabularNumbersEnabled) {
         "tnum"
     } else {
         null
@@ -145,11 +138,3 @@ fun buildAppTypography(
         )
     )
 }
-
-fun buildLuxTypography(isArabic: Boolean): Typography =
-    buildAppTypography(
-        isArabic = isArabic,
-        fontStylePreference = "DEFAULT",
-        luxDesignEnabled = true,
-        tabularNumbersEnabled = true
-    )

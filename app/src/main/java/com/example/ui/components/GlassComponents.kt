@@ -77,9 +77,10 @@ fun GlassBackground(
     val reduceMotion = LocalReduceMotionEnabled.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val amoledFactor = if (visualConfig.amoledBlackEnabled && colors.isDark) 0.45f else 1f
+    val opticsEnabled = visualConfig.liquidGlassOptics.enabled
 
     when {
-        colors.isNeumorphic -> {
+        !opticsEnabled && colors.isNeumorphic -> {
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -87,7 +88,7 @@ fun GlassBackground(
                 content = content
             )
         }
-        colors.surfaceEffect == ThemeSurfaceEffect.MINIMAL_FLAT -> {
+        !opticsEnabled && colors.surfaceEffect == ThemeSurfaceEffect.MINIMAL_FLAT -> {
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -139,7 +140,7 @@ fun GlassBackground(
                 content = content
             )
         }
-        colors.surfaceEffect == ThemeSurfaceEffect.BRUTALIST_LUXURY -> {
+        !opticsEnabled && colors.surfaceEffect == ThemeSurfaceEffect.BRUTALIST_LUXURY -> {
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -324,9 +325,7 @@ fun GlassCard(
 ) {
     val colors = LiquidGlassTheme.colors
     val visualConfig = LocalAppearanceVisualConfig.current
-    val isLux = com.example.ui.theme.LocalLuxDesignEnabled.current
-    val effectiveBreathingGlow = breathingGlow && (!isLux || isHero)
-    val effectiveBorderWidth = if (isLux && !isHero && borderWidth == 1.dp) 0.75.dp else borderWidth
+    val optics = visualConfig.liquidGlassOptics
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -355,7 +354,7 @@ fun GlassCard(
     }
 
     val glowModifier = Modifier.breathingGlow(
-        enabled = effectiveBreathingGlow,
+        enabled = breathingGlow,
         cornerRadius = effectiveCornerRadius,
         minAlpha = if (colors.isDark) 0.05f else 0.03f,
         maxAlpha = if (colors.isDark) 0.18f else 0.10f,
@@ -363,7 +362,7 @@ fun GlassCard(
         maxScale = 1.03f
     )
 
-    if (colors.isNeumorphic) {
+    if (!optics.enabled && colors.isNeumorphic) {
         Box(
             modifier = modifier
                 .then(glowModifier)
@@ -382,7 +381,7 @@ fun GlassCard(
                     .clip(effectiveShape)
                     .border(
                         border = BorderStroke(
-                            width = effectiveBorderWidth,
+                            width = borderWidth,
                             color = if (colors.isDark) NeuDarkHighlight.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.60f)
                         ),
                         shape = effectiveShape
@@ -397,7 +396,7 @@ fun GlassCard(
                 content()
             }
         }
-    } else if (colors.surfaceEffect == ThemeSurfaceEffect.BRUTALIST_LUXURY) {
+    } else if (!optics.enabled && colors.surfaceEffect == ThemeSurfaceEffect.BRUTALIST_LUXURY) {
         val brutalShape = RoundedCornerShape(8.dp)
         Box(
             modifier = modifier
@@ -414,10 +413,35 @@ fun GlassCard(
             content = content
         )
     } else {
-        val optics = visualConfig.liquidGlassOptics
         val useLiquidOptics = optics.enabled ||
             colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
             colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
+        val resolvedCardBg = if (optics.enabled) {
+            when {
+                backgroundColor.alpha <= 0.01f -> backgroundColor
+                backgroundColor == colors.dialogBackground -> {
+                    val modalAlpha = maxOf(optics.tintAlpha + 0.34f, if (colors.isDark) 0.72f else 0.80f)
+                        .coerceAtMost(0.90f)
+                    backgroundColor.copy(alpha = modalAlpha)
+                }
+                backgroundColor.alpha >= 0.78f -> {
+                    val glassCap = if (colors.isDark) {
+                        (optics.tintAlpha + 0.12f).coerceIn(0.28f, 0.64f)
+                    } else {
+                        (optics.tintAlpha + 0.24f).coerceIn(0.40f, 0.78f)
+                    }
+                    backgroundColor.copy(alpha = glassCap)
+                }
+                else -> backgroundColor
+            }
+        } else {
+            backgroundColor
+        }
+        val resolvedBorderCol = if (optics.enabled && borderColor.alpha <= 0.05f) {
+            colors.glassBorderSubtle
+        } else {
+            borderColor
+        }
         Box(
             modifier = modifier
                 .then(glowModifier)
@@ -425,7 +449,7 @@ fun GlassCard(
                 .then(
                     if (useLiquidOptics && effectiveShape is RoundedCornerShape) {
                         Modifier.drawWithCache {
-                            val strokePx = effectiveBorderWidth.toPx().coerceAtLeast(1f)
+                            val strokePx = borderWidth.toPx().coerceAtLeast(1f)
                             val innerStrokePx = (strokePx * 0.72f).coerceAtLeast(0.75f)
                             val rPx = effectiveCornerRadius.toPx()
                             val labSpecularRatio = if (optics.enabled) {
@@ -434,32 +458,36 @@ fun GlassCard(
                                 1f
                             }
                             val labGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0f
-                            val specularBoost = (if (colors.isDark) 1f else 0.65f) * labSpecularRatio
+                            val specularBoost = (if (colors.isDark) 1f else 0.68f) * labSpecularRatio
 
-                            val depthBodyBrush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to backgroundColor.copy(alpha = (backgroundColor.alpha * 0.94f).coerceIn(0.05f, 0.95f)),
-                                    0.42f to backgroundColor,
-                                    1.00f to backgroundColor.copy(alpha = (backgroundColor.alpha * 1.12f).coerceIn(0.08f, 0.96f))
-                                )
-                            )
-                            val topCausticAlpha = if (colors.isDark) {
-                                (0.11f * labSpecularRatio).coerceAtMost(0.24f)
+                            val depthBodyBrush = if (resolvedCardBg.alpha <= 0.01f) {
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                             } else {
-                                (0.34f * labSpecularRatio).coerceAtMost(0.48f)
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to resolvedCardBg.copy(alpha = (resolvedCardBg.alpha * 0.88f).coerceIn(0.05f, 0.94f)),
+                                        0.42f to resolvedCardBg,
+                                        1.00f to resolvedCardBg.copy(alpha = (resolvedCardBg.alpha * 1.12f).coerceIn(0.08f, 0.96f))
+                                    )
+                                )
+                            }
+                            val topCausticAlpha = if (colors.isDark) {
+                                (0.14f * labSpecularRatio).coerceAtMost(0.28f)
+                            } else {
+                                (0.36f * labSpecularRatio).coerceAtMost(0.52f)
                             }
                             val topCausticBrush = Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0.00f to Color.White.copy(alpha = topCausticAlpha),
-                                    0.22f to Color.White.copy(alpha = if (colors.isDark) 0.03f * labSpecularRatio else 0.10f),
+                                    0.22f to Color.White.copy(alpha = if (colors.isDark) 0.04f * labSpecularRatio else 0.12f),
                                     0.50f to Color.Transparent
                                 )
                             )
                             val accentCatchBrush = if (labGlowAlpha > 0.01f) {
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        colors.primaryNeon.copy(alpha = (labGlowAlpha * 0.36f).coerceAtMost(0.20f)),
-                                        colors.secondaryNeon.copy(alpha = (labGlowAlpha * 0.16f).coerceAtMost(0.10f)),
+                                        colors.primaryNeon.copy(alpha = (labGlowAlpha * 0.38f).coerceAtMost(0.22f)),
+                                        colors.secondaryNeon.copy(alpha = (labGlowAlpha * 0.18f).coerceAtMost(0.11f)),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.18f, size.height * 0.12f),
@@ -470,19 +498,19 @@ fun GlassCard(
                             }
                             val directionalSpecularBrush = Brush.linearGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = (0.48f * specularBoost).coerceAtMost(0.92f)),
-                                    0.20f to borderColor.copy(alpha = (0.78f * labSpecularRatio).coerceAtMost(0.95f)),
-                                    0.52f to borderColor.copy(alpha = if (optics.enabled) 0.24f else 0.18f),
-                                    0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) colors.secondaryNeon else borderColor)
-                                        .copy(alpha = if (optics.enabled) 0.42f else 0.34f),
-                                    1.00f to borderColor.copy(alpha = 0.56f)
+                                    0.00f to Color.White.copy(alpha = (0.52f * specularBoost).coerceAtMost(0.95f)),
+                                    0.20f to resolvedBorderCol.copy(alpha = (0.82f * labSpecularRatio).coerceAtMost(0.95f)),
+                                    0.52f to resolvedBorderCol.copy(alpha = if (optics.enabled) 0.26f else 0.18f),
+                                    0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) colors.secondaryNeon else resolvedBorderCol)
+                                        .copy(alpha = if (optics.enabled) 0.46f else 0.34f),
+                                    1.00f to resolvedBorderCol.copy(alpha = 0.60f)
                                 ),
                                 start = Offset.Zero,
                                 end = Offset(size.width, size.height)
                             )
                             val innerBevelBrush = Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = ((if (colors.isDark) 0.16f else 0.42f) * labSpecularRatio).coerceAtMost(0.55f)),
+                                    Color.White.copy(alpha = ((if (colors.isDark) 0.18f else 0.44f) * labSpecularRatio).coerceAtMost(0.58f)),
                                     Color.Transparent,
                                     Color.Black.copy(alpha = if (colors.isDark) 0.18f else 0.04f)
                                 ),
@@ -523,23 +551,23 @@ fun GlassCard(
                         Modifier
                             .border(
                                 border = BorderStroke(
-                                    width = effectiveBorderWidth,
+                                    width = borderWidth,
                                     brush = Brush.linearGradient(
                                         colors = listOf(
-                                            borderColor,
-                                            borderColor.copy(alpha = 0.25f),
-                                            if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM) {
+                                            resolvedBorderCol,
+                                            resolvedBorderCol.copy(alpha = 0.25f),
+                                            if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) {
                                                 colors.secondaryNeon.copy(alpha = 0.45f)
                                             } else {
                                                 Color.Transparent
                                             },
-                                            borderColor.copy(alpha = 0.45f)
+                                            resolvedBorderCol.copy(alpha = 0.45f)
                                         )
                                     )
                                 ),
                                 shape = effectiveShape
                             )
-                            .background(backgroundColor, effectiveShape)
+                            .background(resolvedCardBg, effectiveShape)
                     }
                 )
                 .then(clickModifier),
@@ -563,13 +591,15 @@ fun GlassButton(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val visualConfig = LocalAppearanceVisualConfig.current
+    val optics = visualConfig.liquidGlassOptics
+    val effectiveCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
     val effectiveShape: Shape = if (shape is RoundedCornerShape && visualConfig.cornerStyle != "ROUNDED") {
-        RoundedCornerShape(resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle))
+        RoundedCornerShape(effectiveCorner)
     } else {
         shape
     }
 
-    if (colors.isNeumorphic) {
+    if (!optics.enabled && colors.isNeumorphic) {
         Box(
             modifier = modifier
                 .defaultMinSize(minHeight = dimens.buttonHeight)
@@ -580,6 +610,138 @@ fun GlassButton(
                     backgroundColor = if (enabled) containerColor else (if (colors.isDark) Color(0xFF232731) else Color(0xFFD5DDE7))
                 )
                 .clip(effectiveShape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = Color.White),
+                    onClick = onClick
+                )
+                .padding(horizontal = dimens.spacingMd, vertical = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(dimens.iconSizeSm)
+                    )
+                    Spacer(modifier = Modifier.width(dimens.spacingSm))
+                }
+                Text(
+                    text = text,
+                    color = contentColor,
+                    fontSize = typo.bodyLg,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    } else if (optics.enabled) {
+        val specularRatio = (optics.specularStrength / 0.85f).coerceIn(0.45f, 1.55f)
+        val darkInkOnBright = contentColor.luminance() < 0.35f
+        val startAlpha = when {
+            !enabled -> 0.24f
+            containerColor.alpha < 0.12f -> containerColor.alpha
+            darkInkOnBright -> (0.76f + optics.tintAlpha * 0.18f).coerceIn(0.72f, 0.90f)
+            else -> (0.44f + optics.tintAlpha * 0.36f).coerceIn(0.36f, 0.74f)
+        }
+        val endAlpha = when {
+            !enabled -> 0.18f
+            containerColor.alpha < 0.12f -> containerColor.alpha
+            darkInkOnBright -> (startAlpha - 0.10f).coerceAtLeast(0.68f)
+            else -> (startAlpha * 0.74f).coerceIn(0.24f, 0.62f)
+        }
+        val baseTint = if (enabled) containerColor else Color.Gray
+        val rimHighlightColor = if (enabled) {
+            Color.White.copy(alpha = (0.72f * specularRatio).coerceAtMost(0.95f))
+        } else {
+            Color.White.copy(alpha = 0.28f)
+        }
+        val rimTailColor = if (enabled) {
+            if (containerColor.alpha > 0.2f) containerColor.copy(alpha = 0.75f) else colors.primaryNeon.copy(alpha = 0.55f)
+        } else {
+            Color.Gray.copy(alpha = 0.32f)
+        }
+
+        Box(
+            modifier = modifier
+                .defaultMinSize(minHeight = dimens.buttonHeight)
+                .clip(effectiveShape)
+                .drawWithCache {
+                    val strokePx = 1.15.dp.toPx()
+                    val innerStrokePx = 0.8.dp.toPx()
+                    val radiusPx = effectiveCorner.toPx()
+                    val bodyBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to baseTint.copy(alpha = startAlpha),
+                            0.48f to baseTint.copy(alpha = (startAlpha * 0.92f).coerceIn(0.18f, 0.90f)),
+                            1.00f to baseTint.copy(alpha = endAlpha)
+                        )
+                    )
+                    val topSheenBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.White.copy(alpha = ((if (darkInkOnBright) 0.42f else 0.26f) * specularRatio).coerceAtMost(0.55f)),
+                            0.42f to Color.White.copy(alpha = 0.04f),
+                            0.72f to Color.Transparent
+                        )
+                    )
+                    val glowBrush = if (enabled && optics.accentGlowAlpha > 0.01f) {
+                        Brush.radialGradient(
+                            colors = listOf(
+                                baseTint.copy(alpha = (optics.accentGlowAlpha * 0.42f).coerceAtMost(0.22f)),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.25f, size.height * 0.2f),
+                            radius = maxOf(size.width, size.height).coerceAtLeast(80f) * 0.8f
+                        )
+                    } else null
+                    val specularBorderBrush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.00f to rimHighlightColor,
+                            0.35f to Color.White.copy(alpha = (0.28f * specularRatio).coerceAtMost(0.55f)),
+                            0.78f to rimTailColor,
+                            1.00f to rimHighlightColor.copy(alpha = 0.55f)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+
+                    onDrawBehind {
+                        val halfStroke = strokePx * 0.5f
+                        val inset = strokePx + innerStrokePx * 0.5f
+                        drawRect(brush = bodyBrush)
+                        if (glowBrush != null) {
+                            drawRect(brush = glowBrush)
+                        }
+                        drawRect(brush = topSheenBrush)
+                        if (size.width > inset * 2f && size.height > inset * 2f) {
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = (0.16f * specularRatio).coerceAtMost(0.32f)),
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                                cornerRadius = CornerRadius((radiusPx - inset).coerceAtLeast(1f)),
+                                style = Stroke(width = innerStrokePx)
+                            )
+                        }
+                        drawRoundRect(
+                            brush = specularBorderBrush,
+                            topLeft = Offset(halfStroke, halfStroke),
+                            size = Size(
+                                (size.width - strokePx).coerceAtLeast(1f),
+                                (size.height - strokePx).coerceAtLeast(1f)
+                            ),
+                            cornerRadius = CornerRadius((radiusPx - halfStroke).coerceAtLeast(1f)),
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+                }
                 .clickable(
                     enabled = enabled,
                     interactionSource = remember { MutableInteractionSource() },
@@ -677,8 +839,9 @@ fun QuickActionButton(
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
 
-    if (colors.isNeumorphic) {
+    if (!optics.enabled && colors.isNeumorphic) {
         Box(
             modifier = modifier
                 .defaultMinSize(minHeight = dimens.buttonHeight)
@@ -707,6 +870,92 @@ fun QuickActionButton(
                         contentDescription = null,
                         tint = contentColor,
                         modifier = Modifier.size(dimens.iconSizeSm)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+                Text(
+                    text = text,
+                    color = contentColor,
+                    fontSize = typo.bodyXs,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    } else if (optics.enabled) {
+        val qaCorner = dimens.cornerRadiusMd
+        val qaShape = RoundedCornerShape(qaCorner)
+        val specularRatio = (optics.specularStrength / 0.85f).coerceIn(0.45f, 1.55f)
+        Box(
+            modifier = modifier
+                .defaultMinSize(minHeight = dimens.buttonHeight)
+                .clip(qaShape)
+                .drawWithCache {
+                    val strokePx = 1.05.dp.toPx()
+                    val innerStrokePx = 0.75.dp.toPx()
+                    val radiusPx = qaCorner.toPx()
+                    val topSheenBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.White.copy(alpha = ((if (colors.isDark) 0.20f else 0.38f) * specularRatio).coerceAtMost(0.48f)),
+                            0.38f to Color.White.copy(alpha = 0.04f),
+                            0.75f to Color.Transparent
+                        )
+                    )
+                    val rimBrush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.White.copy(alpha = (0.68f * specularRatio).coerceAtMost(0.92f)),
+                            0.38f to borderColor.copy(alpha = 0.65f),
+                            0.85f to borderColor.copy(alpha = 0.85f),
+                            1.00f to Color.White.copy(alpha = 0.45f)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+                    onDrawBehind {
+                        val halfStroke = strokePx * 0.5f
+                        val inset = strokePx + innerStrokePx * 0.5f
+                        drawRect(brush = brush, alpha = 0.80f)
+                        drawRect(brush = topSheenBrush)
+                        if (size.width > inset * 2f && size.height > inset * 2f) {
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = (0.14f * specularRatio).coerceAtMost(0.28f)),
+                                topLeft = Offset(inset, inset),
+                                size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                                cornerRadius = CornerRadius((radiusPx - inset).coerceAtLeast(1f)),
+                                style = Stroke(width = innerStrokePx)
+                            )
+                        }
+                        drawRoundRect(
+                            brush = rimBrush,
+                            topLeft = Offset(halfStroke, halfStroke),
+                            size = Size(
+                                (size.width - strokePx).coerceAtLeast(1f),
+                                (size.height - strokePx).coerceAtLeast(1f)
+                            ),
+                            cornerRadius = CornerRadius((radiusPx - halfStroke).coerceAtLeast(1f)),
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(color = Color.White),
+                    onClick = onClick
+                )
+                .padding(horizontal = dimens.spacingSm, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(dimens.iconSizeXs + 2.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                 }
@@ -772,16 +1021,52 @@ fun GlassPill(
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
-    val bg = if (isSelected) colors.primaryNeon.copy(alpha = 0.25f) else colors.glassSurface
-    val borderCol = if (isSelected) colors.primaryNeon else colors.glassBorderSubtle
+    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
+    val bg = if (isSelected) {
+        colors.primaryNeon.copy(alpha = if (optics.enabled) 0.28f else 0.25f)
+    } else {
+        colors.glassSurface
+    }
     val txtCol = if (isSelected) colors.primaryNeon else colors.textSecondary
+    val pillShape = RoundedCornerShape(dimens.cornerRadiusXl)
+    val specularRatio = (optics.specularStrength / 0.85f).coerceIn(0.45f, 1.55f)
+    val borderBrush = if (optics.enabled) {
+        Brush.linearGradient(
+            colors = if (isSelected) {
+                listOf(
+                    Color.White.copy(alpha = (0.68f * specularRatio).coerceAtMost(0.92f)),
+                    colors.primaryNeon.copy(alpha = 0.78f),
+                    colors.secondaryNeon.copy(alpha = 0.58f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = ((if (colors.isDark) 0.42f else 0.78f) * specularRatio).coerceAtMost(0.88f)),
+                    colors.glassBorderSubtle,
+                    colors.glassBorder.copy(alpha = 0.48f)
+                )
+            }
+        )
+    } else {
+        val borderCol = if (isSelected) colors.primaryNeon else colors.glassBorderSubtle
+        Brush.linearGradient(colors = listOf(borderCol, borderCol))
+    }
+    val bgBrush = if (optics.enabled) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (colors.isDark) 0.12f else 0.40f),
+                bg
+            )
+        )
+    } else {
+        Brush.verticalGradient(colors = listOf(bg, bg))
+    }
 
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 38.dp)
-            .clip(RoundedCornerShape(dimens.cornerRadiusXl))
-            .border(BorderStroke(1.dp, borderCol), RoundedCornerShape(dimens.cornerRadiusXl))
-            .background(bg)
+            .clip(pillShape)
+            .border(BorderStroke(1.dp, borderBrush), pillShape)
+            .background(bgBrush)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = colors.primaryNeon),

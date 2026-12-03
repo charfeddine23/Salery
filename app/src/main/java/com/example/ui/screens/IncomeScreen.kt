@@ -44,11 +44,6 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxDateGroupHeader
-import com.example.ui.components.lux.LuxSearchBar
-import com.example.ui.components.lux.LuxSwipeableTransactionRow
-import com.example.ui.components.lux.LuxUndoDeleteBar
-import com.example.ui.components.lux.groupTransactionsByTimeBucket
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -60,7 +55,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,7 +70,6 @@ fun IncomeScreen(
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors
     val isStealth = LocalStealthMode.current
-    val isLux = LocalLuxDesignEnabled.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
@@ -84,14 +77,6 @@ fun IncomeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
-    var recentlyDeletedTx by remember { mutableStateOf<TransactionEntity?>(null) }
-
-    LaunchedEffect(recentlyDeletedTx?.id) {
-        if (recentlyDeletedTx != null) {
-            kotlinx.coroutines.delay(4500L)
-            recentlyDeletedTx = null
-        }
-    }
 
     val incomeList = transactions.filter { it.type == TransactionType.INCOME }
     val totalIncome = incomeList.sumOf { it.amount }
@@ -179,22 +164,13 @@ fun IncomeScreen(
                     item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
 
                     item {
-                        if (isLux) {
-                            LuxSearchBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                placeholder = strings.searchPlaceholder,
-                                accentColor = EmeraldNeon
-                            )
-                        } else {
-                            IncomeSearchBar(
-                                searchQuery = searchQuery,
-                                onSearchChange = { searchQuery = it },
-                                strings = strings,
-                                dimens = dimens,
-                                typo = typo
-                            )
-                        }
+                        IncomeSearchBar(
+                            searchQuery = searchQuery,
+                            onSearchChange = { searchQuery = it },
+                            strings = strings,
+                            dimens = dimens,
+                            typo = typo
+                        )
                     }
 
                     if (filteredList.isEmpty()) {
@@ -207,28 +183,6 @@ fun IncomeScreen(
                                 actionText = strings.addFirstIncome,
                                 onActionClick = onAddIncomeClick
                             )
-                        }
-                    } else if (isLux) {
-                        val groups = groupTransactionsByTimeBucket(filteredList, isArabic)
-                        groups.forEach { grp ->
-                            item(key = "lux_inc_tab_grp_${grp.key}") {
-                                LuxDateGroupHeader(
-                                    title = grp.title,
-                                    netAmount = grp.netAmount,
-                                    currencyCode = strings.currencyCode,
-                                    isStealth = isStealth
-                                )
-                            }
-                            items(grp.items, key = { it.id }) { item ->
-                                LuxSwipeableTransactionRow(
-                                    transaction = item,
-                                    onEdit = { editingTransaction = item },
-                                    onDelete = {
-                                        recentlyDeletedTx = item
-                                        onDeleteTransaction(item)
-                                    }
-                                )
-                            }
                         }
                     } else {
                         items(filteredList, key = { it.id }) { item ->
@@ -265,22 +219,13 @@ fun IncomeScreen(
                 }
 
                 item {
-                    if (isLux) {
-                        LuxSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            placeholder = strings.searchPlaceholder,
-                            accentColor = EmeraldNeon
-                        )
-                    } else {
-                        IncomeSearchBar(
-                            searchQuery = searchQuery,
-                            onSearchChange = { searchQuery = it },
-                            strings = strings,
-                            dimens = dimens,
-                            typo = typo
-                        )
-                    }
+                    IncomeSearchBar(
+                        searchQuery = searchQuery,
+                        onSearchChange = { searchQuery = it },
+                        strings = strings,
+                        dimens = dimens,
+                        typo = typo
+                    )
                 }
 
                 item {
@@ -316,28 +261,6 @@ fun IncomeScreen(
                             onActionClick = onAddIncomeClick
                         )
                     }
-                } else if (isLux) {
-                    val groups = groupTransactionsByTimeBucket(filteredList, isArabic)
-                    groups.forEach { grp ->
-                        item(key = "lux_inc_phone_grp_${grp.key}") {
-                            LuxDateGroupHeader(
-                                title = grp.title,
-                                netAmount = grp.netAmount,
-                                currencyCode = strings.currencyCode,
-                                isStealth = isStealth
-                            )
-                        }
-                        items(grp.items, key = { it.id }) { item ->
-                            LuxSwipeableTransactionRow(
-                                transaction = item,
-                                onEdit = { editingTransaction = item },
-                                onDelete = {
-                                    recentlyDeletedTx = item
-                                    onDeleteTransaction(item)
-                                }
-                            )
-                        }
-                    }
                 } else {
                     items(filteredList, key = { it.id }) { item ->
                         TransactionRowItem(
@@ -349,26 +272,6 @@ fun IncomeScreen(
                 }
 
                 item { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
-            }
-        }
-
-        if (isLux) {
-            recentlyDeletedTx?.let { deleted ->
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    LuxUndoDeleteBar(
-                        deletedTitle = deleted.title,
-                        isArabic = isArabic,
-                        onUndo = {
-                            onRestoreTransaction(deleted)
-                            recentlyDeletedTx = null
-                        },
-                        onDismiss = { recentlyDeletedTx = null }
-                    )
-                }
             }
         }
 

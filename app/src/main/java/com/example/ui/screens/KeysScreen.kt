@@ -78,8 +78,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import com.example.ui.components.edgeFadeVerticalContentPadding
-import com.example.ui.components.lux.LuxVaultKeyEditorSheet
-import com.example.ui.theme.LocalLuxDesignEnabled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -1263,15 +1261,6 @@ private fun AddOrEditVaultKeyDialog(
     onDismiss: () -> Unit,
     onSave: (label: String, username: String, secret: String, category: String, note: String, isPinned: Boolean, appPresetId: String) -> Unit
 ) {
-    if (LocalLuxDesignEnabled.current) {
-        LuxVaultKeyEditorSheet(
-            existing = existing,
-            secureScreenshots = secureScreenshots,
-            onDismiss = onDismiss,
-            onSave = onSave
-        )
-        return
-    }
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings

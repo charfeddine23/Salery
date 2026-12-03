@@ -71,14 +71,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import com.example.data.AlgerianBankCardCatalog
 import com.example.data.AlgerianBankMotif
-import com.example.ui.components.lux.LuxClassicCardStudioSheet
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
 
@@ -93,19 +91,6 @@ fun EditCardDialog(
     onDismiss: () -> Unit,
     onSave: (holderName: String, cardNumber: String, expiryDate: String, cvc: String, bankStyle: String) -> Unit
 ) {
-    if (LocalLuxDesignEnabled.current) {
-        LuxClassicCardStudioSheet(
-            currentBankStyle = currentBankStyle,
-            currentHolderName = currentHolderName,
-            currentCardNumber = currentCardNumber,
-            currentExpiry = currentExpiry,
-            currentCvc = currentCvc,
-            secureScreenshots = secureScreenshots,
-            onDismiss = onDismiss,
-            onSave = onSave
-        )
-        return
-    }
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
@@ -1620,7 +1619,6 @@ private fun PermissionPreviewRow(
 @Composable
 fun AppearanceSettingsScreen(
     userSettings: UserSettings,
-    onToggleLuxDesign: (Boolean) -> Unit = {},
     onToggleLiquidGlassLab: (Boolean) -> Unit = {},
     onToggleBreathingGlow: (Boolean) -> Unit,
     onOpenThemeEngine: () -> Unit,
@@ -1664,115 +1662,7 @@ fun AppearanceSettingsScreen(
             )
         }
 
-        // 1. Lux Design Toggle (Master switch for flagship UI/UX upgrades)
-        item(key = "appearance_lux_design") {
-            val luxOn = userSettings.luxDesignEnabled
-            val luxAccent = if (luxOn) EmeraldNeon else colors.primaryNeon
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("lux_design_setting_row"),
-                backgroundColor = colors.glassCard,
-                borderColor = if (luxOn) luxAccent.copy(alpha = 0.65f) else colors.glassBorderSubtle,
-                shape = RoundedCornerShape(22.dp),
-                isHero = luxOn,
-                onClick = { onToggleLuxDesign(!luxOn) }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            luxAccent.copy(alpha = 0.28f),
-                                            colors.secondaryNeon.copy(alpha = 0.22f)
-                                        )
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = luxAccent,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Lux Design",
-                                    color = colors.textPrimary,
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(luxAccent.copy(alpha = 0.18f))
-                                        .border(1.dp, luxAccent.copy(alpha = 0.5f), CircleShape)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (luxOn) {
-                                            if (isArabic) "مفعّل" else "ACTIVE"
-                                        } else {
-                                            if (isArabic) "جديد" else "NEW"
-                                        },
-                                        color = luxAccent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = if (isArabic) {
-                                    if (luxOn) "تصميم فائق الفخامة مفعّل: خطوط عصرية، بطاقات 3D، تحليلات، قوائم سفلية، وسحب ذكي"
-                                    else "تفعيل التصاميم الحديثة وطرق العرض والتعديل الاحترافية في كامل التطبيق"
-                                } else {
-                                    if (luxOn) "Flagship UX active: custom typography, 3D flip cards, analytics, bottom sheets & swipe actions"
-                                    else "Enable flagship layouts, custom fonts, 3D cards, analytics & smart bottom-sheet editors"
-                                },
-                                color = if (luxOn) luxAccent else colors.textMuted,
-                                fontSize = 11.5.sp,
-                                lineHeight = 15.sp
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = luxOn,
-                            onCheckedChange = onToggleLuxDesign,
-                            modifier = Modifier.testTag("lux_design_switch"),
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = luxAccent,
-                                checkedTrackColor = luxAccent.copy(alpha = 0.35f),
-                                uncheckedThumbColor = colors.textMuted,
-                                uncheckedTrackColor = colors.glassSurface
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        // 1.5 Liquid Glass Lab Activation Toggle + Quick Calibration Access
+        // 1. Liquid Glass Lab Activation Toggle + Quick Calibration Access
         item(key = "appearance_liquid_glass_lab") {
             val labOn = userSettings.liquidGlassLabEnabled
             val labAccent = if (labOn) CyanNeon else colors.secondaryNeon

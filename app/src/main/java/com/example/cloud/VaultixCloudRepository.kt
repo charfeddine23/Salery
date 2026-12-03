@@ -495,7 +495,6 @@ class VaultixCloudRepository(
                 put("stealthMode", settings.stealthMode)
                 put("breathingGlowEnabled", settings.breathingGlowEnabled)
                 put("screenshotProtectionEnabled", settings.screenshotProtectionEnabled)
-                put("luxDesignEnabled", settings.luxDesignEnabled)
                 put("amoledBlackEnabled", settings.amoledBlackEnabled)
                 put("glassIntensity", settings.glassIntensity.takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: "BALANCED")
                 put("cornerStyle", settings.cornerStyle.takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") } ?: "ROUNDED")

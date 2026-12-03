@@ -248,7 +248,6 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       stealthMode: false,
       breathingGlowEnabled: true,
       screenshotProtectionEnabled: false,
-      luxDesignEnabled: true,
       amoledBlackEnabled: true,
       glassIntensity: "TRANSLUCENT",
       cornerStyle: "PILL",
@@ -258,23 +257,42 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       reduceMotionEnabled: false,
       hapticFeedbackEnabled: true,
       stealthOnLaunch: false,
+      liquidGlassLabEnabled: true,
+      liquidGlassCornerRadiusDp: 28,
+      liquidGlassBlurRadiusDp: 24,
+      liquidGlassRefractionStrength: 18,
+      liquidGlassEdgeFalloff: 0.32,
+      liquidGlassLensZoom: 1.06,
+      liquidGlassRefractionCurve: 2.5,
+      liquidGlassChromaticDispersion: 0.12,
+      liquidGlassSpecularStrength: 1.0,
+      liquidGlassTintAlpha: 0.44,
+      liquidGlassAccentGlowAlpha: 0.28,
       lastBackupTimestamp: 1700000123000,
       createdAt: created,
       updatedAt: created,
     })
   );
 
-  // Partial update of appearance settings succeeds; invalid enum fails
+  // Partial update of appearance and Liquid Glass Lab settings succeeds; invalid enum or out-of-range uniform fails
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       glassIntensity: "SOLID",
       amoledBlackEnabled: false,
+      liquidGlassLabEnabled: false,
+      liquidGlassCornerRadiusDp: 20,
       updatedAt: new Date(Date.now() - 1000),
     })
   );
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       glassIntensity: "INVALID_INTENSITY",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      liquidGlassLensZoom: 5.0,
       updatedAt: new Date(Date.now() - 1000),
     })
   );

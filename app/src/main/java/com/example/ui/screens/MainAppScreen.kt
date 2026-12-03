@@ -133,8 +133,8 @@ import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddTransactionDialog
 import com.example.ui.components.BackupRestoreDialog
 import com.example.ui.components.DynamicMoneyBag
-import com.example.ui.components.FadeToBlurLiquidGlassHost
 import com.example.ui.components.GlassBackground
+import com.example.ui.components.LiquidGlassBackdropRecorder
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassSurface
@@ -767,6 +767,17 @@ private fun AuthenticatedVaultContent(
                                     userSettings.themeMode,
                                     userSettings.amoledBlackEnabled,
                                     userSettings.glassIntensity,
+                                    userSettings.liquidGlassLabEnabled,
+                                    userSettings.liquidGlassCornerRadiusDp,
+                                    userSettings.liquidGlassBlurRadiusDp,
+                                    userSettings.liquidGlassRefractionStrength,
+                                    userSettings.liquidGlassEdgeFalloff,
+                                    userSettings.liquidGlassLensZoom,
+                                    userSettings.liquidGlassRefractionCurve,
+                                    userSettings.liquidGlassChromaticDispersion,
+                                    userSettings.liquidGlassSpecularStrength,
+                                    userSettings.liquidGlassTintAlpha,
+                                    userSettings.liquidGlassAccentGlowAlpha,
                                     transactions.size,
                                     debts.size,
                                     pendingSmsSuggestions.size,
@@ -782,84 +793,88 @@ private fun AuthenticatedVaultContent(
                                     containerColor = Color.Transparent,
                                     topBar = {
                                         val isSubScreen = !isOnHubTabs
-                                        MainTopAppBar(
-                                            title = when (currentRoute) {
-                                                "cards" -> activeStrings.cardsHubTitle
-                                                "keys" -> if (isArabic) "المفاتيح" else "Keys"
-                                                "ccps" -> if (isArabic) "الحسابات البريدية" else "CCP's"
-                                                "square" -> if (isArabic) "السكوار" else "Square"
-                                                "baridimob_sync" -> if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync"
-                                                "settings_account" -> if (isArabic) "الحساب والسحابة" else "Account & Cloud"
-                                                "settings_authorisation" -> if (isArabic) "التراخيص (Authorisation)" else "Authorisation"
-                                                "settings_appearance" -> if (isArabic) "المظهر (Appearance)" else "Appearance"
-                                                "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
-                                                "settings_language" -> if (isArabic) "اللغة (Language)" else "Language"
-                                                "settings_developer" -> if (isArabic) "المطور" else "Developer"
-                                                "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
-                                                "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
-                                                "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
-                                                "dashboard_details" -> if (isArabic) "لوحة التحكم" else "Dashboard"
-                                                "visa_coming_soon" -> activeStrings.visaCardTitle
-                                                "binance_wallet" -> if (isArabic) "محفظة بينانس" else "Binance Wallet"
-                                                "income" -> activeStrings.navIncome
-                                                "expenses" -> activeStrings.navExpenses
-                                                "debts" -> activeStrings.navDebts
-                                                "insights" -> if (isArabic) "الأصول والادخار" else "Assets & Saving"
-                                                "assets_vault" -> if (isArabic) "إدارة الأصول" else "Manage Assets"
-                                                "gold_asset_editor" -> if (editingGoldHoldingForRoute != null) {
-                                                    if (isArabic) "تعديل رصيد الذهب" else "Edit Gold"
-                                                } else {
-                                                    if (isArabic) "إضافة ذهب" else "Add Gold"
-                                                }
-                                                else -> APP_NAME
-                                            },
-                                            canGoBack = isSubScreen,
-                                            onBackClick = { navigateBack() },
-                                            onMenuClick = {
-                                                scope.launch {
-                                                    if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                                }
-                                            },
-                                            totalBalance = summary.totalBalance,
-                                            showMoneyBag = isInsideCard,
-                                            onOpenInsights = { currentRoute = "insights" },
-                                            showScreenshotShield = currentRoute == "cards",
-                                            isScreenshotProtected = userSettings.screenshotProtectionEnabled,
-                                            onShieldClick = { showScreenshotShieldDialog = true },
-                                            updateUiState = updateUiState,
-                                            onUpdateIndicatorClick = { viewModel.openUpdateDialogFromIndicator() },
-                                            isStealthMode = userSettings.stealthMode,
-                                            onToggleStealth = { viewModel.toggleStealthMode() },
-                                            hasContextualActions = hasContextualVaultActions,
-                                            onContextualEdit = {
-                                                when (currentRoute) {
-                                                    "keys" -> selectedKeyEntry?.let { entry ->
-                                                        editRequestedKeyId = entry.id
-                                                        selectedKeyIdForActions = null
+                                        val isDemoRoute = currentRoute == "liquid_glass_demo"
+                                        CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
+                                            MainTopAppBar(
+                                                title = when (currentRoute) {
+                                                    "cards" -> activeStrings.cardsHubTitle
+                                                    "keys" -> if (isArabic) "المفاتيح" else "Keys"
+                                                    "ccps" -> if (isArabic) "الحسابات البريدية" else "CCP's"
+                                                    "square" -> if (isArabic) "السكوار" else "Square"
+                                                    "baridimob_sync" -> if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync"
+                                                    "settings_account" -> if (isArabic) "الحساب والسحابة" else "Account & Cloud"
+                                                    "settings_authorisation" -> if (isArabic) "التراخيص (Authorisation)" else "Authorisation"
+                                                    "settings_appearance" -> if (isArabic) "المظهر (Appearance)" else "Appearance"
+                                                    "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
+                                                    "settings_language" -> if (isArabic) "اللغة (Language)" else "Language"
+                                                    "settings_developer" -> if (isArabic) "المطور" else "Developer"
+                                                    "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
+                                                    "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
+                                                    "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
+                                                    "dashboard_details" -> if (isArabic) "لوحة التحكم" else "Dashboard"
+                                                    "visa_coming_soon" -> activeStrings.visaCardTitle
+                                                    "binance_wallet" -> if (isArabic) "محفظة بينانس" else "Binance Wallet"
+                                                    "income" -> activeStrings.navIncome
+                                                    "expenses" -> activeStrings.navExpenses
+                                                    "debts" -> activeStrings.navDebts
+                                                    "insights" -> if (isArabic) "الأصول والادخار" else "Assets & Saving"
+                                                    "assets_vault" -> if (isArabic) "إدارة الأصول" else "Manage Assets"
+                                                    "gold_asset_editor" -> if (editingGoldHoldingForRoute != null) {
+                                                        if (isArabic) "تعديل رصيد الذهب" else "Edit Gold"
+                                                    } else {
+                                                        if (isArabic) "إضافة ذهب" else "Add Gold"
                                                     }
-                                                    "ccps" -> selectedCcpEntry?.let { acc ->
-                                                        editRequestedCcpId = acc.id
-                                                        selectedCcpIdForActions = null
+                                                    else -> APP_NAME
+                                                },
+                                                canGoBack = isSubScreen,
+                                                onBackClick = { navigateBack() },
+                                                onMenuClick = {
+                                                    scope.launch {
+                                                        if (drawerState.isClosed) drawerState.open() else drawerState.close()
                                                     }
-                                                }
-                                            },
-                                            onContextualDelete = {
-                                                when (currentRoute) {
-                                                    "keys" -> selectedKeyEntry?.let { entry ->
-                                                        deleteConfirmTargetKey = entry
+                                                },
+                                                totalBalance = summary.totalBalance,
+                                                showMoneyBag = isInsideCard,
+                                                onOpenInsights = { currentRoute = "insights" },
+                                                showScreenshotShield = currentRoute == "cards",
+                                                isScreenshotProtected = userSettings.screenshotProtectionEnabled,
+                                                onShieldClick = { showScreenshotShieldDialog = true },
+                                                updateUiState = updateUiState,
+                                                onUpdateIndicatorClick = { viewModel.openUpdateDialogFromIndicator() },
+                                                isStealthMode = userSettings.stealthMode,
+                                                onToggleStealth = { viewModel.toggleStealthMode() },
+                                                hasContextualActions = hasContextualVaultActions,
+                                                onContextualEdit = {
+                                                    when (currentRoute) {
+                                                        "keys" -> selectedKeyEntry?.let { entry ->
+                                                            editRequestedKeyId = entry.id
+                                                            selectedKeyIdForActions = null
+                                                        }
+                                                        "ccps" -> selectedCcpEntry?.let { acc ->
+                                                            editRequestedCcpId = acc.id
+                                                            selectedCcpIdForActions = null
+                                                        }
                                                     }
-                                                    "ccps" -> selectedCcpEntry?.let { acc ->
-                                                        deleteConfirmTargetCcp = acc
+                                                },
+                                                onContextualDelete = {
+                                                    when (currentRoute) {
+                                                        "keys" -> selectedKeyEntry?.let { entry ->
+                                                            deleteConfirmTargetKey = entry
+                                                        }
+                                                        "ccps" -> selectedCcpEntry?.let { acc ->
+                                                            deleteConfirmTargetCcp = acc
+                                                        }
                                                     }
-                                                }
-                                            },
-                                            onClearContextualActions = {
-                                                selectedKeyIdForActions = null
-                                                selectedCcpIdForActions = null
-                                            },
-                                            frameless = true,
-                                            forceLightForeground = currentRoute == "liquid_glass_demo"
-                                        )
+                                                },
+                                                onClearContextualActions = {
+                                                    selectedKeyIdForActions = null
+                                                    selectedCcpIdForActions = null
+                                                },
+                                                frameless = true,
+                                                floatingGlass = !isDemoRoute,
+                                                forceLightForeground = isDemoRoute
+                                            )
+                                        }
                                     },
                                     bottomBar = {
                                         if (!showNavRail) {
@@ -908,9 +923,7 @@ private fun AuthenticatedVaultContent(
                                                 body()
                                             }
                                         } else {
-                                            FadeToBlurLiquidGlassHost(
-                                                topEdgeHeight = innerPadding.calculateTopPadding(),
-                                                bottomEdgeHeight = innerPadding.calculateBottomPadding(),
+                                            LiquidGlassBackdropRecorder(
                                                 backdropState = dockBackdropState,
                                                 modifier = Modifier.fillMaxSize()
                                             ) {
@@ -1156,9 +1169,6 @@ private fun AuthenticatedVaultContent(
                                 )
                                 "settings_appearance" -> AppearanceSettingsScreen(
                                     userSettings = userSettings,
-                                    onToggleLuxDesign = { enabled ->
-                                        viewModel.setLuxDesignEnabled(enabled)
-                                    },
                                     onToggleLiquidGlassLab = { enabled ->
                                         viewModel.setLiquidGlassLabEnabled(enabled)
                                     },
@@ -1256,7 +1266,23 @@ private fun AuthenticatedVaultContent(
                                             chromaticDispersion = cd,
                                             specularStrength = sp,
                                             tintAlpha = ta,
-                                            accentGlowAlpha = ag
+                                            accentGlowAlpha = ag,
+                                            commitSync = false
+                                        )
+                                    },
+                                    onCommitOptics = { c, b, r, ef, lz, rc, cd, sp, ta, ag ->
+                                        viewModel.updateLiquidGlassLabOptics(
+                                            cornerRadiusDp = c,
+                                            blurRadiusDp = b,
+                                            refractionStrength = r,
+                                            edgeFalloff = ef,
+                                            lensZoom = lz,
+                                            refractionCurve = rc,
+                                            chromaticDispersion = cd,
+                                            specularStrength = sp,
+                                            tintAlpha = ta,
+                                            accentGlowAlpha = ag,
+                                            commitSync = true
                                         )
                                     },
                                     onResetOptics = {
@@ -1685,6 +1711,7 @@ fun MainTopAppBar(
     canGoBack: Boolean = false,
     onBackClick: () -> Unit = {},
     frameless: Boolean = false,
+    floatingGlass: Boolean = false,
     forceLightForeground: Boolean = false
 ) {
     val colors = LiquidGlassTheme.colors
@@ -1693,19 +1720,27 @@ fun MainTopAppBar(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val reduceMotion = LocalReduceMotionEnabled.current
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val optics = visualConfig.liquidGlassOptics
     val effectiveTextPrimary = if (forceLightForeground) Color.White else colors.textPrimary
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding(),
-        contentAlignment = Alignment.Center
-    ) {
+    val barCorner = resolveCornerRadiusOverride(
+        if (optics.enabled) optics.cornerRadiusDp.coerceAtMost(28f).dp else 24.dp,
+        visualConfig.cornerStyle
+    )
+    val barTintAlpha = if (optics.enabled) {
+        if (colors.isDark) optics.tintAlpha else (optics.tintAlpha + 0.18f).coerceAtMost(0.86f)
+    } else {
+        when (visualConfig.glassIntensity) {
+            "TRANSLUCENT" -> if (colors.isDark) 0.34f else 0.52f
+            "SOLID" -> if (colors.isDark) 0.78f else 0.86f
+            else -> if (colors.isDark) 0.48f else 0.66f
+        }
+    }
+
+    val topBarRow: @Composable (Modifier) -> Unit = { rowModifier ->
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .adaptiveContentWidth(dimens.contentMaxWidth)
-                .padding(horizontal = dimens.screenPaddingH, vertical = dimens.spacingSm),
+            modifier = rowModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // App Logo Menu Button (4 main screens) / Back Button (sub-screens) — min touch target 48dp
@@ -2035,6 +2070,57 @@ fun MainTopAppBar(
                     }
                 }
             }
+        }
+    }
+
+    if (floatingGlass) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = dimens.screenPaddingH, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LiquidGlassSurface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .adaptiveContentWidth(dimens.contentMaxWidth)
+                    .testTag("main_top_liquid_glass_bar"),
+                cornerRadius = barCorner,
+                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
+                tintColor = colors.bgStart,
+                tintAlpha = barTintAlpha,
+                specularStrength = if (optics.enabled) {
+                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.78f)
+                } else {
+                    if (colors.isDark) 0.88f else 0.64f
+                },
+                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
+                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
+                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
+                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
+                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
+                accentGlowColor = colors.primaryNeon,
+                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
+                enableRuntimeShader = true
+            ) {
+                topBarRow(
+                    Modifier.padding(horizontal = dimens.spacingSm + 2.dp, vertical = 4.dp)
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding(),
+            contentAlignment = Alignment.Center
+        ) {
+            topBarRow(
+                Modifier
+                    .adaptiveContentWidth(dimens.contentMaxWidth)
+                    .padding(horizontal = dimens.screenPaddingH, vertical = dimens.spacingSm)
+            )
         }
     }
 }
@@ -2713,7 +2799,7 @@ fun LiquidGlassBottomBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(dockCorner)
-        if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
+        if (optics.enabled || (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY)) {
             LiquidGlassSurface(
                 modifier = Modifier
                     .widthIn(max = 580.dp)
@@ -2734,7 +2820,7 @@ fun LiquidGlassBottomBar(
                 chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
                 accentGlowColor = colors.primaryNeon,
                 accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
-                enableRuntimeShader = optics.enabled
+                enableRuntimeShader = true
             ) {
                 Row(
                     modifier = Modifier
@@ -2977,7 +3063,7 @@ fun HubBottomBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(dockCorner)
-        if (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY) {
+        if (optics.enabled || (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY)) {
             LiquidGlassSurface(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
@@ -2999,7 +3085,7 @@ fun HubBottomBar(
                 chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
                 accentGlowColor = colors.primaryNeon,
                 accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
-                enableRuntimeShader = optics.enabled
+                enableRuntimeShader = true
             ) {
                 dockRow(Modifier)
             }
@@ -3060,6 +3146,9 @@ fun LiquidGlassNavigationRail(
         )
     }
 
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val optics = visualConfig.liquidGlassOptics
+
     Box(
         modifier = Modifier
             .fillMaxHeight()
@@ -3068,7 +3157,47 @@ fun LiquidGlassNavigationRail(
             .padding(start = dimens.spacingMd, top = dimens.spacingSm, bottom = dimens.spacingSm),
         contentAlignment = Alignment.Center
     ) {
-        val railShape = RoundedCornerShape(dimens.cornerRadiusXl)
+        val railCorner = resolveCornerRadiusOverride(
+            if (optics.enabled) optics.cornerRadiusDp.dp else dimens.cornerRadiusXl,
+            visualConfig.cornerStyle
+        )
+        val railShape = RoundedCornerShape(railCorner)
+        val specularScale = (optics.specularStrength / 0.85f).coerceIn(0.55f, 1.45f)
+        val railBorderBrush = if (optics.enabled) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = ((if (colors.isDark) 0.56f else 0.82f) * specularScale).coerceAtMost(0.92f)),
+                    colors.glassBorderSubtle,
+                    colors.primaryNeon.copy(alpha = 0.36f),
+                    colors.glassBorder.copy(alpha = 0.60f)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    colors.glassBorder,
+                    colors.glassBorder.copy(alpha = 0.45f),
+                    colors.glassBorder.copy(alpha = 0.30f),
+                    colors.glassBorder.copy(alpha = 0.65f)
+                )
+            )
+        }
+        val railBgBrush = if (optics.enabled) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (colors.isDark) 0.08f else 0.32f),
+                    colors.glassCard,
+                    colors.primaryNeon.copy(alpha = optics.accentGlowAlpha * 0.25f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    colors.glassCard.copy(alpha = 0.95f),
+                    colors.glassCard.copy(alpha = 0.95f)
+                )
+            )
+        }
         Box(
             modifier = Modifier
                 .width(88.dp)
@@ -3076,17 +3205,10 @@ fun LiquidGlassNavigationRail(
                 .clip(railShape)
                 .border(
                     width = 1.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            colors.glassBorder,
-                            colors.glassBorder.copy(alpha = 0.45f),
-                            colors.glassBorder.copy(alpha = 0.30f),
-                            colors.glassBorder.copy(alpha = 0.65f)
-                        )
-                    ),
+                    brush = railBorderBrush,
                     shape = railShape
                 )
-                .background(colors.glassCard.copy(alpha = 0.95f))
+                .background(railBgBrush)
                 .testTag(if (isInsideCard) "card_nav_rail" else "hub_nav_rail")
         ) {
             Column(

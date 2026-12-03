@@ -6,7 +6,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.BackupPayload
 import com.example.data.UserSettings
 import com.example.ui.theme.DarkLiquidGlassColors
+import com.example.ui.theme.DarkNeumorphicColors
 import com.example.ui.theme.LightLiquidGlassColors
+import com.example.ui.theme.LiquidGlassOpticsConfig
 import com.example.ui.theme.LuxArabicFontFamily
 import com.example.ui.theme.LuxDisplayFontFamily
 import com.example.ui.theme.LuxMonoFontFamily
@@ -87,32 +89,56 @@ class AppearancePreferencesUnitTest {
     }
 
     @Test
+    fun applyAppearanceOverrides_liquidGlassOpticsTransformsNeumorphicAndLightSurfacesToGlass() {
+        val optics = LiquidGlassOpticsConfig(
+            enabled = true,
+            tintAlpha = 0.36f,
+            specularStrength = 1.0f
+        )
+        val glassOverNeumorphic = DarkNeumorphicColors.applyAppearanceOverrides(
+            amoledBlack = false,
+            glassIntensity = "BALANCED",
+            liquidGlassOptics = optics
+        )
+        assertTrue(glassOverNeumorphic.glassCard.alpha in 0.34f..0.38f)
+        assertTrue(glassOverNeumorphic.glassSurface.alpha < glassOverNeumorphic.glassCard.alpha)
+        assertTrue(glassOverNeumorphic.dialogBackground.alpha in 0.68f..0.88f)
+
+        val glassLight = LightLiquidGlassColors.applyAppearanceOverrides(
+            amoledBlack = false,
+            glassIntensity = "BALANCED",
+            liquidGlassOptics = optics
+        )
+        assertTrue(glassLight.glassCard.alpha in 0.50f..0.55f)
+        assertTrue(glassLight.dialogBackground.alpha >= 0.76f)
+    }
+
+    @Test
     fun typographyResolution_respectsFontStyleAndTabularFlag() {
         assertEquals(
             FontFamily.Default,
-            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "DEFAULT", luxDesignEnabled = false)
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "DEFAULT")
         )
         assertEquals(
             LuxDisplayFontFamily,
-            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "MODERN", luxDesignEnabled = false)
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "MODERN")
         )
         assertEquals(
             LuxArabicFontFamily,
-            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MODERN", luxDesignEnabled = false)
+            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MODERN")
         )
         assertEquals(
             LuxRoundedFontFamily,
-            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "ROUNDED", luxDesignEnabled = false)
+            resolvePreferredFontFamily(isArabic = false, fontStylePreference = "ROUNDED")
         )
         assertEquals(
             LuxMonoFontFamily,
-            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MONO", luxDesignEnabled = false)
+            resolvePreferredFontFamily(isArabic = true, fontStylePreference = "MONO")
         )
 
         val withTnum = buildAppTypography(
             isArabic = false,
             fontStylePreference = "MODERN",
-            luxDesignEnabled = false,
             tabularNumbersEnabled = true
         )
         assertEquals("tnum", withTnum.bodyLarge.fontFeatureSettings)
@@ -120,7 +146,6 @@ class AppearancePreferencesUnitTest {
         val withoutTnum = buildAppTypography(
             isArabic = false,
             fontStylePreference = "MODERN",
-            luxDesignEnabled = false,
             tabularNumbersEnabled = false
         )
         assertNull(withoutTnum.bodyLarge.fontFeatureSettings)
@@ -152,7 +177,6 @@ class AppearancePreferencesUnitTest {
             salaryAmount = 85000.0,
             salaryPayday = 25,
             salaryEmployer = "Enterprise",
-            luxDesignEnabled = true,
             amoledBlackEnabled = true,
             glassIntensity = "TRANSLUCENT",
             cornerStyle = "PILL",
@@ -164,7 +188,6 @@ class AppearancePreferencesUnitTest {
             stealthOnLaunch = true,
             breathingGlowEnabled = false
         )
-        assertEquals(true, payload.luxDesignEnabled)
         assertEquals(true, payload.amoledBlackEnabled)
         assertEquals("TRANSLUCENT", payload.glassIntensity)
         assertEquals("PILL", payload.cornerStyle)
@@ -186,7 +209,6 @@ class AppearancePreferencesUnitTest {
             salaryPayday = 1,
             salaryEmployer = "Org"
         )
-        assertNull(legacyPayload.luxDesignEnabled)
         assertNull(legacyPayload.glassIntensity)
         assertNull(legacyPayload.liquidGlassLabEnabled)
     }

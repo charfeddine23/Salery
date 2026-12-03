@@ -113,10 +113,9 @@ fun AppearanceLivePreviewCard(
 
     val previewFont = resolvePreferredFontFamily(
         isArabic = isArabic,
-        fontStylePreference = userSettings.fontStylePreference,
-        luxDesignEnabled = userSettings.luxDesignEnabled
+        fontStylePreference = userSettings.fontStylePreference
     )
-    val tnumFeature = if (userSettings.tabularNumbersEnabled || userSettings.luxDesignEnabled) "tnum" else null
+    val tnumFeature = if (userSettings.tabularNumbersEnabled) "tnum" else null
 
     GlassCard(
         modifier = modifier

@@ -181,10 +181,11 @@ data class AppearanceVisualConfig(
 
 fun LiquidGlassColors.applyAppearanceOverrides(
     amoledBlack: Boolean,
-    glassIntensity: String
+    glassIntensity: String,
+    liquidGlassOptics: LiquidGlassOpticsConfig = LiquidGlassOpticsConfig()
 ): LiquidGlassColors {
     val withAmoled = if (amoledBlack && isDark) {
-        if (isNeumorphic) {
+        if (isNeumorphic && !liquidGlassOptics.enabled) {
             copy(
                 bgStart = Color(0xFF0A0C10),
                 bgCenter = Color(0xFF0A0C10),
@@ -207,6 +208,36 @@ fun LiquidGlassColors.applyAppearanceOverrides(
         }
     } else {
         this
+    }
+
+    if (liquidGlassOptics.enabled) {
+        val specularScale = (liquidGlassOptics.specularStrength / 0.85f).coerceIn(0.55f, 1.5f)
+        val borderAlpha = (0.38f * specularScale).coerceIn(0.24f, 0.78f)
+        val subtleBorderAlpha = (borderAlpha * 0.62f).coerceIn(0.14f, 0.50f)
+        return if (withAmoled.isDark) {
+            val darkGlassBase = if (amoledBlack) Color(0xFF090E18) else Color(0xFF0E182B)
+            val cardAlpha = liquidGlassOptics.tintAlpha.coerceIn(0.18f, 0.68f)
+            val surfaceAlpha = (liquidGlassOptics.tintAlpha * 0.82f).coerceIn(0.14f, 0.58f)
+            val dialogAlpha = (liquidGlassOptics.tintAlpha + 0.34f).coerceIn(0.68f, 0.88f)
+            withAmoled.copy(
+                glassCard = darkGlassBase.copy(alpha = cardAlpha),
+                glassSurface = darkGlassBase.copy(alpha = surfaceAlpha),
+                dialogBackground = darkGlassBase.copy(alpha = dialogAlpha),
+                glassBorder = Color.White.copy(alpha = borderAlpha),
+                glassBorderSubtle = Color.White.copy(alpha = subtleBorderAlpha)
+            )
+        } else {
+            val cardAlpha = (liquidGlassOptics.tintAlpha + 0.16f).coerceIn(0.32f, 0.76f)
+            val surfaceAlpha = (liquidGlassOptics.tintAlpha + 0.08f).coerceIn(0.24f, 0.68f)
+            val dialogAlpha = (liquidGlassOptics.tintAlpha + 0.42f).coerceIn(0.76f, 0.92f)
+            withAmoled.copy(
+                glassCard = Color.White.copy(alpha = cardAlpha),
+                glassSurface = Color(0xFFF8FAFC).copy(alpha = surfaceAlpha),
+                dialogBackground = Color(0xFFF8FAFC).copy(alpha = dialogAlpha),
+                glassBorder = Color.White.copy(alpha = (borderAlpha + 0.28f).coerceIn(0.45f, 0.92f)),
+                glassBorderSubtle = Color(0xFF94A3B8).copy(alpha = subtleBorderAlpha)
+            )
+        }
     }
 
     if (withAmoled.isNeumorphic || glassIntensity == "BALANCED") {
@@ -249,7 +280,6 @@ fun resolveCornerRadiusOverride(
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
-val LocalLuxDesignEnabled = compositionLocalOf { false }
 val LocalReduceMotionEnabled = compositionLocalOf { false }
 val LocalAppearanceVisualConfig = compositionLocalOf { AppearanceVisualConfig() }
 

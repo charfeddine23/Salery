@@ -141,6 +141,17 @@ service cloud.firestore {
              (!('reduceMotionEnabled' in data) || data.reduceMotionEnabled is bool) &&
              (!('hapticFeedbackEnabled' in data) || data.hapticFeedbackEnabled is bool) &&
              (!('stealthOnLaunch' in data) || data.stealthOnLaunch is bool) &&
+             (!('liquidGlassLabEnabled' in data) || data.liquidGlassLabEnabled is bool) &&
+             (!('liquidGlassCornerRadiusDp' in data) || (data.liquidGlassCornerRadiusDp is number && data.liquidGlassCornerRadiusDp >= 8 && data.liquidGlassCornerRadiusDp <= 36)) &&
+             (!('liquidGlassBlurRadiusDp' in data) || (data.liquidGlassBlurRadiusDp is number && data.liquidGlassBlurRadiusDp >= 0 && data.liquidGlassBlurRadiusDp <= 34)) &&
+             (!('liquidGlassRefractionStrength' in data) || (data.liquidGlassRefractionStrength is number && data.liquidGlassRefractionStrength >= 0 && data.liquidGlassRefractionStrength <= 28)) &&
+             (!('liquidGlassEdgeFalloff' in data) || (data.liquidGlassEdgeFalloff is number && data.liquidGlassEdgeFalloff >= 0.10 && data.liquidGlassEdgeFalloff <= 0.60)) &&
+             (!('liquidGlassLensZoom' in data) || (data.liquidGlassLensZoom is number && data.liquidGlassLensZoom >= 0.90 && data.liquidGlassLensZoom <= 1.15)) &&
+             (!('liquidGlassRefractionCurve' in data) || (data.liquidGlassRefractionCurve is number && data.liquidGlassRefractionCurve >= 1.0 && data.liquidGlassRefractionCurve <= 4.0)) &&
+             (!('liquidGlassChromaticDispersion' in data) || (data.liquidGlassChromaticDispersion is number && data.liquidGlassChromaticDispersion >= 0.0 && data.liquidGlassChromaticDispersion <= 0.30)) &&
+             (!('liquidGlassSpecularStrength' in data) || (data.liquidGlassSpecularStrength is number && data.liquidGlassSpecularStrength >= 0.0 && data.liquidGlassSpecularStrength <= 1.4)) &&
+             (!('liquidGlassTintAlpha' in data) || (data.liquidGlassTintAlpha is number && data.liquidGlassTintAlpha >= 0.12 && data.liquidGlassTintAlpha <= 0.78)) &&
+             (!('liquidGlassAccentGlowAlpha' in data) || (data.liquidGlassAccentGlowAlpha is number && data.liquidGlassAccentGlowAlpha >= 0.0 && data.liquidGlassAccentGlowAlpha <= 0.50)) &&
              (!('lastBackupTimestamp' in data) || (data.lastBackupTimestamp is int && data.lastBackupTimestamp >= 0)) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
@@ -352,6 +363,10 @@ service cloud.firestore {
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
                            'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
+                           'liquidGlassLabEnabled', 'liquidGlassCornerRadiusDp', 'liquidGlassBlurRadiusDp',
+                           'liquidGlassRefractionStrength', 'liquidGlassEdgeFalloff', 'liquidGlassLensZoom',
+                           'liquidGlassRefractionCurve', 'liquidGlassChromaticDispersion', 'liquidGlassSpecularStrength',
+                           'liquidGlassTintAlpha', 'liquidGlassAccentGlowAlpha',
                            'lastBackupTimestamp', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidVaultSettingsPrimary(incoming(), userId);
@@ -377,6 +392,10 @@ service cloud.firestore {
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
                            'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
+                           'liquidGlassLabEnabled', 'liquidGlassCornerRadiusDp', 'liquidGlassBlurRadiusDp',
+                           'liquidGlassRefractionStrength', 'liquidGlassEdgeFalloff', 'liquidGlassLensZoom',
+                           'liquidGlassRefractionCurve', 'liquidGlassChromaticDispersion', 'liquidGlassSpecularStrength',
+                           'liquidGlassTintAlpha', 'liquidGlassAccentGlowAlpha',
                            'lastBackupTimestamp', 'createdAt', 'updatedAt'
                          ]);
 

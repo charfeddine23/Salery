@@ -77,7 +77,6 @@ data class UserSettings(
     val firstName: String = "",
     val lastName: String = "",
     val profileAvatarPath: String = "",
-    val luxDesignEnabled: Boolean = false,
     val amoledBlackEnabled: Boolean = false,
     val glassIntensity: String = "BALANCED", // "TRANSLUCENT", "BALANCED", "SOLID"
     val cornerStyle: String = "ROUNDED", // "SHARP", "MEDIUM", "ROUNDED", "PILL"
@@ -109,6 +108,7 @@ enum class PrefsPersistenceMode {
 object SessionMetaStore {
     private const val META_PREFS_NAME = "vaultix_session_meta"
     private const val AUTH_UI_PREFS_NAME = "vaultix_auth_ui_prefs"
+    private const val CLOUD_APPEARANCE_PREFS_NAME = "vaultix_cloud_appearance_mirror"
     private const val LEGACY_SHARED_PREFS_NAME = "salerypelse_prefs"
 
     const val REALM_NONE = "NONE"
@@ -120,6 +120,9 @@ object SessionMetaStore {
 
     private fun authUiPrefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(AUTH_UI_PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun cloudAppearancePrefs(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(CLOUD_APPEARANCE_PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getSessionRealm(context: Context): String =
         metaPrefs(context).getString("session_realm", "").orEmpty()
@@ -229,6 +232,103 @@ object SessionMetaStore {
         authUiPrefs(context).edit().clear().apply()
     }
 
+    fun saveCloudAppearanceMirror(
+        context: Context,
+        uid: String,
+        settings: UserSettings,
+        commitSync: Boolean = false
+    ) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        val editor = cloudAppearancePrefs(context).edit()
+            .putBoolean("${cleanUid}_has_mirror", true)
+            .putString("${cleanUid}_design_style", settings.designStyle)
+            .putBoolean("${cleanUid}_amoled_black", settings.amoledBlackEnabled)
+            .putString("${cleanUid}_glass_intensity", settings.glassIntensity)
+            .putString("${cleanUid}_corner_style", settings.cornerStyle)
+            .putString("${cleanUid}_font_style", settings.fontStylePreference)
+            .putBoolean("${cleanUid}_tabular_numbers", settings.tabularNumbersEnabled)
+            .putString("${cleanUid}_layout_density", settings.layoutDensity)
+            .putBoolean("${cleanUid}_reduce_motion", settings.reduceMotionEnabled)
+            .putBoolean("${cleanUid}_haptic_feedback", settings.hapticFeedbackEnabled)
+            .putBoolean("${cleanUid}_stealth_on_launch", settings.stealthOnLaunch)
+            .putBoolean("${cleanUid}_breathing_glow", settings.breathingGlowEnabled)
+            .putBoolean("${cleanUid}_lg_lab_enabled", settings.liquidGlassLabEnabled)
+            .putFloat("${cleanUid}_lg_corner_radius", settings.liquidGlassCornerRadiusDp.coerceIn(8f, 36f))
+            .putFloat("${cleanUid}_lg_blur_radius", settings.liquidGlassBlurRadiusDp.coerceIn(0f, 34f))
+            .putFloat("${cleanUid}_lg_refraction", settings.liquidGlassRefractionStrength.coerceIn(0f, 28f))
+            .putFloat("${cleanUid}_lg_edge_falloff", settings.liquidGlassEdgeFalloff.coerceIn(0.10f, 0.60f))
+            .putFloat("${cleanUid}_lg_lens_zoom", settings.liquidGlassLensZoom.coerceIn(0.90f, 1.15f))
+            .putFloat("${cleanUid}_lg_refraction_curve", settings.liquidGlassRefractionCurve.coerceIn(1.0f, 4.0f))
+            .putFloat("${cleanUid}_lg_dispersion", settings.liquidGlassChromaticDispersion.coerceIn(0.0f, 0.30f))
+            .putFloat("${cleanUid}_lg_specular", settings.liquidGlassSpecularStrength.coerceIn(0f, 1.4f))
+            .putFloat("${cleanUid}_lg_tint_alpha", settings.liquidGlassTintAlpha.coerceIn(0.12f, 0.78f))
+            .putFloat("${cleanUid}_lg_accent_glow", settings.liquidGlassAccentGlowAlpha.coerceIn(0f, 0.50f))
+        if (commitSync) {
+            editor.commit()
+        } else {
+            editor.apply()
+        }
+    }
+
+    fun applyCloudAppearanceMirror(
+        context: Context,
+        uid: String,
+        base: UserSettings
+    ): UserSettings {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return base
+        val prefs = cloudAppearancePrefs(context)
+        if (!prefs.getBoolean("${cleanUid}_has_mirror", false)) return base
+        fun safeFloat(key: String, default: Float, min: Float, max: Float): Float {
+            val v = runCatching { prefs.getFloat(key, default) }.getOrDefault(default)
+            return if (v.isFinite()) v.coerceIn(min, max) else default
+        }
+        return base.copy(
+            designStyle = prefs.getString("${cleanUid}_design_style", base.designStyle)
+                ?.takeIf { it.isNotBlank() } ?: base.designStyle,
+            amoledBlackEnabled = prefs.getBoolean("${cleanUid}_amoled_black", base.amoledBlackEnabled),
+            glassIntensity = prefs.getString("${cleanUid}_glass_intensity", base.glassIntensity)
+                ?.takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: base.glassIntensity,
+            cornerStyle = prefs.getString("${cleanUid}_corner_style", base.cornerStyle)
+                ?.takeIf { it in setOf("SHARP", "MEDIUM", "ROUNDED", "PILL") } ?: base.cornerStyle,
+            fontStylePreference = prefs.getString("${cleanUid}_font_style", base.fontStylePreference)
+                ?.takeIf { it in setOf("DEFAULT", "MODERN", "ROUNDED", "MONO") } ?: base.fontStylePreference,
+            tabularNumbersEnabled = prefs.getBoolean("${cleanUid}_tabular_numbers", base.tabularNumbersEnabled),
+            layoutDensity = prefs.getString("${cleanUid}_layout_density", base.layoutDensity)
+                ?.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: base.layoutDensity,
+            reduceMotionEnabled = prefs.getBoolean("${cleanUid}_reduce_motion", base.reduceMotionEnabled),
+            hapticFeedbackEnabled = prefs.getBoolean("${cleanUid}_haptic_feedback", base.hapticFeedbackEnabled),
+            stealthOnLaunch = prefs.getBoolean("${cleanUid}_stealth_on_launch", base.stealthOnLaunch),
+            breathingGlowEnabled = prefs.getBoolean("${cleanUid}_breathing_glow", base.breathingGlowEnabled),
+            liquidGlassLabEnabled = prefs.getBoolean("${cleanUid}_lg_lab_enabled", base.liquidGlassLabEnabled),
+            liquidGlassCornerRadiusDp = safeFloat("${cleanUid}_lg_corner_radius", base.liquidGlassCornerRadiusDp, 8f, 36f),
+            liquidGlassBlurRadiusDp = safeFloat("${cleanUid}_lg_blur_radius", base.liquidGlassBlurRadiusDp, 0f, 34f),
+            liquidGlassRefractionStrength = safeFloat("${cleanUid}_lg_refraction", base.liquidGlassRefractionStrength, 0f, 28f),
+            liquidGlassEdgeFalloff = safeFloat("${cleanUid}_lg_edge_falloff", base.liquidGlassEdgeFalloff, 0.10f, 0.60f),
+            liquidGlassLensZoom = safeFloat("${cleanUid}_lg_lens_zoom", base.liquidGlassLensZoom, 0.90f, 1.15f),
+            liquidGlassRefractionCurve = safeFloat("${cleanUid}_lg_refraction_curve", base.liquidGlassRefractionCurve, 1.0f, 4.0f),
+            liquidGlassChromaticDispersion = safeFloat("${cleanUid}_lg_dispersion", base.liquidGlassChromaticDispersion, 0.0f, 0.30f),
+            liquidGlassSpecularStrength = safeFloat("${cleanUid}_lg_specular", base.liquidGlassSpecularStrength, 0f, 1.4f),
+            liquidGlassTintAlpha = safeFloat("${cleanUid}_lg_tint_alpha", base.liquidGlassTintAlpha, 0.12f, 0.78f),
+            liquidGlassAccentGlowAlpha = safeFloat("${cleanUid}_lg_accent_glow", base.liquidGlassAccentGlowAlpha, 0f, 0.50f)
+        )
+    }
+
+    fun clearCloudAppearanceMirror(context: Context, uid: String) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        val prefs = cloudAppearancePrefs(context)
+        val prefix = "${cleanUid}_"
+        val editor = prefs.edit()
+        for (k in prefs.all.keys) {
+            if (k.startsWith(prefix)) {
+                editor.remove(k)
+            }
+        }
+        editor.apply()
+    }
+
     fun purgeLegacySharedStorageOnce(context: Context) {
         val meta = metaPrefs(context)
         if (meta.getBoolean("legacy_shared_storage_purged_v1", false)) return
@@ -283,18 +383,30 @@ class PreferencesManager(context: Context) {
     @Volatile
     private var secretsWarmed: Boolean = false
 
+    @Volatile
+    private var hasExternalPrefChange: Boolean = true
+
+    private val cachedEncryptedSecrets = HashMap<String, Pair<String, String>>()
+
     private val _settingsFlow = MutableStateFlow(
         when (persistenceMode) {
             PrefsPersistenceMode.GUEST_LOCAL -> loadSettings(decryptSecrets = false)
-            PrefsPersistenceMode.CLOUD_MEMORY -> UserSettings(
-                hasLocalAccount = true,
-                biometricEnabled = SessionMetaStore.isCloudBiometricGateEnabled(
+            PrefsPersistenceMode.CLOUD_MEMORY -> {
+                val lastUid = SessionMetaStore.getLastCloudUid(appContext)
+                SessionMetaStore.applyCloudAppearanceMirror(
                     appContext,
-                    SessionMetaStore.getLastCloudUid(appContext)
-                ),
-                language = SessionMetaStore.readAuthUiLanguage(appContext),
-                themeMode = SessionMetaStore.readAuthUiThemeMode(appContext)
-            )
+                    lastUid,
+                    UserSettings(
+                        hasLocalAccount = true,
+                        biometricEnabled = SessionMetaStore.isCloudBiometricGateEnabled(
+                            appContext,
+                            lastUid
+                        ),
+                        language = SessionMetaStore.readAuthUiLanguage(appContext),
+                        themeMode = SessionMetaStore.readAuthUiThemeMode(appContext)
+                    )
+                )
+            }
             PrefsPersistenceMode.SIGNED_OUT -> buildCleanSignedOutSettings()
         }
     )
@@ -304,10 +416,11 @@ class PreferencesManager(context: Context) {
     private var isSelfUpdating = false
 
     @Volatile
-    var onCloudMemoryUpdated: ((UserSettings) -> Unit)? = null
+    var onCloudMemoryUpdated: ((UserSettings, Boolean) -> Unit)? = null
 
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (!isSelfUpdating && persistenceMode == PrefsPersistenceMode.GUEST_LOCAL) {
+            hasExternalPrefChange = true
             _settingsFlow.value = loadSettings(decryptSecrets = secretsWarmed)
         }
     }
@@ -336,9 +449,11 @@ class PreferencesManager(context: Context) {
     fun switchToGuestMode(activateAccount: Boolean? = null) {
         persistenceMode = PrefsPersistenceMode.GUEST_LOCAL
         secretsWarmed = true
+        hasExternalPrefChange = true
+        cachedEncryptedSecrets.clear()
         val loaded = loadSettings(decryptSecrets = true)
         if (activateAccount != null && loaded.hasLocalAccount != activateAccount) {
-            writeGuestSettings(loaded.copy(hasLocalAccount = activateAccount))
+            writeGuestSettings(loaded.copy(hasLocalAccount = activateAccount), commitSync = true)
         } else {
             _settingsFlow.value = loaded
         }
@@ -348,12 +463,18 @@ class PreferencesManager(context: Context) {
     fun switchToCloudMemoryMode(initialSettings: UserSettings) {
         persistenceMode = PrefsPersistenceMode.CLOUD_MEMORY
         secretsWarmed = true
+        hasExternalPrefChange = false
         preservedEncryptedBlobs = emptyMap()
+        cachedEncryptedSecrets.clear()
         SessionMetaStore.writeAuthUiPreferences(
             context = appContext,
             language = initialSettings.language,
             themeMode = initialSettings.themeMode
         )
+        val activeUid = SessionMetaStore.getLastCloudUid(appContext)
+        if (activeUid.isNotBlank()) {
+            SessionMetaStore.saveCloudAppearanceMirror(appContext, activeUid, initialSettings)
+        }
         _settingsFlow.value = initialSettings
     }
 
@@ -361,7 +482,9 @@ class PreferencesManager(context: Context) {
     fun switchToSignedOutMode(resetAuthUiPreferences: Boolean = true) {
         persistenceMode = PrefsPersistenceMode.SIGNED_OUT
         secretsWarmed = true
+        hasExternalPrefChange = false
         preservedEncryptedBlobs = emptyMap()
+        cachedEncryptedSecrets.clear()
         if (resetAuthUiPreferences) {
             SessionMetaStore.resetAuthUiPreferences(appContext)
         }
@@ -489,7 +612,13 @@ class PreferencesManager(context: Context) {
         if (failedBlob != null && value == default) {
             return failedBlob
         }
-        return VaultCryptoManager.encryptSensitive(value)
+        val cached = cachedEncryptedSecrets[key]
+        if (cached != null && cached.first == value && cached.second.isNotBlank()) {
+            return cached.second
+        }
+        val encrypted = VaultCryptoManager.encryptSensitive(value)
+        cachedEncryptedSecrets[key] = value to encrypted
+        return encrypted
     }
 
     private fun loadSettings(decryptSecrets: Boolean = true): UserSettings {
@@ -567,7 +696,6 @@ class PreferencesManager(context: Context) {
             firstName = safeString(all, "local_first_name_v1", ""),
             lastName = safeString(all, "local_last_name_v1", ""),
             profileAvatarPath = safeString(all, "profile_avatar_path_v1", ""),
-            luxDesignEnabled = safeBoolean(all, "lux_design_enabled", false),
             amoledBlackEnabled = safeBoolean(all, "amoled_black_enabled", false),
             glassIntensity = safeString(all, "glass_intensity", "BALANCED")
                 .takeIf { it in setOf("TRANSLUCENT", "BALANCED", "SOLID") } ?: "BALANCED",
@@ -594,21 +722,31 @@ class PreferencesManager(context: Context) {
             liquidGlassAccentGlowAlpha = safeFloat(all, "liquid_glass_accent_glow_alpha", 0.24f, 0f, 0.50f)
         )
         preservedEncryptedBlobs = failedEncrypted
+        if (decryptSecrets) {
+            hasExternalPrefChange = false
+        }
         return loaded
     }
 
     @Synchronized
-    fun updateSettings(transform: (UserSettings) -> UserSettings) {
+    fun updateSettings(
+        commitSync: Boolean = false,
+        transform: (UserSettings) -> UserSettings
+    ) {
         when (persistenceMode) {
             PrefsPersistenceMode.GUEST_LOCAL -> {
-                secretsWarmed = true
-                val currentLatest = loadSettings(decryptSecrets = true)
+                val currentLatest = if (secretsWarmed && !hasExternalPrefChange) {
+                    _settingsFlow.value
+                } else {
+                    secretsWarmed = true
+                    loadSettings(decryptSecrets = true)
+                }
                 val finalUpdated = transform(currentLatest)
-                writeGuestSettings(finalUpdated)
+                writeGuestSettings(finalUpdated, commitSync = commitSync)
             }
             PrefsPersistenceMode.CLOUD_MEMORY -> {
-                // Strictly in-memory: Cloud accounts never persist vault settings locally,
-                // only mirror non-sensitive UI language/theme for background notifications & lock screen.
+                // Strictly in-memory for vault secrets; Cloud accounts only mirror
+                // non-sensitive UI preferences (theme, language, Liquid Glass Lab optics) locally.
                 val prev = _settingsFlow.value
                 val finalUpdated = transform(prev)
                 if (finalUpdated.language != prev.language || finalUpdated.themeMode != prev.themeMode) {
@@ -618,8 +756,17 @@ class PreferencesManager(context: Context) {
                         themeMode = finalUpdated.themeMode
                     )
                 }
+                val activeUid = SessionMetaStore.getLastCloudUid(appContext)
+                if (activeUid.isNotBlank()) {
+                    SessionMetaStore.saveCloudAppearanceMirror(
+                        context = appContext,
+                        uid = activeUid,
+                        settings = finalUpdated,
+                        commitSync = commitSync
+                    )
+                }
                 _settingsFlow.value = finalUpdated
-                onCloudMemoryUpdated?.invoke(finalUpdated)
+                onCloudMemoryUpdated?.invoke(finalUpdated, commitSync)
             }
             PrefsPersistenceMode.SIGNED_OUT -> {
                 val prev = _settingsFlow.value
@@ -636,11 +783,35 @@ class PreferencesManager(context: Context) {
         }
     }
 
-    private fun writeGuestSettings(finalUpdated: UserSettings) {
+    @Synchronized
+    fun flushPendingToDisk(cloudUid: String = "") {
+        when (persistenceMode) {
+            PrefsPersistenceMode.GUEST_LOCAL -> {
+                writeGuestSettings(_settingsFlow.value, commitSync = true)
+            }
+            PrefsPersistenceMode.CLOUD_MEMORY -> {
+                val resolvedUid = cloudUid.ifBlank { SessionMetaStore.getLastCloudUid(appContext) }
+                if (resolvedUid.isNotBlank()) {
+                    SessionMetaStore.saveCloudAppearanceMirror(
+                        context = appContext,
+                        uid = resolvedUid,
+                        settings = _settingsFlow.value,
+                        commitSync = true
+                    )
+                }
+            }
+            PrefsPersistenceMode.SIGNED_OUT -> Unit
+        }
+    }
+
+    private fun writeGuestSettings(
+        finalUpdated: UserSettings,
+        commitSync: Boolean = false
+    ) {
         val preserved = preservedEncryptedBlobs
         isSelfUpdating = true
         try {
-            guestPrefs.edit()
+            val editor = guestPrefs.edit()
                 .putString("salary_amount", finalUpdated.salaryAmount.toString())
                 .putInt("salary_payday", finalUpdated.salaryPayday)
                 .putString("salary_employer", finalUpdated.salaryEmployer)
@@ -736,7 +907,6 @@ class PreferencesManager(context: Context) {
                 .putString("local_first_name_v1", finalUpdated.firstName)
                 .putString("local_last_name_v1", finalUpdated.lastName)
                 .putString("profile_avatar_path_v1", finalUpdated.profileAvatarPath)
-                .putBoolean("lux_design_enabled", finalUpdated.luxDesignEnabled)
                 .putBoolean("amoled_black_enabled", finalUpdated.amoledBlackEnabled)
                 .putString("glass_intensity", finalUpdated.glassIntensity)
                 .putString("corner_style", finalUpdated.cornerStyle)
@@ -757,7 +927,11 @@ class PreferencesManager(context: Context) {
                 .putFloat("liquid_glass_specular_strength", finalUpdated.liquidGlassSpecularStrength.coerceIn(0f, 1.4f))
                 .putFloat("liquid_glass_tint_alpha", finalUpdated.liquidGlassTintAlpha.coerceIn(0.12f, 0.78f))
                 .putFloat("liquid_glass_accent_glow_alpha", finalUpdated.liquidGlassAccentGlowAlpha.coerceIn(0f, 0.50f))
-                .apply()
+            if (commitSync) {
+                editor.commit()
+            } else {
+                editor.apply()
+            }
             _settingsFlow.value = finalUpdated
         } finally {
             isSelfUpdating = false

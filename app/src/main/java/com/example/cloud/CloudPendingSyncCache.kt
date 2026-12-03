@@ -22,6 +22,7 @@ object CloudPendingSyncCache {
 
     private const val PREFS_NAME = "vaultix_cloud_pending_v1"
     private const val KEY_PREFIX = "pending_envelope_"
+    private const val APPEARANCE_DIRTY_PREFIX = "pending_appearance_dirty_"
 
     private val moshi: Moshi by lazy {
         Moshi.Builder()
@@ -50,13 +51,33 @@ object CloudPendingSyncCache {
         return !prefs(context).getString("$KEY_PREFIX$cleanUid", null).isNullOrBlank()
     }
 
-    fun savePending(context: Context, uid: String, settings: UserSettings) {
+    fun hasPendingAppearanceDirty(context: Context, uid: String): Boolean {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return false
+        return prefs(context).getBoolean("$APPEARANCE_DIRTY_PREFIX$cleanUid", false)
+    }
+
+    fun savePending(
+        context: Context,
+        uid: String,
+        settings: UserSettings,
+        markAppearanceDirty: Boolean = false,
+        commitSync: Boolean = false
+    ) {
         val cleanUid = uid.trim()
         if (cleanUid.isEmpty()) return
         runCatching {
             val plainJson = serializeSettings(settings)
             val encrypted = VaultCryptoManager.encryptCloudVaultSecrets(plainJson, cleanUid)
-            prefs(context).edit().putString("$KEY_PREFIX$cleanUid", encrypted).apply()
+            val editor = prefs(context).edit().putString("$KEY_PREFIX$cleanUid", encrypted)
+            if (markAppearanceDirty) {
+                editor.putBoolean("$APPEARANCE_DIRTY_PREFIX$cleanUid", true)
+            }
+            if (commitSync) {
+                editor.commit()
+            } else {
+                editor.apply()
+            }
         }
     }
 
@@ -73,7 +94,10 @@ object CloudPendingSyncCache {
     fun clear(context: Context, uid: String) {
         val cleanUid = uid.trim()
         if (cleanUid.isEmpty()) return
-        prefs(context).edit().remove("$KEY_PREFIX$cleanUid").apply()
+        prefs(context).edit()
+            .remove("$KEY_PREFIX$cleanUid")
+            .remove("$APPEARANCE_DIRTY_PREFIX$cleanUid")
+            .apply()
     }
 
     fun clearAll(context: Context) {
@@ -143,11 +167,13 @@ object CloudPendingSyncCache {
 
     /**
      * Merges unsynced offline/local [localPending] edits cleanly onto a freshly pulled [cloud] state
-     * so neither remote cloud secrets nor offline-created cards, passwords, or CCP accounts are lost.
+     * so neither remote cloud secrets nor offline-created cards, passwords, CCP accounts, or
+     * Liquid Glass Lab / appearance settings are lost.
      */
     fun mergeCloudAndLocalSettings(
         cloud: UserSettings,
-        localPending: UserSettings
+        localPending: UserSettings,
+        preferLocalAppearance: Boolean = false
     ): UserSettings {
         val mergedClassicHolder = if (!isDefaultCardHolder(localPending.classicCardHolderName)) {
             localPending.classicCardHolderName
@@ -169,6 +195,13 @@ object CloudPendingSyncCache {
         val mergedCcpAccounts = mergeCcpAccountsJson(cloud.ccpAccountsJson, localPending.ccpAccountsJson)
 
         val defaultPrefs = UserSettings()
+        fun pickString(cloudVal: String, localVal: String, defaultVal: String): String =
+            if (preferLocalAppearance || (localVal.isNotBlank() && localVal != defaultVal)) localVal else cloudVal
+        fun pickBool(cloudVal: Boolean, localVal: Boolean, defaultVal: Boolean): Boolean =
+            if (preferLocalAppearance || localVal != defaultVal) localVal else cloudVal
+        fun pickFloat(cloudVal: Float, localVal: Float, defaultVal: Float): Float =
+            if (preferLocalAppearance || kotlin.math.abs(localVal - defaultVal) > 0.0001f) localVal else cloudVal
+
         return cloud.copy(
             hasLocalAccount = true,
             firstName = localPending.firstName.ifBlank { cloud.firstName },
@@ -271,7 +304,33 @@ object CloudPendingSyncCache {
                 cloud.latestSmsBalanceAmount
             },
             latestSmsBalanceUpdatedAt = maxOf(cloud.latestSmsBalanceUpdatedAt, localPending.latestSmsBalanceUpdatedAt),
-            latestSmsBalanceRawSnippet = localPending.latestSmsBalanceRawSnippet.ifBlank { cloud.latestSmsBalanceRawSnippet }
+            latestSmsBalanceRawSnippet = localPending.latestSmsBalanceRawSnippet.ifBlank { cloud.latestSmsBalanceRawSnippet },
+            language = pickString(cloud.language, localPending.language, defaultPrefs.language),
+            themeMode = pickString(cloud.themeMode, localPending.themeMode, defaultPrefs.themeMode),
+            designStyle = pickString(cloud.designStyle, localPending.designStyle, defaultPrefs.designStyle),
+            stealthMode = pickBool(cloud.stealthMode, localPending.stealthMode, defaultPrefs.stealthMode),
+            breathingGlowEnabled = pickBool(cloud.breathingGlowEnabled, localPending.breathingGlowEnabled, defaultPrefs.breathingGlowEnabled),
+            screenshotProtectionEnabled = pickBool(cloud.screenshotProtectionEnabled, localPending.screenshotProtectionEnabled, defaultPrefs.screenshotProtectionEnabled),
+            amoledBlackEnabled = pickBool(cloud.amoledBlackEnabled, localPending.amoledBlackEnabled, defaultPrefs.amoledBlackEnabled),
+            glassIntensity = pickString(cloud.glassIntensity, localPending.glassIntensity, defaultPrefs.glassIntensity),
+            cornerStyle = pickString(cloud.cornerStyle, localPending.cornerStyle, defaultPrefs.cornerStyle),
+            fontStylePreference = pickString(cloud.fontStylePreference, localPending.fontStylePreference, defaultPrefs.fontStylePreference),
+            tabularNumbersEnabled = pickBool(cloud.tabularNumbersEnabled, localPending.tabularNumbersEnabled, defaultPrefs.tabularNumbersEnabled),
+            layoutDensity = pickString(cloud.layoutDensity, localPending.layoutDensity, defaultPrefs.layoutDensity),
+            reduceMotionEnabled = pickBool(cloud.reduceMotionEnabled, localPending.reduceMotionEnabled, defaultPrefs.reduceMotionEnabled),
+            hapticFeedbackEnabled = pickBool(cloud.hapticFeedbackEnabled, localPending.hapticFeedbackEnabled, defaultPrefs.hapticFeedbackEnabled),
+            stealthOnLaunch = pickBool(cloud.stealthOnLaunch, localPending.stealthOnLaunch, defaultPrefs.stealthOnLaunch),
+            liquidGlassLabEnabled = pickBool(cloud.liquidGlassLabEnabled, localPending.liquidGlassLabEnabled, defaultPrefs.liquidGlassLabEnabled),
+            liquidGlassCornerRadiusDp = pickFloat(cloud.liquidGlassCornerRadiusDp, localPending.liquidGlassCornerRadiusDp, defaultPrefs.liquidGlassCornerRadiusDp),
+            liquidGlassBlurRadiusDp = pickFloat(cloud.liquidGlassBlurRadiusDp, localPending.liquidGlassBlurRadiusDp, defaultPrefs.liquidGlassBlurRadiusDp),
+            liquidGlassRefractionStrength = pickFloat(cloud.liquidGlassRefractionStrength, localPending.liquidGlassRefractionStrength, defaultPrefs.liquidGlassRefractionStrength),
+            liquidGlassEdgeFalloff = pickFloat(cloud.liquidGlassEdgeFalloff, localPending.liquidGlassEdgeFalloff, defaultPrefs.liquidGlassEdgeFalloff),
+            liquidGlassLensZoom = pickFloat(cloud.liquidGlassLensZoom, localPending.liquidGlassLensZoom, defaultPrefs.liquidGlassLensZoom),
+            liquidGlassRefractionCurve = pickFloat(cloud.liquidGlassRefractionCurve, localPending.liquidGlassRefractionCurve, defaultPrefs.liquidGlassRefractionCurve),
+            liquidGlassChromaticDispersion = pickFloat(cloud.liquidGlassChromaticDispersion, localPending.liquidGlassChromaticDispersion, defaultPrefs.liquidGlassChromaticDispersion),
+            liquidGlassSpecularStrength = pickFloat(cloud.liquidGlassSpecularStrength, localPending.liquidGlassSpecularStrength, defaultPrefs.liquidGlassSpecularStrength),
+            liquidGlassTintAlpha = pickFloat(cloud.liquidGlassTintAlpha, localPending.liquidGlassTintAlpha, defaultPrefs.liquidGlassTintAlpha),
+            liquidGlassAccentGlowAlpha = pickFloat(cloud.liquidGlassAccentGlowAlpha, localPending.liquidGlassAccentGlowAlpha, defaultPrefs.liquidGlassAccentGlowAlpha)
         )
     }
 

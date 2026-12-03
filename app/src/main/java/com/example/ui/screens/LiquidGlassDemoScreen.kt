@@ -42,11 +42,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,6 +167,18 @@ fun LiquidGlassDemoScreen(
         tintAlpha: Float,
         accentGlowAlpha: Float
     ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
+    onCommitOptics: (
+        cornerRadiusDp: Float,
+        blurRadiusDp: Float,
+        refractionStrength: Float,
+        edgeFalloff: Float,
+        lensZoom: Float,
+        refractionCurve: Float,
+        chromaticDispersion: Float,
+        specularStrength: Float,
+        tintAlpha: Float,
+        accentGlowAlpha: Float
+    ) -> Unit = onOpticsChanged,
     onResetOptics: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -182,9 +196,12 @@ fun LiquidGlassDemoScreen(
     var refractionCurve by remember { mutableFloatStateOf(initialRefractionCurve) }
     var chromaticDispersion by remember { mutableFloatStateOf(initialChromaticDispersion) }
     var accentGlowAlpha by remember { mutableFloatStateOf(initialAccentGlowAlpha) }
+    var isDraggingOptics by remember { mutableStateOf(false) }
+    var hasDirtyDragToCommit by remember { mutableStateOf(false) }
     var showControlsSheet by remember { mutableStateOf(true) }
 
     LaunchedEffect(
+        isDraggingOptics,
         initialCornerRadiusDp,
         initialBlurRadiusDp,
         initialRefractionStrength,
@@ -196,6 +213,7 @@ fun LiquidGlassDemoScreen(
         initialTintAlpha,
         initialAccentGlowAlpha
     ) {
+        if (isDraggingOptics) return@LaunchedEffect
         if (kotlin.math.abs(cornerRadiusDp - initialCornerRadiusDp) > 0.01f) cornerRadiusDp = initialCornerRadiusDp
         if (kotlin.math.abs(blurRadiusDp - initialBlurRadiusDp) > 0.01f) blurRadiusDp = initialBlurRadiusDp
         if (kotlin.math.abs(refractionStrength - initialRefractionStrength) > 0.01f) refractionStrength = initialRefractionStrength
@@ -208,8 +226,9 @@ fun LiquidGlassDemoScreen(
         if (kotlin.math.abs(accentGlowAlpha - initialAccentGlowAlpha) > 0.002f) accentGlowAlpha = initialAccentGlowAlpha
     }
 
-    val emitOpticsUpdate = {
-        onOpticsChanged(
+    val emitOpticsUpdate = { commit: Boolean ->
+        val callback = if (commit) onCommitOptics else onOpticsChanged
+        callback(
             cornerRadiusDp,
             blurRadiusDp,
             refractionStrength,
@@ -221,6 +240,29 @@ fun LiquidGlassDemoScreen(
             tintAlpha,
             accentGlowAlpha
         )
+    }
+
+    val currentEmitCommit by rememberUpdatedState {
+        if (hasDirtyDragToCommit) {
+            hasDirtyDragToCommit = false
+            onCommitOptics(
+                cornerRadiusDp,
+                blurRadiusDp,
+                refractionStrength,
+                edgeFalloff,
+                lensZoom,
+                refractionCurve,
+                chromaticDispersion,
+                specularStrength,
+                tintAlpha,
+                accentGlowAlpha
+            )
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            currentEmitCommit()
+        }
     }
 
     val runtimeStatus = remember(isArabic) {
@@ -565,6 +607,8 @@ fun LiquidGlassDemoScreen(
                                 }
                                 IconButton(
                                     onClick = {
+                                        isDraggingOptics = false
+                                        hasDirtyDragToCommit = false
                                         cornerRadiusDp = 26f
                                         blurRadiusDp = 22f
                                         specularStrength = 0.85f
@@ -578,7 +622,7 @@ fun LiquidGlassDemoScreen(
                                         if (onResetOptics != null) {
                                             onResetOptics()
                                         } else {
-                                            emitOpticsUpdate()
+                                            emitOpticsUpdate(true)
                                         }
                                     },
                                     modifier = Modifier
@@ -594,15 +638,23 @@ fun LiquidGlassDemoScreen(
                                 }
                             }
 
+                            val finishSliderDrag = {
+                                isDraggingOptics = false
+                                hasDirtyDragToCommit = false
+                                emitOpticsUpdate(true)
+                            }
                             GlassParamSlider(
                                 label = if (isArabic) "نصف قطر الزوايا" else "Corner Radius",
                                 valueText = "${cornerRadiusDp.roundToInt()} dp",
                                 value = cornerRadiusDp,
                                 range = 8f..36f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     cornerRadiusDp = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_corner_radius"
                             )
                             GlassParamSlider(
@@ -611,9 +663,12 @@ fun LiquidGlassDemoScreen(
                                 value = blurRadiusDp,
                                 range = 0f..34f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     blurRadiusDp = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_blur_intensity"
                             )
                             GlassParamSlider(
@@ -622,9 +677,12 @@ fun LiquidGlassDemoScreen(
                                 value = refractionStrength,
                                 range = 0f..28f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     refractionStrength = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_agsl_refraction"
                             )
                             GlassParamSlider(
@@ -633,9 +691,12 @@ fun LiquidGlassDemoScreen(
                                 value = edgeFalloff,
                                 range = 0.10f..0.60f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     edgeFalloff = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_edge_falloff"
                             )
                             GlassParamSlider(
@@ -644,9 +705,12 @@ fun LiquidGlassDemoScreen(
                                 value = lensZoom,
                                 range = 0.90f..1.15f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     lensZoom = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_lens_magnification"
                             )
                             GlassParamSlider(
@@ -655,9 +719,12 @@ fun LiquidGlassDemoScreen(
                                 value = refractionCurve,
                                 range = 1.0f..4.0f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     refractionCurve = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_refraction_curve"
                             )
                             GlassParamSlider(
@@ -666,9 +733,12 @@ fun LiquidGlassDemoScreen(
                                 value = chromaticDispersion,
                                 range = 0.00f..0.30f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     chromaticDispersion = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_chromatic_dispersion"
                             )
                             GlassParamSlider(
@@ -677,9 +747,12 @@ fun LiquidGlassDemoScreen(
                                 value = specularStrength,
                                 range = 0f..1.4f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     specularStrength = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_specular_rim"
                             )
                             GlassParamSlider(
@@ -688,9 +761,12 @@ fun LiquidGlassDemoScreen(
                                 value = tintAlpha,
                                 range = 0.12f..0.78f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     tintAlpha = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_tint_scrim"
                             )
                             GlassParamSlider(
@@ -699,9 +775,12 @@ fun LiquidGlassDemoScreen(
                                 value = accentGlowAlpha,
                                 range = 0f..0.50f,
                                 onValueChange = {
+                                    isDraggingOptics = true
+                                    hasDirtyDragToCommit = true
                                     accentGlowAlpha = it
-                                    emitOpticsUpdate()
+                                    emitOpticsUpdate(false)
                                 },
+                                onValueChangeFinished = finishSliderDrag,
                                 testTag = "slider_accent_glow"
                             )
                         }
@@ -751,6 +830,7 @@ private fun GlassParamSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
     testTag: String
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -775,6 +855,7 @@ private fun GlassParamSlider(
         Slider(
             value = value,
             onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             valueRange = range,
             modifier = Modifier
                 .fillMaxWidth()

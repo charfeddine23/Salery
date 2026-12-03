@@ -211,4 +211,98 @@ class CloudPendingSyncCacheUnitTest {
         )
         assertTrue(CloudPendingSyncCache.hasMeaningfulVaultData(empty, txCount = 1, debtCount = 0))
     }
+
+    @Test
+    fun serializeAndDeserializeSettingsPreservesLiquidGlassAndAppearance() {
+        val original = UserSettings(
+            hasLocalAccount = true,
+            language = "en",
+            themeMode = "DARK",
+            designStyle = "CYBER_NEON",
+            amoledBlackEnabled = true,
+            liquidGlassLabEnabled = true,
+            liquidGlassCornerRadiusDp = 30f,
+            liquidGlassBlurRadiusDp = 24f,
+            liquidGlassRefractionStrength = 0.85f,
+            liquidGlassEdgeFalloff = 0.42f,
+            liquidGlassLensZoom = 1.11f,
+            liquidGlassRefractionCurve = 3.1f,
+            liquidGlassChromaticDispersion = 0.22f,
+            liquidGlassSpecularStrength = 0.9f,
+            liquidGlassTintAlpha = 0.28f,
+            liquidGlassAccentGlowAlpha = 0.36f
+        )
+
+        val serialized = CloudPendingSyncCache.serializeSettings(original)
+        val restored = CloudPendingSyncCache.deserializeSettings(serialized)
+
+        assertNotNull(restored)
+        assertEquals(original, restored)
+    }
+
+    @Test
+    fun mergeCloudAndLocalSettingsPreservesOfflineLiquidGlassEdits() {
+        val cloud = UserSettings(hasLocalAccount = true)
+        val localOffline = UserSettings(
+            hasLocalAccount = true,
+            themeMode = "DARK",
+            amoledBlackEnabled = true,
+            liquidGlassLabEnabled = true,
+            liquidGlassCornerRadiusDp = 28f,
+            liquidGlassBlurRadiusDp = 22f,
+            liquidGlassRefractionStrength = 0.72f,
+            liquidGlassEdgeFalloff = 0.35f,
+            liquidGlassLensZoom = 1.09f,
+            liquidGlassRefractionCurve = 2.8f,
+            liquidGlassChromaticDispersion = 0.16f,
+            liquidGlassSpecularStrength = 0.88f,
+            liquidGlassTintAlpha = 0.21f,
+            liquidGlassAccentGlowAlpha = 0.31f
+        )
+
+        val merged = CloudPendingSyncCache.mergeCloudAndLocalSettings(
+            cloud = cloud,
+            localPending = localOffline,
+            preferLocalAppearance = false
+        )
+
+        assertEquals("DARK", merged.themeMode)
+        assertTrue(merged.amoledBlackEnabled)
+        assertTrue(merged.liquidGlassLabEnabled)
+        assertEquals(28f, merged.liquidGlassCornerRadiusDp, 0.001f)
+        assertEquals(22f, merged.liquidGlassBlurRadiusDp, 0.001f)
+        assertEquals(0.72f, merged.liquidGlassRefractionStrength, 0.001f)
+        assertEquals(0.35f, merged.liquidGlassEdgeFalloff, 0.001f)
+        assertEquals(1.09f, merged.liquidGlassLensZoom, 0.001f)
+        assertEquals(2.8f, merged.liquidGlassRefractionCurve, 0.001f)
+        assertEquals(0.16f, merged.liquidGlassChromaticDispersion, 0.001f)
+        assertEquals(0.88f, merged.liquidGlassSpecularStrength, 0.001f)
+        assertEquals(0.21f, merged.liquidGlassTintAlpha, 0.001f)
+        assertEquals(0.31f, merged.liquidGlassAccentGlowAlpha, 0.001f)
+    }
+
+    @Test
+    fun mergeCloudAndLocalSettingsRespectsPreferLocalAppearanceForResetAndDisable() {
+        val cloudCustom = UserSettings(
+            hasLocalAccount = true,
+            amoledBlackEnabled = true,
+            liquidGlassLabEnabled = true,
+            liquidGlassCornerRadiusDp = 31f,
+            liquidGlassLensZoom = 1.14f,
+            liquidGlassChromaticDispersion = 0.25f
+        )
+        val localReset = UserSettings(hasLocalAccount = true)
+
+        val merged = CloudPendingSyncCache.mergeCloudAndLocalSettings(
+            cloud = cloudCustom,
+            localPending = localReset,
+            preferLocalAppearance = true
+        )
+
+        assertFalse(merged.amoledBlackEnabled)
+        assertFalse(merged.liquidGlassLabEnabled)
+        assertEquals(localReset.liquidGlassCornerRadiusDp, merged.liquidGlassCornerRadiusDp, 0.001f)
+        assertEquals(localReset.liquidGlassLensZoom, merged.liquidGlassLensZoom, 0.001f)
+        assertEquals(localReset.liquidGlassChromaticDispersion, merged.liquidGlassChromaticDispersion, 0.001f)
+    }
 }

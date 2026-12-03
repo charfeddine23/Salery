@@ -93,11 +93,9 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
-import com.example.ui.components.lux.LuxSavingsGoalSheet
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.LocalLuxDesignEnabled
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.LocalBreathingGlowEnabled
 import com.example.ui.theme.RoseNeon
@@ -1408,15 +1406,6 @@ fun SavingsGoalDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
-    if (LocalLuxDesignEnabled.current) {
-        LuxSavingsGoalSheet(
-            currentGoalAmount = currentGoal,
-            isArabic = isArabic,
-            onDismiss = onDismiss,
-            onSave = onConfirm
-        )
-        return
-    }
     val colors = LiquidGlassTheme.colors
     val strings = AppStrings.current
     val dimens = LocalAdaptiveDimens.current
