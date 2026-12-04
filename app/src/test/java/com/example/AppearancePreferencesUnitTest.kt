@@ -13,9 +13,11 @@ import com.example.ui.theme.LuxArabicFontFamily
 import com.example.ui.theme.LuxDisplayFontFamily
 import com.example.ui.theme.LuxMonoFontFamily
 import com.example.ui.theme.LuxRoundedFontFamily
+import com.example.ui.theme.ModalBlurController
 import com.example.ui.theme.applyAppearanceOverrides
 import com.example.ui.theme.buildAppTypography
 import com.example.ui.theme.resolveCornerRadiusOverride
+import com.example.ui.theme.resolveFullBlurDialogColors
 import com.example.ui.theme.resolveOpaqueSettingsColors
 import com.example.ui.theme.resolvePreferredFontFamily
 import com.example.ui.theme.solidOver
@@ -300,5 +302,58 @@ class AppearancePreferencesUnitTest {
 
         val blended = Color(0xFF38BDF8).copy(alpha = 0.16f).solidOver(Color(0xFF0A111D))
         assertEquals(1f, blended.alpha, 0.0001f)
+    }
+
+    @Test
+    fun modalBlurController_tracksNestedAcquiredDialogsSafely() {
+        val controller = ModalBlurController()
+        assertFalse(controller.isBlurred)
+
+        controller.acquire()
+        assertTrue(controller.isBlurred)
+
+        // Stacked modal dialog (e.g., AddOrEditVaultKeyDialog -> AppPresetPickerDialog)
+        controller.acquire()
+        assertTrue(controller.isBlurred)
+
+        controller.release()
+        assertTrue(controller.isBlurred)
+
+        controller.release()
+        assertFalse(controller.isBlurred)
+
+        // Extra release must clamp safely at 0 and never go negative
+        controller.release()
+        assertFalse(controller.isBlurred)
+        controller.acquire()
+        assertTrue(controller.isBlurred)
+    }
+
+    @Test
+    fun resolveFullBlurDialogColors_keepsInnerSurfacesOpaqueAndEnablesFrostedShellOnApi31() {
+        listOf(DarkLiquidGlassColors, LightLiquidGlassColors, DarkNeumorphicColors).forEach { preset ->
+            listOf(false, true).forEach { amoled ->
+                val api31Colors = preset.resolveFullBlurDialogColors(
+                    amoledBlack = amoled,
+                    isHardwareBlurSupported = true
+                )
+                assertEquals(1f, api31Colors.glassCard.alpha, 0.0001f)
+                assertEquals(1f, api31Colors.glassSurface.alpha, 0.0001f)
+                assertEquals(1f, api31Colors.glassBorder.alpha, 0.0001f)
+                assertEquals(1f, api31Colors.glassBorderSubtle.alpha, 0.0001f)
+                val expectedShellAlpha = if (preset.isDark) 0.82f else 0.86f
+                assertEquals(expectedShellAlpha, api31Colors.dialogBackground.alpha, 0.005f)
+
+                val legacyColors = preset.resolveFullBlurDialogColors(
+                    amoledBlack = amoled,
+                    isHardwareBlurSupported = false
+                )
+                assertEquals(1f, legacyColors.glassCard.alpha, 0.0001f)
+                assertEquals(1f, legacyColors.glassSurface.alpha, 0.0001f)
+                assertEquals(1f, legacyColors.glassBorder.alpha, 0.0001f)
+                assertEquals(1f, legacyColors.glassBorderSubtle.alpha, 0.0001f)
+                assertEquals(1f, legacyColors.dialogBackground.alpha, 0.0001f)
+            }
+        }
     }
 }

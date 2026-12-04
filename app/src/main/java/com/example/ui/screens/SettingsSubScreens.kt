@@ -119,6 +119,7 @@ import com.example.ui.components.AppearanceSegmentedCard
 import com.example.ui.components.AppearanceToggleItemRow
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
+import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.components.LiquidLanguageSegmentedControl
 import com.example.ui.components.LiquidThemeSegmentedControl
 import com.example.ui.components.VaultixLogoContainer
@@ -1038,7 +1039,6 @@ private fun EditAccountProfileDialog(
     onDismiss: () -> Unit,
     onSave: (firstName: String, lastName: String, username: String, pickedPhotoUri: Uri?, removeCustomPhoto: Boolean) -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
     val context = LocalContext.current
     val isScreenshotProtected = LocalScreenshotProtection.current
 
@@ -1083,8 +1083,8 @@ private fun EditAccountProfileDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        ProvideOpaqueSettingsSurface {
-        val opaqueColors = LiquidGlassTheme.colors
+        ProvideFullBlurDialogSurface {
+        val colors = LiquidGlassTheme.colors
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
@@ -1094,7 +1094,7 @@ private fun EditAccountProfileDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp),
                 shape = RoundedCornerShape(26.dp),
-                backgroundColor = opaqueColors.dialogBackground
+                backgroundColor = colors.dialogBackground
             ) {
                 Column(
                     modifier = Modifier

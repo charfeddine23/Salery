@@ -124,10 +124,12 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.cloud.GoogleAuthUiState
 import com.example.ui.components.GlassBackground
+import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.VaultixBrandOrange
+import com.example.ui.theme.solidOver
 import com.example.ui.theme.VaultixBrandOrangeLight
 import com.example.ui.theme.breathingGlow
 import com.example.viewmodel.SavedAuthAccount
@@ -1604,106 +1606,122 @@ private fun ForgotPasswordDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = palette.dialogSurface,
-            border = BorderStroke(1.dp, palette.cardBorder),
-            shadowElevation = 20.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(22.dp)
+        ProvideFullBlurDialogSurface {
+            val modalColors = LiquidGlassTheme.colors
+            val modalPalette = palette.copy(
+                dialogSurface = modalColors.dialogBackground,
+                cardSurface = modalColors.glassCard,
+                cardBorder = modalColors.glassBorder,
+                fieldBg = modalColors.glassSurface,
+                fieldFocusedBg = modalColors.glassCard,
+                fieldBorder = modalColors.glassBorderSubtle,
+                textPrimary = modalColors.textPrimary,
+                textSecondary = modalColors.textSecondary,
+                textMuted = modalColors.textMuted,
+                infoBg = modalColors.primaryNeon.copy(alpha = 0.12f).solidOver(modalColors.glassSurface),
+                infoBorder = modalColors.glassBorder
+            )
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = modalPalette.dialogSurface,
+                border = BorderStroke(1.dp, modalPalette.cardBorder),
+                shadowElevation = 20.dp
             ) {
-                Text(
-                    text = if (isArabic) "استرجاع كلمة السر" else "Reset Password",
-                    color = palette.textPrimary,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (isArabic) {
-                        "أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة السر."
-                    } else {
-                        "Enter your email address and we'll send you a password reset link."
-                    },
-                    color = palette.textMuted,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                AuthPillTextField(
-                    value = resetEmail,
-                    onValueChange = {
-                        resetEmail = it
-                        feedbackMessage = null
-                    },
-                    placeholder = if (isArabic) "بريدك الإلكتروني" else "Your Email Address",
-                    palette = palette,
-                    leadingIcon = Icons.Outlined.Email,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AuthInlineBanner(
-                    message = feedbackMessage,
-                    isError = !isSuccess,
-                    palette = palette,
-                    testTag = "auth_forgot_password_feedback"
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(22.dp)
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        enabled = !isSending,
-                        modifier = Modifier.heightIn(min = 48.dp)
+                    Text(
+                        text = if (isArabic) "استرجاع كلمة السر" else "Reset Password",
+                        color = modalPalette.textPrimary,
+                        fontFamily = VaultixRoundedFont,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isArabic) {
+                            "أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة السر."
+                        } else {
+                            "Enter your email address and we'll send you a password reset link."
+                        },
+                        color = modalPalette.textMuted,
+                        fontFamily = VaultixRoundedFont,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    AuthPillTextField(
+                        value = resetEmail,
+                        onValueChange = {
+                            resetEmail = it
+                            feedbackMessage = null
+                        },
+                        placeholder = if (isArabic) "بريدك الإلكتروني" else "Your Email Address",
+                        palette = modalPalette,
+                        leadingIcon = Icons.Outlined.Email,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Done
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    AuthInlineBanner(
+                        message = feedbackMessage,
+                        isError = !isSuccess,
+                        palette = modalPalette,
+                        testTag = "auth_forgot_password_feedback"
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isArabic) "إغلاق" else "Close",
-                            color = palette.textMuted,
-                            fontFamily = VaultixRoundedFont,
-                            fontWeight = FontWeight.SemiBold
+                        TextButton(
+                            onClick = onDismiss,
+                            enabled = !isSending,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "إغلاق" else "Close",
+                                color = modalPalette.textMuted,
+                                fontFamily = VaultixRoundedFont,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        GlowingCyanButton(
+                            text = if (isArabic) "إرسال الرابط" else "Send Link",
+                            palette = modalPalette,
+                            isLoading = isSending,
+                            onClick = {
+                                val clean = resetEmail.trim()
+                                if (clean.isEmpty() || !isValidAuthEmail(clean)) {
+                                    isSuccess = false
+                                    feedbackMessage = if (isArabic) {
+                                        "يرجى إدخال بريد إلكتروني صحيح"
+                                    } else {
+                                        "Please enter a valid email address"
+                                    }
+                                } else {
+                                    isSending = true
+                                    feedbackMessage = null
+                                    onSendReset(clean) { ok, msg ->
+                                        isSending = false
+                                        isSuccess = ok
+                                        feedbackMessage = msg
+                                    }
+                                }
+                            },
+                            modifier = Modifier.height(48.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    GlowingCyanButton(
-                        text = if (isArabic) "إرسال الرابط" else "Send Link",
-                        palette = palette,
-                        isLoading = isSending,
-                        onClick = {
-                            val clean = resetEmail.trim()
-                            if (clean.isEmpty() || !isValidAuthEmail(clean)) {
-                                isSuccess = false
-                                feedbackMessage = if (isArabic) {
-                                    "يرجى إدخال بريد إلكتروني صحيح"
-                                } else {
-                                    "Please enter a valid email address"
-                                }
-                            } else {
-                                isSending = true
-                                feedbackMessage = null
-                                onSendReset(clean) { ok, msg ->
-                                    isSending = false
-                                    isSuccess = ok
-                                    feedbackMessage = msg
-                                }
-                            }
-                        },
-                        modifier = Modifier.height(48.dp)
-                    )
                 }
             }
         }

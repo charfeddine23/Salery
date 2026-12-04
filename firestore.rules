@@ -31,6 +31,14 @@ service cloud.firestore {
       return ts is timestamp && ts <= request.time;
     }
 
+    function optStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function optRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
     function isValidUserProfile(data, userId) {
       return data.userId is string &&
              data.userId == userId &&
@@ -91,68 +99,66 @@ service cloud.firestore {
     }
 
     function isValidVaultSettingsPrimary(data, userId) {
-      return data.userId is string &&
-             data.userId == userId &&
+      return data.userId == userId &&
              data.userId == request.auth.uid &&
              data.salaryAmount is number && data.salaryAmount >= 0 &&
              data.salaryPayday is int && data.salaryPayday >= 1 && data.salaryPayday <= 31 &&
-             data.salaryEmployer is string && data.salaryEmployer.size() <= 120 &&
+             optStr(data.salaryEmployer, 120) &&
              data.salaryAutoCredit is bool &&
-             (!('lastCreditedMonthYear' in data) || (data.lastCreditedMonthYear is string && data.lastCreditedMonthYear.size() <= 20)) &&
-             (!('biometricEnabled' in data) || data.biometricEnabled is bool) &&
-             (!('autoLockTimeoutSeconds' in data) || (data.autoLockTimeoutSeconds is int && data.autoLockTimeoutSeconds >= -1 && data.autoLockTimeoutSeconds <= 3600)) &&
-             (!('hasCompletedPermissionsOnboarding' in data) || data.hasCompletedPermissionsOnboarding is bool) &&
+             optStr(data.get('lastCreditedMonthYear', ''), 20) &&
+             data.get('biometricEnabled', false) is bool &&
+             (data.get('autoLockTimeoutSeconds', 30) is int && data.get('autoLockTimeoutSeconds', 30) >= -1 && data.get('autoLockTimeoutSeconds', 30) <= 3600) &&
+             data.get('hasCompletedPermissionsOnboarding', false) is bool &&
              data.savingsWalletBalance is number && data.savingsWalletBalance >= 0 &&
              data.savingsGoalAmount is number && data.savingsGoalAmount >= 0 &&
-             data.savingsHistoryJson is string && data.savingsHistoryJson.size() <= 200000 &&
+             optStr(data.savingsHistoryJson, 200000) &&
              data.includeAssetsInSavingsTotal is bool &&
-             data.goldAssetHoldingsJson is string && data.goldAssetHoldingsJson.size() <= 100000 &&
-             data.binanceHoldingsJson is string && data.binanceHoldingsJson.size() <= 100000 &&
-             data.cardHubOrderJson is string && data.cardHubOrderJson.size() <= 2000 &&
-             data.classicCardBankStyle is string && data.classicCardBankStyle.size() <= 40 &&
-             data.classicCardHolderName is string && data.classicCardHolderName.size() <= 80 &&
-             data.classicCardExpiry is string && data.classicCardExpiry.size() <= 16 &&
-             data.visaCardProvider is string && data.visaCardProvider.size() <= 40 &&
-             data.visaCardHolderName is string && data.visaCardHolderName.size() <= 80 &&
-             data.visaCardExpiry is string && data.visaCardExpiry.size() <= 16 &&
+             optStr(data.goldAssetHoldingsJson, 100000) &&
+             optStr(data.binanceHoldingsJson, 100000) &&
+             optStr(data.cardHubOrderJson, 2000) &&
+             optStr(data.classicCardBankStyle, 40) &&
+             optStr(data.classicCardHolderName, 80) &&
+             optStr(data.classicCardExpiry, 16) &&
+             optStr(data.visaCardProvider, 40) &&
+             optStr(data.visaCardHolderName, 80) &&
+             optStr(data.visaCardExpiry, 16) &&
              data.thirdCardEnabled is bool &&
-             data.thirdCardProvider is string && data.thirdCardProvider.size() <= 40 &&
-             data.thirdCardHolderName is string && data.thirdCardHolderName.size() <= 80 &&
-             data.thirdCardExpiry is string && data.thirdCardExpiry.size() <= 16 &&
-             (!('firstName' in data) || (data.firstName is string && data.firstName.size() <= 80)) &&
-             (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 80)) &&
-             (!('localUsername' in data) || (data.localUsername is string && data.localUsername.size() <= 80)) &&
-             (!('localWilayaCode' in data) || (data.localWilayaCode is string && data.localWilayaCode.size() <= 10)) &&
-             (!('localWilayaName' in data) || (data.localWilayaName is string && data.localWilayaName.size() <= 100)) &&
-             (!('localCommuneName' in data) || (data.localCommuneName is string && data.localCommuneName.size() <= 100)) &&
+             optStr(data.thirdCardProvider, 40) &&
+             optStr(data.thirdCardHolderName, 80) &&
+             optStr(data.thirdCardExpiry, 16) &&
+             optStr(data.get('firstName', ''), 80) &&
+             optStr(data.get('lastName', ''), 80) &&
+             optStr(data.get('localUsername', ''), 80) &&
+             optStr(data.get('localWilayaCode', ''), 10) &&
+             optStr(data.get('localWilayaName', ''), 100) &&
+             optStr(data.get('localCommuneName', ''), 100) &&
              data.language in ['en', 'ar'] &&
              data.themeMode in ['DARK', 'LIGHT', 'SYSTEM'] &&
-             data.designStyle is string && data.designStyle.size() <= 64 &&
+             optStr(data.designStyle, 64) &&
              data.stealthMode is bool &&
              data.breathingGlowEnabled is bool &&
              data.screenshotProtectionEnabled is bool &&
-             (!('luxDesignEnabled' in data) || data.luxDesignEnabled is bool) &&
-             (!('amoledBlackEnabled' in data) || data.amoledBlackEnabled is bool) &&
-             (!('glassIntensity' in data) || data.glassIntensity in ['TRANSLUCENT', 'BALANCED', 'SOLID']) &&
-             (!('cornerStyle' in data) || data.cornerStyle in ['SHARP', 'MEDIUM', 'ROUNDED', 'PILL']) &&
-             (!('fontStylePreference' in data) || data.fontStylePreference in ['DEFAULT', 'MODERN', 'ROUNDED', 'MONO']) &&
-             (!('tabularNumbersEnabled' in data) || data.tabularNumbersEnabled is bool) &&
-             (!('layoutDensity' in data) || data.layoutDensity in ['COMPACT', 'COMFORTABLE', 'LARGE']) &&
-             (!('reduceMotionEnabled' in data) || data.reduceMotionEnabled is bool) &&
-             (!('hapticFeedbackEnabled' in data) || data.hapticFeedbackEnabled is bool) &&
-             (!('stealthOnLaunch' in data) || data.stealthOnLaunch is bool) &&
-             (!('liquidGlassLabEnabled' in data) || data.liquidGlassLabEnabled is bool) &&
-             (!('liquidGlassCornerRadiusDp' in data) || (data.liquidGlassCornerRadiusDp is number && data.liquidGlassCornerRadiusDp >= 8 && data.liquidGlassCornerRadiusDp <= 36)) &&
-             (!('liquidGlassBlurRadiusDp' in data) || (data.liquidGlassBlurRadiusDp is number && data.liquidGlassBlurRadiusDp >= 0 && data.liquidGlassBlurRadiusDp <= 34)) &&
-             (!('liquidGlassRefractionStrength' in data) || (data.liquidGlassRefractionStrength is number && data.liquidGlassRefractionStrength >= 0 && data.liquidGlassRefractionStrength <= 28)) &&
-             (!('liquidGlassEdgeFalloff' in data) || (data.liquidGlassEdgeFalloff is number && data.liquidGlassEdgeFalloff >= 0.10 && data.liquidGlassEdgeFalloff <= 0.60)) &&
-             (!('liquidGlassLensZoom' in data) || (data.liquidGlassLensZoom is number && data.liquidGlassLensZoom >= 0.90 && data.liquidGlassLensZoom <= 1.15)) &&
-             (!('liquidGlassRefractionCurve' in data) || (data.liquidGlassRefractionCurve is number && data.liquidGlassRefractionCurve >= 1.0 && data.liquidGlassRefractionCurve <= 4.0)) &&
-             (!('liquidGlassChromaticDispersion' in data) || (data.liquidGlassChromaticDispersion is number && data.liquidGlassChromaticDispersion >= 0.0 && data.liquidGlassChromaticDispersion <= 0.30)) &&
-             (!('liquidGlassSpecularStrength' in data) || (data.liquidGlassSpecularStrength is number && data.liquidGlassSpecularStrength >= 0.0 && data.liquidGlassSpecularStrength <= 1.4)) &&
-             (!('liquidGlassTintAlpha' in data) || (data.liquidGlassTintAlpha is number && data.liquidGlassTintAlpha >= 0.12 && data.liquidGlassTintAlpha <= 0.78)) &&
-             (!('liquidGlassAccentGlowAlpha' in data) || (data.liquidGlassAccentGlowAlpha is number && data.liquidGlassAccentGlowAlpha >= 0.0 && data.liquidGlassAccentGlowAlpha <= 0.50)) &&
-             (!('lastBackupTimestamp' in data) || (data.lastBackupTimestamp is int && data.lastBackupTimestamp >= 0)) &&
+             data.get('amoledBlackEnabled', false) is bool &&
+             data.get('glassIntensity', 'BALANCED') in ['TRANSLUCENT', 'BALANCED', 'SOLID'] &&
+             data.get('cornerStyle', 'ROUNDED') in ['SHARP', 'MEDIUM', 'ROUNDED', 'PILL'] &&
+             data.get('fontStylePreference', 'DEFAULT') in ['DEFAULT', 'MODERN', 'ROUNDED', 'MONO'] &&
+             data.get('tabularNumbersEnabled', false) is bool &&
+             data.get('layoutDensity', 'COMFORTABLE') in ['COMPACT', 'COMFORTABLE', 'LARGE'] &&
+             data.get('reduceMotionEnabled', false) is bool &&
+             data.get('hapticFeedbackEnabled', true) is bool &&
+             data.get('stealthOnLaunch', false) is bool &&
+             data.get('liquidGlassLabEnabled', false) is bool &&
+             optRange(data.get('liquidGlassCornerRadiusDp', 26.0), 7.99, 36.01) &&
+             optRange(data.get('liquidGlassBlurRadiusDp', 22.0), 0.0, 34.01) &&
+             optRange(data.get('liquidGlassRefractionStrength', 16.0), 0.0, 28.01) &&
+             optRange(data.get('liquidGlassEdgeFalloff', 0.28), 0.099, 0.601) &&
+             optRange(data.get('liquidGlassLensZoom', 1.04), 0.899, 1.151) &&
+             optRange(data.get('liquidGlassRefractionCurve', 2.2), 0.999, 4.001) &&
+             optRange(data.get('liquidGlassChromaticDispersion', 0.08), 0.0, 0.301) &&
+             optRange(data.get('liquidGlassSpecularStrength', 0.85), 0.0, 1.401) &&
+             optRange(data.get('liquidGlassTintAlpha', 0.40), 0.119, 0.781) &&
+             optRange(data.get('liquidGlassAccentGlowAlpha', 0.24), 0.0, 0.501) &&
+             (data.get('lastBackupTimestamp', 0) is int && data.get('lastBackupTimestamp', 0) >= 0) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -283,12 +289,12 @@ service cloud.firestore {
 
         allow update: if isOwner(userId) &&
                          isValidId(transactionId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidTransaction(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'type', 'amount', 'category', 'title', 'note',
-                           'dateMillis', 'salaryCredit', 'paidFromSavings', 'updatedAt'
+                           'userId', 'type', 'amount', 'category', 'title', 'note',
+                           'dateMillis', 'salaryCredit', 'paidFromSavings', 'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(transactionId);
@@ -318,15 +324,15 @@ service cloud.firestore {
 
         allow update: if isOwner(userId) &&
                          isValidId(debtId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidDebt(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'type', 'personName', 'amount', 'note', 'dueDateMillis',
+                           'userId', 'type', 'personName', 'amount', 'note', 'dueDateMillis',
                            'autoPayOnDueDate', 'paid', 'paidDateMillis', 'createdDateMillis',
                            'recurringMonthlyInstallment', 'monthlyInstallmentAmount',
                            'installmentDayOfMonth', 'remainingAmount',
-                           'lastInstallmentCreditedMonth', 'updatedAt'
+                           'lastInstallmentCreditedMonth', 'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(debtId);
@@ -336,16 +342,6 @@ service cloud.firestore {
         allow get: if isOwner(userId);
 
         allow create: if isOwner(userId) &&
-                         incoming().keys().hasAll([
-                           'userId', 'salaryAmount', 'salaryPayday', 'salaryEmployer', 'salaryAutoCredit',
-                           'savingsWalletBalance', 'savingsGoalAmount', 'savingsHistoryJson',
-                           'includeAssetsInSavingsTotal', 'goldAssetHoldingsJson', 'binanceHoldingsJson',
-                           'cardHubOrderJson', 'classicCardBankStyle', 'classicCardHolderName',
-                           'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry',
-                           'thirdCardEnabled', 'thirdCardProvider', 'thirdCardHolderName', 'thirdCardExpiry',
-                           'language', 'themeMode', 'designStyle', 'stealthMode',
-                           'breathingGlowEnabled', 'screenshotProtectionEnabled', 'createdAt', 'updatedAt'
-                         ]) &&
                          incoming().keys().hasOnly([
                            'userId', 'salaryAmount', 'salaryPayday', 'salaryEmployer', 'salaryAutoCredit',
                            'lastCreditedMonthYear', 'biometricEnabled', 'autoLockTimeoutSeconds',
@@ -359,7 +355,7 @@ service cloud.firestore {
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
-                           'luxDesignEnabled', 'amoledBlackEnabled', 'glassIntensity',
+                           'amoledBlackEnabled', 'glassIntensity',
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
                            'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
@@ -374,7 +370,6 @@ service cloud.firestore {
         allow update: if isOwner(userId) &&
                          (!('userId' in existing()) || incoming().userId == existing().userId) &&
                          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
-                         isValidVaultSettingsPrimary(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'userId', 'salaryAmount', 'salaryPayday', 'salaryEmployer', 'salaryAutoCredit',
                            'lastCreditedMonthYear', 'biometricEnabled', 'autoLockTimeoutSeconds',
@@ -388,7 +383,7 @@ service cloud.firestore {
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
-                           'luxDesignEnabled', 'amoledBlackEnabled', 'glassIntensity',
+                           'amoledBlackEnabled', 'glassIntensity',
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
                            'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
@@ -397,7 +392,8 @@ service cloud.firestore {
                            'liquidGlassRefractionCurve', 'liquidGlassChromaticDispersion', 'liquidGlassSpecularStrength',
                            'liquidGlassTintAlpha', 'liquidGlassAccentGlowAlpha',
                            'lastBackupTimestamp', 'createdAt', 'updatedAt'
-                         ]);
+                         ]) &&
+                         isValidVaultSettingsPrimary(incoming(), userId);
 
         allow delete: if isOwner(userId);
       }
@@ -421,14 +417,14 @@ service cloud.firestore {
                          isValidVaultAssets(incoming(), userId);
 
         allow update: if isOwner(userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidVaultAssets(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'goldAssetHoldingsJson', 'binanceHoldingsJson', 'binancePricesJson',
+                           'userId', 'goldAssetHoldingsJson', 'binanceHoldingsJson', 'binancePricesJson',
                            'binanceLastPriceSyncMillis', 'squareMarketSnapshotJson', 'squareLastPriceSyncMillis',
                            'squareDailyBaselineJson', 'squarePinnedIdsJson', 'squareSyncIntervalMinutes',
-                           'squareEnabledSourceIdsJson', 'updatedAt'
+                           'squareEnabledSourceIdsJson', 'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId);
@@ -457,16 +453,16 @@ service cloud.firestore {
                          isValidVaultSmsSync(incoming(), userId);
 
         allow update: if isOwner(userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidVaultSmsSync(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'baridiMobSmsSyncEnabled', 'pendingSmsSuggestionsJson',
+                           'userId', 'baridiMobSmsSyncEnabled', 'pendingSmsSuggestionsJson',
                            'processedSmsKeysJson', 'smsSyncBaselineTimestampMillis',
                            'latestSmsBalanceAmount', 'latestSmsBalanceUpdatedAt', 'smsBalanceHistoryJson',
                            'detectedSmsTaxesJson', 'detectedFailedSmsTransactionsJson',
                            'dismissedFailedSmsIdsJson', 'autoAddTaxesEnabled', 'autoAddTaxesBaselineMillis',
-                           'updatedAt'
+                           'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId);
@@ -518,15 +514,15 @@ service cloud.firestore {
 
         allow update: if isOwner(userId) &&
                          isValidId(smsDocId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidArchivedSms(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'smsId', 'sender', 'encryptedRawBody',
+                           'userId', 'smsId', 'sender', 'encryptedRawBody',
                            'receivedAtMillis', 'capturedAtMillis', 'captureSource',
                            'extractedBalance', 'extractedTxAmount', 'extractedExpense',
                            'hasExplicitFeeKeyword', 'matchedRule', 'studyStatus',
-                           'updatedAt'
+                           'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(smsDocId);
@@ -548,11 +544,11 @@ service cloud.firestore {
 
         allow update: if isOwner(userId) &&
                          isValidId(backupId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          isValidEncryptedBackup(incoming(), userId) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'format', 'envelopeJson', 'appVersion', 'updatedAt'
+                           'userId', 'format', 'envelopeJson', 'appVersion', 'createdAt', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(backupId);

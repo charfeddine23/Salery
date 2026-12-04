@@ -89,7 +89,6 @@ import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.solidOver
 import com.example.viewmodel.BackupRestoreOutcome
@@ -115,7 +114,6 @@ fun BackupRestoreDialog(
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
-    val colors = LiquidGlassTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -361,9 +359,10 @@ fun BackupRestoreDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        ProvideOpaqueSettingsSurface {
+        ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val dialogBg = colors.dialogBackground
+            val innerBase = colors.glassSurface
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -391,8 +390,8 @@ fun BackupRestoreDialog(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.primaryNeon.copy(alpha = 0.16f).solidOver(dialogBg))
-                                    .border(1.dp, colors.primaryNeon.copy(alpha = 0.4f).solidOver(dialogBg), RoundedCornerShape(12.dp)),
+                                    .background(colors.primaryNeon.copy(alpha = 0.16f).solidOver(innerBase))
+                                    .border(1.dp, colors.primaryNeon.copy(alpha = 0.4f).solidOver(innerBase), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                             Icon(
@@ -477,11 +476,11 @@ fun BackupRestoreDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(
-                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.08f).solidOver(dialogBg) else colors.glassCard
+                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.08f).solidOver(innerBase) else colors.glassCard
                         )
                         .border(
                             1.dp,
-                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.45f).solidOver(dialogBg) else colors.glassBorderSubtle,
+                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.45f).solidOver(innerBase) else colors.glassBorderSubtle,
                             RoundedCornerShape(16.dp)
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -603,8 +602,8 @@ fun BackupRestoreDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(colors.primaryNeon.copy(alpha = 0.08f).solidOver(dialogBg))
-                            .border(1.dp, colors.primaryNeon.copy(alpha = 0.35f).solidOver(dialogBg), RoundedCornerShape(16.dp))
+                            .background(colors.primaryNeon.copy(alpha = 0.08f).solidOver(innerBase))
+                            .border(1.dp, colors.primaryNeon.copy(alpha = 0.35f).solidOver(innerBase), RoundedCornerShape(16.dp))
                             .padding(14.dp)
                             .testTag("encrypted_cloud_vault_section")
                     ) {
@@ -739,8 +738,8 @@ fun BackupRestoreDialog(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(AmberNeon.copy(alpha = 0.09f).solidOver(dialogBg))
-                            .border(1.dp, AmberNeon.copy(alpha = 0.45f).solidOver(dialogBg), RoundedCornerShape(16.dp))
+                            .background(AmberNeon.copy(alpha = 0.09f).solidOver(innerBase))
+                            .border(1.dp, AmberNeon.copy(alpha = 0.45f).solidOver(innerBase), RoundedCornerShape(16.dp))
                             .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -864,13 +863,13 @@ fun BackupRestoreDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isErrorMessage) RoseNeon.copy(alpha = 0.12f).solidOver(dialogBg)
-                                else EmeraldNeon.copy(alpha = 0.12f).solidOver(dialogBg)
+                                if (isErrorMessage) RoseNeon.copy(alpha = 0.12f).solidOver(innerBase)
+                                else EmeraldNeon.copy(alpha = 0.12f).solidOver(innerBase)
                             )
                             .border(
                                 1.dp,
-                                if (isErrorMessage) RoseNeon.copy(alpha = 0.35f).solidOver(dialogBg)
-                                else EmeraldNeon.copy(alpha = 0.35f).solidOver(dialogBg),
+                                if (isErrorMessage) RoseNeon.copy(alpha = 0.35f).solidOver(innerBase)
+                                else EmeraldNeon.copy(alpha = 0.35f).solidOver(innerBase),
                                 RoundedCornerShape(12.dp)
                             )
                             .padding(12.dp),

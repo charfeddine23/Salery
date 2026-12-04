@@ -58,6 +58,7 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 
 @Composable
 fun AddTransactionDialog(
@@ -69,7 +70,6 @@ fun AddTransactionDialog(
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
-    val colors = LiquidGlassTheme.colors
 
     val initialResolvedType = existingTransaction?.type ?: initialType
     val initialAmountFormatted = remember(existingTransaction?.id) {
@@ -111,17 +111,19 @@ fun AddTransactionDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(22.dp)
@@ -173,7 +175,7 @@ fun AddTransactionDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == TransactionType.EXPENSE) RoseNeon.copy(alpha = 0.25f)
+                                if (selectedType == TransactionType.EXPENSE) RoseNeon.copy(alpha = 0.25f).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .clickable {
@@ -200,7 +202,7 @@ fun AddTransactionDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == TransactionType.INCOME) EmeraldNeon.copy(alpha = 0.25f)
+                                if (selectedType == TransactionType.INCOME) EmeraldNeon.copy(alpha = 0.25f).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .clickable {
@@ -285,8 +287,8 @@ fun AddTransactionDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(activeCatItem.color.copy(alpha = 0.16f))
-                            .border(1.dp, activeCatItem.color.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .background(activeCatItem.color.copy(alpha = 0.16f).solidOver(colors.dialogBackground))
+                            .border(1.dp, activeCatItem.color.copy(alpha = 0.45f).solidOver(colors.dialogBackground), RoundedCornerShape(8.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Icon(
@@ -314,8 +316,8 @@ fun AddTransactionDialog(
                 ) {
                     items(currentCategories) { cat ->
                         val isSelected = selectedCategory == cat.id
-                        val chipBg = if (isSelected) cat.color.copy(alpha = 0.22f) else colors.glassCard
-                        val chipBorder = if (isSelected) cat.color.copy(alpha = 0.85f) else colors.glassBorderSubtle
+                        val chipBg = if (isSelected) cat.color.copy(alpha = 0.22f).solidOver(colors.dialogBackground) else colors.glassCard
+                        val chipBorder = if (isSelected) cat.color.copy(alpha = 0.85f).solidOver(colors.dialogBackground) else colors.glassBorderSubtle
                         val contentColor = if (isSelected) cat.color else colors.textPrimary
 
                         Row(
@@ -337,7 +339,7 @@ fun AddTransactionDialog(
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) cat.color.copy(alpha = 0.25f) else colors.glassSurface),
+                                    .background(if (isSelected) cat.color.copy(alpha = 0.25f).solidOver(chipBg) else colors.glassSurface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -415,6 +417,7 @@ fun AddTransactionDialog(
                     }
                 )
             }
+        }
         }
         }
     }

@@ -68,6 +68,7 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.DebtColors
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.solidOver
 import java.util.Calendar
 
 @Composable
@@ -145,17 +146,20 @@ fun AddMoreDebtDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            val isDark = colors.isDark
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    backgroundColor = colors.dialogBackground
+                ) {
                 Column(
                     modifier = Modifier
                         .padding(22.dp)
@@ -175,7 +179,7 @@ fun AddMoreDebtDialog(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(accentColor.copy(alpha = 0.2f)),
+                                    .background(accentColor.copy(alpha = 0.2f).solidOver(colors.dialogBackground)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -431,8 +435,8 @@ fun AddMoreDebtDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(accentColor.copy(alpha = 0.12f))
-                                .border(0.8.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .background(accentColor.copy(alpha = 0.12f).solidOver(colors.dialogBackground))
+                                .border(0.8.dp, accentColor.copy(alpha = 0.35f).solidOver(colors.dialogBackground), RoundedCornerShape(14.dp))
                                 .padding(12.dp)
                         ) {
                             Row(
@@ -506,6 +510,7 @@ fun AddMoreDebtDialog(
                     )
                 }
             }
+        }
         }
     }
 }

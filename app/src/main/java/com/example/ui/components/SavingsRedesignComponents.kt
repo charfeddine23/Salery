@@ -98,6 +98,7 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.LocalBreathingGlowEnabled
+import com.example.ui.theme.solidOver
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.breathingGlow
 import kotlin.math.roundToLong
@@ -641,37 +642,41 @@ fun SavingsTransferDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center
-        ) {
-            InstantSavingsTransferStudio(
-                availableBalance = availableBalance,
-                savingsBalance = savingsBalance,
-                isArabic = isArabic,
-                isStealth = isStealth,
-                initialMode = initialMode,
-                onDismiss = onDismiss,
-                onDeposit = {
-                    onDeposit(it)
-                    onDismiss()
-                },
-                onWithdraw = {
-                    onWithdraw(it)
-                    onDismiss()
-                },
-                onSpend = { amt, title, cat, note ->
-                    onSpend(amt, title, cat, note)
-                    onDismiss()
+        ProvideFullBlurDialogSurface {
+            val modalColors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    InstantSavingsTransferStudio(
+                        availableBalance = availableBalance,
+                        savingsBalance = savingsBalance,
+                        isArabic = isArabic,
+                        isStealth = isStealth,
+                        initialMode = initialMode,
+                        containerBackgroundColor = modalColors.dialogBackground,
+                        onDismiss = onDismiss,
+                        onDeposit = {
+                            onDeposit(it)
+                            onDismiss()
+                        },
+                        onWithdraw = {
+                            onWithdraw(it)
+                            onDismiss()
+                        },
+                        onSpend = { amt, title, cat, note ->
+                            onSpend(amt, title, cat, note)
+                            onDismiss()
+                        }
+                    )
                 }
-            )
-        }
+            }
         }
     }
 }
@@ -692,6 +697,7 @@ fun InstantSavingsTransferStudio(
     onWithdraw: (Double) -> Unit,
     onSpend: (amount: Double, title: String, category: String, note: String) -> Unit,
     initialMode: SavingsTransferMode = SavingsTransferMode.DEPOSIT,
+    containerBackgroundColor: Color? = null,
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -699,6 +705,7 @@ fun InstantSavingsTransferStudio(
     val strings = AppStrings.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val studioBg = containerBackgroundColor ?: colors.glassCard
 
     var activeMode by remember(initialMode) { mutableStateOf(initialMode) }
     var amountInput by remember { mutableStateOf("") }
@@ -740,7 +747,7 @@ fun InstantSavingsTransferStudio(
             .fillMaxWidth()
             .testTag("instant_savings_transfer_studio"),
         shape = RoundedCornerShape(dimens.cornerRadiusXl),
-        backgroundColor = colors.glassCard,
+        backgroundColor = studioBg,
         cornerRadius = dimens.cornerRadiusXl,
         borderColor = modeColor.copy(alpha = 0.28f)
     ) {
@@ -756,7 +763,7 @@ fun InstantSavingsTransferStudio(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(modeColor.copy(alpha = 0.16f)),
+                            .background(modeColor.copy(alpha = 0.16f).solidOver(colors.glassSurface)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -970,7 +977,7 @@ fun InstantSavingsTransferStudio(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                                .background(if (isSelected) modeColor.copy(alpha = 0.20f) else colors.glassSurface)
+                                .background(if (isSelected) modeColor.copy(alpha = 0.20f).solidOver(colors.glassSurface) else colors.glassSurface)
                                 .border(
                                     1.dp,
                                     if (isSelected) modeColor else colors.glassBorderSubtle,
@@ -1069,7 +1076,7 @@ fun InstantSavingsTransferStudio(
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                                    .background(if (isSelected) RoseNeon.copy(alpha = 0.20f) else colors.glassSurface)
+                                    .background(if (isSelected) RoseNeon.copy(alpha = 0.20f).solidOver(colors.glassSurface) else colors.glassSurface)
                                     .border(
                                         1.dp,
                                         if (isSelected) RoseNeon else colors.glassBorderSubtle,
@@ -1238,7 +1245,7 @@ private fun TransferModeSegmentTab(
     val typo = LocalAdaptiveTypography.current
 
     val bgColor by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.22f) else Color.Transparent,
+        targetValue = if (selected) accent.copy(alpha = 0.22f).solidOver(colors.glassSurface) else Color.Transparent,
         animationSpec = tween(220),
         label = "tab_bg"
     )
@@ -1320,7 +1327,7 @@ private fun TransferFlowPreviewStrip(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(dimens.cornerRadiusMd))
-            .background(colors.glassSurface.copy(alpha = 0.78f))
+            .background(colors.glassSurface)
             .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(dimens.cornerRadiusMd))
             .padding(horizontal = dimens.cardPaddingSmall, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1355,7 +1362,7 @@ private fun TransferFlowPreviewStrip(
                 .padding(horizontal = 8.dp)
                 .size(28.dp)
                 .clip(CircleShape)
-                .background(accentColor.copy(alpha = 0.16f)),
+                .background(accentColor.copy(alpha = 0.16f).solidOver(colors.glassSurface)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1406,7 +1413,6 @@ fun SavingsGoalDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
     val strings = AppStrings.current
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
@@ -1421,24 +1427,26 @@ fun SavingsGoalDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(dimens.cornerRadiusXl),
-            backgroundColor = colors.glassCard,
-            cornerRadius = dimens.cornerRadiusXl
-        ) {
-            Column(modifier = Modifier.padding(dimens.cardPaddingLarge)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(AmberNeon.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(dimens.cornerRadiusXl),
+                    backgroundColor = colors.dialogBackground,
+                    cornerRadius = dimens.cornerRadiusXl
+                ) {
+                    Column(modifier = Modifier.padding(dimens.cardPaddingLarge)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(AmberNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
+                                contentAlignment = Alignment.Center
+                            ) {
                         Icon(
                             imageVector = Icons.Default.Flag,
                             contentDescription = null,
@@ -1546,6 +1554,7 @@ fun SavingsGoalDialog(
                     )
                 }
             }
+        }
         }
         }
     }

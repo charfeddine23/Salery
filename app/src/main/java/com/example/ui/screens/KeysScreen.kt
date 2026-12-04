@@ -118,6 +118,8 @@ import com.example.data.PasswordAnalysis
 import com.example.data.PasswordStrengthAnalyzer
 import com.example.data.PasswordStrengthLevel
 import com.example.data.UserSettings
+import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.theme.solidOver
 import com.example.data.VaultAppPresets
 import com.example.data.VaultKeyEntry
 import com.example.ui.components.AppPresetPickerDialog
@@ -1262,7 +1264,6 @@ private fun AddOrEditVaultKeyDialog(
     onSave: (label: String, username: String, secret: String, category: String, note: String, isPinned: Boolean, appPresetId: String) -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
 
     val vaultTransition = rememberInfiniteTransition(label = "keys_dialog_shimmer")
@@ -1343,17 +1344,19 @@ private fun AddOrEditVaultKeyDialog(
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground,
-                borderColor = presetAccent.copy(alpha = 0.50f)
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    backgroundColor = colors.dialogBackground,
+                    borderColor = presetAccent.copy(alpha = 0.50f)
+                ) {
                 Column(
                     modifier = Modifier
                         .padding(18.dp)
@@ -1415,7 +1418,7 @@ private fun AddOrEditVaultKeyDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(presetAccent.copy(alpha = 0.14f))
+                        .background(presetAccent.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                         .border(1.dp, presetAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                         .clickable { showAppPickerModal = true }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -1477,7 +1480,7 @@ private fun AddOrEditVaultKeyDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (selected) pColor.copy(alpha = 0.24f) else colors.glassCard
+                                    if (selected) pColor.copy(alpha = 0.24f).solidOver(colors.glassSurface) else colors.glassCard
                                 )
                                 .border(
                                     width = if (selected) 1.2.dp else 0.8.dp,
@@ -1584,7 +1587,7 @@ private fun AddOrEditVaultKeyDialog(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.14f))
+                                .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                                 .clickable {
                                     secret = PasswordStrengthAnalyzer.generateStrongPassword(14)
                                     showPasswordInDialog = true
@@ -1654,7 +1657,7 @@ private fun AddOrEditVaultKeyDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(strengthColor.copy(alpha = 0.10f))
+                            .background(strengthColor.copy(alpha = 0.10f).solidOver(colors.glassSurface))
                             .border(0.8.dp, strengthColor.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                             .padding(10.dp)
                     ) {
@@ -1763,7 +1766,7 @@ private fun AddOrEditVaultKeyDialog(
                 ) {
                     GlassButton(
                         text = strings.cancel,
-                        containerColor = colors.textMuted.copy(alpha = 0.25f),
+                        containerColor = colors.textMuted.copy(alpha = 0.25f).solidOver(colors.glassSurface),
                         contentColor = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
@@ -1778,6 +1781,7 @@ private fun AddOrEditVaultKeyDialog(
                     )
                 }
             }
+        }
         }
         }
     }

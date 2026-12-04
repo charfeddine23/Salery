@@ -113,6 +113,7 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.solidOver
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -636,8 +637,6 @@ fun SquareSyncIntervalSettingsDialog(
     onDismiss: () -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
-    val isDark = colors.isDark
     val allIds = SquareMarketCatalog.ALL_SOURCE_IDS
     val totalSourcesCount = SquareMarketCatalog.availableSources.size
 
@@ -686,26 +685,29 @@ fun SquareSyncIntervalSettingsDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 450.dp)
-                    .heightIn(max = 720.dp)
-                    .scale(cardScale)
-                    .testTag("square_sync_settings_dialog"),
-                shape = RoundedCornerShape(28.dp),
-                backgroundColor = if (isDark) Color(0xFF0E1522).copy(alpha = 0.97f) else colors.dialogBackground,
-                borderColor = SquareGoldAccent.copy(alpha = 0.50f)
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            val isDark = colors.isDark
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 450.dp)
+                            .heightIn(max = 720.dp)
+                            .scale(cardScale)
+                            .testTag("square_sync_settings_dialog"),
+                        shape = RoundedCornerShape(28.dp),
+                        backgroundColor = colors.dialogBackground,
+                        borderColor = SquareGoldAccent.copy(alpha = 0.50f)
+                    ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -810,7 +812,7 @@ fun SquareSyncIntervalSettingsDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(colors.glassSurface.copy(alpha = 0.65f))
+                            .background(colors.glassSurface)
                             .border(0.8.dp, colors.glassBorderSubtle, RoundedCornerShape(16.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -822,7 +824,7 @@ fun SquareSyncIntervalSettingsDialog(
                                 .defaultMinSize(minHeight = 44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (timerSelected) SquareGoldAccent.copy(alpha = 0.20f)
+                                    if (timerSelected) SquareGoldAccent.copy(alpha = 0.20f).solidOver(colors.glassSurface)
                                     else Color.Transparent
                                 )
                                 .border(
@@ -860,7 +862,7 @@ fun SquareSyncIntervalSettingsDialog(
                                 .defaultMinSize(minHeight = 44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (websitesSelected) EmeraldNeon.copy(alpha = 0.18f)
+                                    if (websitesSelected) EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)
                                     else Color.Transparent
                                 )
                                 .border(
@@ -920,7 +922,7 @@ fun SquareSyncIntervalSettingsDialog(
                                             .defaultMinSize(minHeight = 48.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(
-                                                if (selected) SquareGoldAccent.copy(alpha = 0.20f)
+                                                if (selected) SquareGoldAccent.copy(alpha = 0.20f).solidOver(colors.glassCard)
                                                 else colors.glassCard
                                             )
                                             .border(
@@ -964,7 +966,7 @@ fun SquareSyncIntervalSettingsDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.glassSurface.copy(alpha = 0.55f))
+                                    .background(colors.glassSurface)
                                     .border(0.8.dp, colors.glassBorderSubtle, RoundedCornerShape(14.dp))
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
@@ -998,7 +1000,7 @@ fun SquareSyncIntervalSettingsDialog(
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(EmeraldNeon.copy(alpha = 0.10f))
+                                    .background(EmeraldNeon.copy(alpha = 0.10f).solidOver(colors.glassSurface))
                                     .border(1.dp, EmeraldNeon.copy(alpha = 0.36f), RoundedCornerShape(16.dp))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -1013,7 +1015,7 @@ fun SquareSyncIntervalSettingsDialog(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.18f)),
+                                        .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -1161,6 +1163,7 @@ fun SquareSyncIntervalSettingsDialog(
                     }
                 }
             }
+        }
         }
         }
     }

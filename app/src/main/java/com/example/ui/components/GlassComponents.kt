@@ -61,6 +61,7 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalAppearanceVisualConfig
 import com.example.ui.theme.LocalForceOpaqueSettings
+import com.example.ui.theme.LocalFullBlurDialogActive
 import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.NeuDarkHighlight
 import com.example.ui.theme.ThemeSurfaceEffect
@@ -345,6 +346,8 @@ fun GlassCard(
     val colors = LiquidGlassTheme.colors
     val visualConfig = LocalAppearanceVisualConfig.current
     val forceOpaqueSettings = LocalForceOpaqueSettings.current
+    val fullBlurDialogActive = LocalFullBlurDialogActive.current
+    val isDialogShellInFullBlur = fullBlurDialogActive && backgroundColor == colors.dialogBackground
     val optics = visualConfig.liquidGlassOptics
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -433,12 +436,15 @@ fun GlassCard(
             content = content
         )
     } else {
-        val useLiquidOptics = !forceOpaqueSettings && (
-            optics.enabled ||
-                colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
-                colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
+        val useLiquidOptics = isDialogShellInFullBlur || (
+            !forceOpaqueSettings && (
+                optics.enabled ||
+                    colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
+                    colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
+                )
             )
         val resolvedCardBg = when {
+            isDialogShellInFullBlur -> backgroundColor
             forceOpaqueSettings -> {
                 if (backgroundColor.alpha <= 0.01f) colors.glassCard.copy(alpha = 1f)
                 else backgroundColor.solidOver(colors.bgCenter)
@@ -465,6 +471,7 @@ fun GlassCard(
             else -> backgroundColor
         }
         val resolvedBorderCol = when {
+            isDialogShellInFullBlur -> borderColor
             forceOpaqueSettings -> borderColor.solidOver(resolvedCardBg)
             optics.enabled && borderColor.alpha <= 0.05f -> colors.glassBorderSubtle
             else -> borderColor

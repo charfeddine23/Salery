@@ -72,7 +72,6 @@ fun SalarySchedulerDialog(
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
-    val colors = LiquidGlassTheme.colors
     val context = LocalContext.current
 
     var amountText by remember { mutableStateOf(currentAmount.toLong().toString()) }
@@ -103,17 +102,19 @@ fun SalarySchedulerDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(22.dp)
@@ -357,6 +358,7 @@ fun SalarySchedulerDialog(
                     }
                 )
             }
+        }
         }
         }
     }

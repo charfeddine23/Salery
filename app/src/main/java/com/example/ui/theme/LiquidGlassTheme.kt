@@ -9,9 +9,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -328,9 +331,51 @@ fun LiquidGlassColors.resolveOpaqueSettingsColors(
     )
 }
 
+fun LiquidGlassColors.resolveFullBlurDialogColors(
+    amoledBlack: Boolean = false,
+    isHardwareBlurSupported: Boolean
+): LiquidGlassColors {
+    val opaque = resolveOpaqueSettingsColors(amoledBlack = amoledBlack)
+    if (!isHardwareBlurSupported) {
+        return opaque
+    }
+    // On API 31+, both the underlying Activity root (44dp RenderEffect blur) and the Dialog window
+    // (FLAG_BLUR_BEHIND + backgroundBlurRadius) perform 100% real blur behind this frosted card.
+    // All inner surfaces (glassCard, glassSurface, borders) stay 100% solid opaque for zero bleed-through.
+    val frostedCardShell = opaque.dialogBackground.copy(
+        alpha = if (isDark) 0.82f else 0.86f
+    )
+    return opaque.copy(
+        dialogBackground = frostedCardShell
+    )
+}
+
+@Stable
+class ModalBlurController {
+    private var activeRefs by mutableIntStateOf(0)
+
+    val activeCount: Int
+        get() = activeRefs
+
+    val isBlurred: Boolean
+        get() = activeRefs > 0
+
+    fun acquire() {
+        activeRefs += 1
+    }
+
+    fun release() {
+        if (activeRefs > 0) {
+            activeRefs -= 1
+        }
+    }
+}
+
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalBaseThemeColors = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalForceOpaqueSettings = compositionLocalOf { false }
+val LocalFullBlurDialogActive = compositionLocalOf { false }
+val LocalModalBlurController = staticCompositionLocalOf<ModalBlurController?> { null }
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
 val LocalReduceMotionEnabled = compositionLocalOf { false }

@@ -84,6 +84,7 @@ import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -784,7 +785,6 @@ fun VaultHoldActionDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
     val primary = preset.primaryColor()
     var confirmingDelete by remember { mutableStateOf(false) }
 
@@ -795,18 +795,20 @@ fun VaultHoldActionDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .testTag("vault_hold_action_dialog"),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground,
-            borderColor = primary.copy(alpha = 0.50f)
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .testTag("vault_hold_action_dialog"),
+                    shape = RoundedCornerShape(26.dp),
+                    backgroundColor = colors.dialogBackground,
+                    borderColor = primary.copy(alpha = 0.50f)
+                ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -849,7 +851,7 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(AmberNeon.copy(alpha = 0.14f))
+                            .background(AmberNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                             .border(1.dp, AmberNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable {
                                 onPinToggle()
@@ -885,7 +887,7 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(primary.copy(alpha = 0.15f))
+                            .background(primary.copy(alpha = 0.15f).solidOver(colors.glassSurface))
                             .border(1.dp, primary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                             .clickable {
                                 onDismiss()
@@ -917,7 +919,7 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.14f))
+                            .background(RoseNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                             .border(1.dp, RoseNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable { confirmingDelete = true }
                             .padding(horizontal = 14.dp, vertical = 13.dp)
@@ -943,7 +945,7 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(RoseNeon.copy(alpha = 0.12f))
+                            .background(RoseNeon.copy(alpha = 0.12f).solidOver(colors.glassSurface))
                             .border(1.dp, RoseNeon.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                             .padding(14.dp)
                     ) {
@@ -961,7 +963,7 @@ fun VaultHoldActionDialog(
                         ) {
                             GlassButton(
                                 text = if (isArabic) "تراجع" else "Back",
-                                containerColor = colors.textMuted.copy(alpha = 0.25f),
+                                containerColor = colors.textMuted.copy(alpha = 0.25f).solidOver(colors.glassSurface),
                                 contentColor = colors.textPrimary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { confirmingDelete = false }
@@ -984,6 +986,7 @@ fun VaultHoldActionDialog(
             }
         }
         }
+        }
     }
 }
 
@@ -994,7 +997,6 @@ fun AppPresetPickerDialog(
     onSelect: (VaultAppPreset) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
     var query by remember { mutableStateOf("") }
 
     val filtered = remember(query) {
@@ -1017,18 +1019,20 @@ fun AppPresetPickerDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 460.dp)
-                .fillMaxWidth()
-                .testTag("app_preset_picker_dialog"),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground,
-            borderColor = colors.primaryNeon.copy(alpha = 0.45f)
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .testTag("app_preset_picker_dialog"),
+                    shape = RoundedCornerShape(26.dp),
+                    backgroundColor = colors.dialogBackground,
+                    borderColor = colors.primaryNeon.copy(alpha = 0.45f)
+                ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1120,8 +1124,8 @@ fun AppPresetPickerDialog(
                                 .background(
                                     Brush.horizontalGradient(
                                         colors = listOf(
-                                            primary.copy(alpha = if (isSelected) 0.26f else 0.13f),
-                                            secondary.copy(alpha = if (isSelected) 0.22f else 0.08f)
+                                            primary.copy(alpha = if (isSelected) 0.26f else 0.13f).solidOver(colors.glassCard),
+                                            secondary.copy(alpha = if (isSelected) 0.22f else 0.08f).solidOver(colors.glassCard)
                                         )
                                     )
                                 )
@@ -1175,6 +1179,7 @@ fun AppPresetPickerDialog(
                     }
                 }
             }
+        }
         }
         }
     }

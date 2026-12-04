@@ -76,6 +76,7 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 
 @Composable
 fun EditVisaCardDialog(
@@ -97,7 +98,6 @@ fun EditVisaCardDialog(
     ) -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
 
     var selectedProvider by remember {
@@ -144,17 +144,19 @@ fun EditVisaCardDialog(
             securePolicy = if (effectiveSecureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(20.dp)
@@ -176,10 +178,10 @@ fun EditVisaCardDialog(
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
                                     when (selectedProvider) {
-                                        "REDOTPAY" -> Color(0xFFE11D48).copy(alpha = 0.22f)
-                                        "BYBIT" -> Color(0xFFF7A600).copy(alpha = 0.22f)
-                                        "BINANCE" -> Color(0xFFF0B90B).copy(alpha = 0.22f)
-                                        else -> CyanNeon.copy(alpha = 0.20f)
+                                        "REDOTPAY" -> Color(0xFFE11D48).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
+                                        "BYBIT" -> Color(0xFFF7A600).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
+                                        "BINANCE" -> Color(0xFFF0B90B).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
+                                        else -> CyanNeon.copy(alpha = 0.20f).solidOver(colors.dialogBackground)
                                     }
                                 ),
                             contentAlignment = Alignment.Center
@@ -439,6 +441,7 @@ fun EditVisaCardDialog(
             }
         }
         }
+        }
     }
 }
 
@@ -454,7 +457,7 @@ private fun ProviderChoicePill(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) accent.copy(alpha = 0.22f) else colors.glassCard)
+            .background(if (isSelected) accent.copy(alpha = 0.22f).solidOver(colors.dialogBackground) else colors.glassCard)
             .border(
                 width = if (isSelected) 1.5.dp else 1.dp,
                 color = if (isSelected) accent else colors.glassBorderSubtle,

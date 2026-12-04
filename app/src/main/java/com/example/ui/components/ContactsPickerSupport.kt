@@ -74,6 +74,7 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -208,7 +209,6 @@ fun InAppContactsPickerDialog(
     onOpenSystemPicker: () -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val context = LocalContext.current
 
@@ -242,18 +242,20 @@ fun InAppContactsPickerDialog(
             securePolicy = if (effectiveSecure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .height(500.dp)
-                .testTag("in_app_contacts_picker_dialog"),
-            shape = RoundedCornerShape(24.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth()
+                        .height(500.dp)
+                        .testTag("in_app_contacts_picker_dialog"),
+                    shape = RoundedCornerShape(24.dp),
+                    backgroundColor = colors.dialogBackground
+                ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -388,7 +390,7 @@ fun InAppContactsPickerDialog(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
-                                                .background(CyanNeon.copy(alpha = 0.16f)),
+                                                .background(CyanNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
@@ -432,7 +434,7 @@ fun InAppContactsPickerDialog(
 
                 GlassButton(
                     text = if (isArabic) "الفتح عبر تطبيق جهات الاتصال" else "Open System Contacts App",
-                    containerColor = CyanNeon.copy(alpha = 0.18f),
+                    containerColor = CyanNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface),
                     contentColor = CyanNeon,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -440,6 +442,7 @@ fun InAppContactsPickerDialog(
                     onClick = onOpenSystemPicker
                 )
             }
+        }
         }
         }
     }

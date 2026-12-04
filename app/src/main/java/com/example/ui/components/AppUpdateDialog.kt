@@ -95,7 +95,6 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateUiState
@@ -182,9 +181,9 @@ fun AppUpdateDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        ProvideOpaqueSettingsSurface {
+        ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
-            val dialogBg = if (isDark) Color(0xFF10131C) else colors.dialogBackground
+            val dialogBg = colors.dialogBackground
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {

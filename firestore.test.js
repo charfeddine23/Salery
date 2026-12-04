@@ -281,6 +281,10 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       amoledBlackEnabled: false,
       liquidGlassLabEnabled: false,
       liquidGlassCornerRadiusDp: 20,
+      liquidGlassEdgeFalloff: 0.6000000238418579,
+      liquidGlassLensZoom: 0.8999999761581421,
+      liquidGlassChromaticDispersion: 0.30000001192092896,
+      liquidGlassTintAlpha: 0.11999999731779099,
       updatedAt: new Date(Date.now() - 1000),
     })
   );
@@ -332,6 +336,31 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       autoAddTaxesBaselineMillis: 0,
       createdAt: created,
       updatedAt: created,
+    })
+  );
+
+  // Legacy doc missing userId/createdAt repaired safely via securityRulesDisabled seed + update
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminDb = ctx.firestore();
+    await adminDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("assets").set({
+      goldAssetHoldingsJson: "[]",
+      binanceHoldingsJson: "[]",
+      binancePricesJson: "[]",
+      binanceLastPriceSyncMillis: 0,
+      squareMarketSnapshotJson: "",
+      squareLastPriceSyncMillis: 0,
+      squareDailyBaselineJson: "",
+      squarePinnedIdsJson: "[]",
+      squareSyncIntervalMinutes: 60,
+      squareEnabledSourceIdsJson: "",
+      updatedAt: created,
+    });
+  });
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("assets").update({
+      userId: ALICE_UID,
+      createdAt: new Date(Date.now() - 1000),
+      updatedAt: new Date(Date.now() - 1000),
     })
   );
 

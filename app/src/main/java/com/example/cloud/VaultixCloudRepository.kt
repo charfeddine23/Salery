@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import java.util.Collections
+import kotlin.math.roundToLong
 
 class VaultixCloudRepository(
     private val db: FirebaseFirestore,
@@ -112,6 +113,12 @@ class VaultixCloudRepository(
 
     private fun boundedJson(raw: String, maxLen: Int, fallback: String): String {
         return if (raw.length <= maxLen) raw else fallback
+    }
+
+    private fun roundedFloatToDouble(value: Float, min: Double, max: Double): Double {
+        if (!value.isFinite()) return min
+        val rounded = (value.toDouble() * 10_000.0).roundToLong() / 10_000.0
+        return rounded.coerceIn(min, max)
     }
 
     fun observeUserProfile(userId: String): Flow<CloudUserProfile?> = flow {
@@ -285,14 +292,15 @@ class VaultixCloudRepository(
 
         val userRef = userDocRef(uid)
         if (syncTransactions) {
-            val existingTxIds = try {
-                userRef.collection("transactions").get().await().documents.mapTo(HashSet()) { it.id }
+            val existingTxSnaps = try {
+                userRef.collection("transactions").get().await().documents
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.LIST, "users/$uid/transactions")
                 return Result.failure(e)
             }
+            val existingTxMap = existingTxSnaps.associateBy { it.id }
 
             val pendingOps = mutableListOf<BatchOp>()
             val currentTxDocIds = HashSet<String>(transactions.size)
@@ -311,8 +319,14 @@ class VaultixCloudRepository(
                     "paidFromSavings" to tx.isPaidFromSavings,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                if (docId in existingTxIds) {
-                    pendingOps.add(BatchOp.Update(txRef, mutableFields))
+                val existingSnap = existingTxMap[docId]
+                if (existingSnap != null) {
+                    val repairFields = buildMap<String, Any> {
+                        putAll(mutableFields)
+                        if (!existingSnap.contains("userId")) put("userId", uid)
+                        if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                    }
+                    pendingOps.add(BatchOp.Update(txRef, repairFields))
                 } else {
                     pendingOps.add(
                         BatchOp.Set(
@@ -326,7 +340,7 @@ class VaultixCloudRepository(
                 }
             }
 
-            for (staleTxId in existingTxIds) {
+            for (staleTxId in existingTxMap.keys) {
                 if (staleTxId !in currentTxDocIds) {
                     pendingOps.add(BatchOp.Delete(userRef.collection("transactions").document(staleTxId)))
                 }
@@ -338,14 +352,15 @@ class VaultixCloudRepository(
         }
 
         if (syncDebts) {
-            val existingDebtIds = try {
-                userRef.collection("debts").get().await().documents.mapTo(HashSet()) { it.id }
+            val existingDebtSnaps = try {
+                userRef.collection("debts").get().await().documents
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.LIST, "users/$uid/debts")
                 return Result.failure(e)
             }
+            val existingDebtMap = existingDebtSnaps.associateBy { it.id }
 
             val pendingOps = mutableListOf<BatchOp>()
             val currentDebtDocIds = HashSet<String>(debts.size)
@@ -376,11 +391,15 @@ class VaultixCloudRepository(
                     put("lastInstallmentCreditedMonth", debt.lastInstallmentCreditedMonth.take(20))
                     put("updatedAt", FieldValue.serverTimestamp())
                 }
-                if (docId in existingDebtIds) {
-                    val updateFields = if (debt.paidDateMillis == null || debt.paidDateMillis < 0L) {
-                        mutableFields + ("paidDateMillis" to FieldValue.delete())
-                    } else {
-                        mutableFields
+                val existingSnap = existingDebtMap[docId]
+                if (existingSnap != null) {
+                    val updateFields = buildMap<String, Any> {
+                        putAll(mutableFields)
+                        if (debt.paidDateMillis == null || debt.paidDateMillis < 0L) {
+                            put("paidDateMillis", FieldValue.delete())
+                        }
+                        if (!existingSnap.contains("userId")) put("userId", uid)
+                        if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
                     }
                     pendingOps.add(BatchOp.Update(debtRef, updateFields))
                 } else {
@@ -396,7 +415,7 @@ class VaultixCloudRepository(
                 }
             }
 
-            for (staleDebtId in existingDebtIds) {
+            for (staleDebtId in existingDebtMap.keys) {
                 if (staleDebtId !in currentDebtDocIds) {
                     pendingOps.add(BatchOp.Delete(userRef.collection("debts").document(staleDebtId)))
                 }
@@ -505,16 +524,16 @@ class VaultixCloudRepository(
                 put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
                 put("stealthOnLaunch", settings.stealthOnLaunch)
                 put("liquidGlassLabEnabled", settings.liquidGlassLabEnabled)
-                put("liquidGlassCornerRadiusDp", settings.liquidGlassCornerRadiusDp.coerceIn(8f, 36f).toDouble())
-                put("liquidGlassBlurRadiusDp", settings.liquidGlassBlurRadiusDp.coerceIn(0f, 34f).toDouble())
-                put("liquidGlassRefractionStrength", settings.liquidGlassRefractionStrength.coerceIn(0f, 28f).toDouble())
-                put("liquidGlassEdgeFalloff", settings.liquidGlassEdgeFalloff.coerceIn(0.10f, 0.60f).toDouble())
-                put("liquidGlassLensZoom", settings.liquidGlassLensZoom.coerceIn(0.90f, 1.15f).toDouble())
-                put("liquidGlassRefractionCurve", settings.liquidGlassRefractionCurve.coerceIn(1.0f, 4.0f).toDouble())
-                put("liquidGlassChromaticDispersion", settings.liquidGlassChromaticDispersion.coerceIn(0.0f, 0.30f).toDouble())
-                put("liquidGlassSpecularStrength", settings.liquidGlassSpecularStrength.coerceIn(0f, 1.4f).toDouble())
-                put("liquidGlassTintAlpha", settings.liquidGlassTintAlpha.coerceIn(0.12f, 0.78f).toDouble())
-                put("liquidGlassAccentGlowAlpha", settings.liquidGlassAccentGlowAlpha.coerceIn(0f, 0.50f).toDouble())
+                put("liquidGlassCornerRadiusDp", roundedFloatToDouble(settings.liquidGlassCornerRadiusDp, 8.0, 36.0))
+                put("liquidGlassBlurRadiusDp", roundedFloatToDouble(settings.liquidGlassBlurRadiusDp, 0.0, 34.0))
+                put("liquidGlassRefractionStrength", roundedFloatToDouble(settings.liquidGlassRefractionStrength, 0.0, 28.0))
+                put("liquidGlassEdgeFalloff", roundedFloatToDouble(settings.liquidGlassEdgeFalloff, 0.10, 0.60))
+                put("liquidGlassLensZoom", roundedFloatToDouble(settings.liquidGlassLensZoom, 0.90, 1.15))
+                put("liquidGlassRefractionCurve", roundedFloatToDouble(settings.liquidGlassRefractionCurve, 1.0, 4.0))
+                put("liquidGlassChromaticDispersion", roundedFloatToDouble(settings.liquidGlassChromaticDispersion, 0.0, 0.30))
+                put("liquidGlassSpecularStrength", roundedFloatToDouble(settings.liquidGlassSpecularStrength, 0.0, 1.4))
+                put("liquidGlassTintAlpha", roundedFloatToDouble(settings.liquidGlassTintAlpha, 0.12, 0.78))
+                put("liquidGlassAccentGlowAlpha", roundedFloatToDouble(settings.liquidGlassAccentGlowAlpha, 0.0, 0.50))
                 put("lastBackupTimestamp", settings.lastBackupTimestamp.coerceAtLeast(0L))
                 put("updatedAt", FieldValue.serverTimestamp())
             }
@@ -622,14 +641,15 @@ class VaultixCloudRepository(
         archivedSms: List<ArchivedAlgPosteSmsEntity>
     ): Result<Unit> {
         val userRef = userDocRef(uid)
-        val existingDocIds = try {
-            userRef.collection("archived_sms").get().await().documents.mapTo(HashSet()) { it.id }
+        val existingDocSnaps = try {
+            userRef.collection("archived_sms").get().await().documents
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.LIST, "users/$uid/archived_sms")
             return Result.failure(e)
         }
+        val existingDocMap = existingDocSnaps.associateBy { it.id }
 
         val pendingOps = mutableListOf<BatchOp>()
         val currentDocIds = HashSet<String>(archivedSms.size)
@@ -637,9 +657,9 @@ class VaultixCloudRepository(
             val docId = archivedSmsDocId(sms.id)
             currentDocIds.add(docId)
             val docRef = userRef.collection("archived_sms").document(docId)
-            val encryptedBody = VaultCryptoManager.encryptCloudText(sms.rawBody.take(4_000), uid)
+            val encryptedBody = VaultCryptoManager.encryptCloudText(sms.rawBody.take(2_000), uid)
             val mutableFields = buildMap<String, Any> {
-                put("smsId", sms.id.take(256))
+                put("smsId", sms.id.ifBlank { docId }.take(256))
                 put("sender", sms.sender.take(120))
                 put("encryptedRawBody", encryptedBody.take(12_000))
                 put("receivedAtMillis", sms.receivedAtMillis.coerceAtLeast(0L))
@@ -659,8 +679,14 @@ class VaultixCloudRepository(
                 put("studyStatus", sms.studyStatus.ifBlank { "NEEDS_STUDY" }.take(32))
                 put("updatedAt", FieldValue.serverTimestamp())
             }
-            if (docId in existingDocIds) {
-                pendingOps.add(BatchOp.Update(docRef, mutableFields))
+            val existingSnap = existingDocMap[docId]
+            if (existingSnap != null) {
+                val repairFields = buildMap<String, Any> {
+                    putAll(mutableFields)
+                    if (!existingSnap.contains("userId")) put("userId", uid)
+                    if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                }
+                pendingOps.add(BatchOp.Update(docRef, repairFields))
             } else {
                 pendingOps.add(
                     BatchOp.Set(
@@ -674,7 +700,7 @@ class VaultixCloudRepository(
             }
         }
 
-        for (staleId in existingDocIds) {
+        for (staleId in existingDocMap.keys) {
             if (staleId !in currentDocIds) {
                 pendingOps.add(BatchOp.Delete(userRef.collection("archived_sms").document(staleId)))
             }
@@ -847,7 +873,12 @@ class VaultixCloudRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (existingSnap.exists()) {
-                docRef.update(mutableFields).await()
+                val repairFields = buildMap<String, Any> {
+                    putAll(mutableFields)
+                    if (!existingSnap.contains("userId")) put("userId", uid)
+                    if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                }
+                docRef.update(repairFields).await()
             } else {
                 docRef.set(
                     mutableFields + mapOf(

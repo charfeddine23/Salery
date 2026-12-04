@@ -59,6 +59,7 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.DebtColors
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.solidOver
 
 @Composable
 fun PartialPaymentDialog(
@@ -103,16 +104,19 @@ fun PartialPaymentDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            val isDark = colors.isDark
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(22.dp)
@@ -129,7 +133,7 @@ fun PartialPaymentDialog(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(accentColor.copy(alpha = 0.2f)),
+                                .background(accentColor.copy(alpha = 0.2f).solidOver(colors.dialogBackground)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -319,8 +323,8 @@ fun PartialPaymentDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(accentColor.copy(alpha = 0.12f))
-                            .border(0.5.dp, accentColor.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                            .background(accentColor.copy(alpha = 0.12f).solidOver(colors.dialogBackground))
+                            .border(0.5.dp, accentColor.copy(alpha = 0.3f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Row(
@@ -421,6 +425,7 @@ fun PartialPaymentDialog(
                     }
                 )
             }
+        }
         }
         }
     }

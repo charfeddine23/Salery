@@ -79,6 +79,7 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 
 @Composable
 fun EditCardDialog(
@@ -92,7 +93,6 @@ fun EditCardDialog(
     onSave: (holderName: String, cardNumber: String, expiryDate: String, cvc: String, bankStyle: String) -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
 
     var selectedBankStyle by remember {
@@ -135,17 +135,19 @@ fun EditCardDialog(
             securePolicy = if (effectiveSecure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(20.dp)
@@ -165,8 +167,8 @@ fun EditCardDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF2563EB).copy(alpha = 0.22f))
-                                .border(1.dp, CyanNeon.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                                .background(Color(0xFF2563EB).copy(alpha = 0.22f).solidOver(colors.dialogBackground))
+                                .border(1.dp, CyanNeon.copy(alpha = 0.5f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -230,7 +232,7 @@ fun EditCardDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (isSelected) primaryColor.copy(alpha = 0.30f)
+                                    if (isSelected) primaryColor.copy(alpha = 0.30f).solidOver(colors.dialogBackground)
                                     else colors.glassCard
                                 )
                                 .border(
@@ -662,6 +664,7 @@ fun EditCardDialog(
                     )
                 }
             }
+        }
         }
         }
     }

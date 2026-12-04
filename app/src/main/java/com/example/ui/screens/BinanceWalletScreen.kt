@@ -87,6 +87,7 @@ import com.example.crypto.CryptoMarketPriceEntry
 import com.example.data.UserSettings
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
+import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -99,6 +100,7 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -1453,7 +1455,6 @@ private fun AddOrEditCryptoDialog(
     onConvertToUsdt: (() -> Unit)? = null
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val binanceGold = Color(0xFFF0B90B)
 
@@ -1500,17 +1501,19 @@ private fun AddOrEditCryptoDialog(
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 500.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            shape = RoundedCornerShape(24.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 500.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    backgroundColor = colors.dialogBackground
+                ) {
             Column(
                 modifier = Modifier
                     .padding(20.dp)
@@ -1588,7 +1591,7 @@ private fun AddOrEditCryptoDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSel) accent.copy(alpha = 0.24f) else colors.glassCard)
+                                .background(if (isSel) accent.copy(alpha = 0.24f).solidOver(colors.glassSurface) else colors.glassCard)
                                 .border(
                                     width = if (isSel) 1.5.dp else 1.dp,
                                     color = if (isSel) accent else colors.glassBorderSubtle,
@@ -1677,7 +1680,7 @@ private fun AddOrEditCryptoDialog(
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (editSelected) binanceGold.copy(alpha = 0.22f) else Color.Transparent)
+                                .background(if (editSelected) binanceGold.copy(alpha = 0.22f).solidOver(colors.glassCard) else Color.Transparent)
                                 .border(
                                     width = if (editSelected) 1.dp else 0.dp,
                                     color = if (editSelected) binanceGold.copy(alpha = 0.7f) else Color.Transparent,
@@ -1714,7 +1717,7 @@ private fun AddOrEditCryptoDialog(
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (addMoreSelected) EmeraldNeon.copy(alpha = 0.20f) else Color.Transparent)
+                                .background(if (addMoreSelected) EmeraldNeon.copy(alpha = 0.20f).solidOver(colors.glassCard) else Color.Transparent)
                                 .border(
                                     width = if (addMoreSelected) 1.dp else 0.dp,
                                     color = if (addMoreSelected) EmeraldNeon.copy(alpha = 0.7f) else Color.Transparent,
@@ -1834,7 +1837,7 @@ private fun AddOrEditCryptoDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.14f))
+                                        .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
                                         .border(1.dp, EmeraldNeon.copy(alpha = 0.38f), RoundedCornerShape(10.dp))
                                         .clickable {
                                             val currentAdd = addMoreText.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
@@ -1862,7 +1865,7 @@ private fun AddOrEditCryptoDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(EmeraldNeon.copy(alpha = 0.12f))
+                                    .background(EmeraldNeon.copy(alpha = 0.12f).solidOver(colors.glassCard))
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -2015,7 +2018,7 @@ private fun AddOrEditCryptoDialog(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f))
+                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                             .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable(onClick = onConvertToUsdt)
                             .testTag("dialog_convert_to_usdt_btn")
@@ -2062,7 +2065,7 @@ private fun AddOrEditCryptoDialog(
                 ) {
                     GlassButton(
                         text = strings.cancel,
-                        containerColor = colors.textMuted.copy(alpha = 0.25f),
+                        containerColor = colors.textMuted.copy(alpha = 0.25f).solidOver(colors.glassSurface),
                         contentColor = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
@@ -2089,6 +2092,7 @@ private fun AddOrEditCryptoDialog(
             }
         }
         }
+        }
     }
 }
 
@@ -2104,7 +2108,6 @@ private fun ConvertCryptoToUsdtDialog(
     onConfirmConvert: (convertQuantity: Double, targetSymbol: String) -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val binanceGold = Color(0xFFF0B90B)
 
@@ -2159,17 +2162,19 @@ private fun ConvertCryptoToUsdtDialog(
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 500.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                shape = RoundedCornerShape(24.dp),
-                backgroundColor = colors.dialogBackground
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 500.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    backgroundColor = colors.dialogBackground
+                ) {
                 Column(
                     modifier = Modifier
                         .padding(20.dp)
@@ -2335,7 +2340,7 @@ private fun ConvertCryptoToUsdtDialog(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(binanceGold.copy(alpha = 0.18f))
+                                    .background(binanceGold.copy(alpha = 0.18f).solidOver(colors.glassCard))
                                     .clickable {
                                         convertAmountText = formatCryptoQuantityInput(holding.quantity)
                                     }
@@ -2432,8 +2437,8 @@ private fun ConvertCryptoToUsdtDialog(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(
-                                            if (isExactPct) EmeraldNeon.copy(alpha = 0.22f)
-                                            else colors.glassSurface.copy(alpha = 0.55f)
+                                            if (isExactPct) EmeraldNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
+                                            else colors.glassSurface
                                         )
                                         .border(
                                             width = 1.dp,
@@ -2473,7 +2478,7 @@ private fun ConvertCryptoToUsdtDialog(
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected) accent.copy(alpha = 0.22f) else colors.glassCard)
+                                        .background(if (selected) accent.copy(alpha = 0.22f).solidOver(colors.glassSurface) else colors.glassCard)
                                         .border(
                                             width = if (selected) 1.5.dp else 1.dp,
                                             color = if (selected) accent else colors.glassBorderSubtle,
@@ -2502,7 +2507,7 @@ private fun ConvertCryptoToUsdtDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.11f))
+                            .background(EmeraldNeon.copy(alpha = 0.11f).solidOver(colors.glassSurface))
                             .border(1.dp, EmeraldNeon.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -2560,7 +2565,7 @@ private fun ConvertCryptoToUsdtDialog(
                     ) {
                         GlassButton(
                             text = strings.cancel,
-                            containerColor = colors.textMuted.copy(alpha = 0.25f),
+                            containerColor = colors.textMuted.copy(alpha = 0.25f).solidOver(colors.glassSurface),
                             contentColor = colors.textPrimary,
                             modifier = Modifier.weight(1f),
                             onClick = onDismiss
@@ -2582,6 +2587,7 @@ private fun ConvertCryptoToUsdtDialog(
                     }
                 }
             }
+        }
         }
     }
 }

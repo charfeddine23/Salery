@@ -118,6 +118,8 @@ import com.example.ui.components.AppPresetPickerDialog
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
+import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.theme.solidOver
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
@@ -1379,7 +1381,6 @@ private fun AddOrEditCcpAccountDialog(
     ) -> Unit
 ) {
     val strings = AppStrings.current
-    val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val context = LocalContext.current
 
@@ -1472,17 +1473,19 @@ private fun AddOrEditCcpAccountDialog(
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground,
-                borderColor = presetAccent.copy(alpha = 0.50f)
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(26.dp),
+                    backgroundColor = colors.dialogBackground,
+                    borderColor = presetAccent.copy(alpha = 0.50f)
+                ) {
                 Column(
                     modifier = Modifier
                         .padding(18.dp)
@@ -1539,7 +1542,7 @@ private fun AddOrEditCcpAccountDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(presetAccent.copy(alpha = 0.14f))
+                        .background(presetAccent.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                         .border(1.dp, presetAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                         .clickable { showAppPickerModal = true }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -1601,7 +1604,7 @@ private fun AddOrEditCcpAccountDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (selected) pColor.copy(alpha = 0.24f) else colors.glassCard
+                                    if (selected) pColor.copy(alpha = 0.24f).solidOver(colors.glassSurface) else colors.glassCard
                                 )
                                 .border(
                                     width = if (selected) 1.2.dp else 0.8.dp,
@@ -1633,9 +1636,9 @@ private fun AddOrEditCcpAccountDialog(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (contactName.isNotBlank() || contactUri.isNotBlank()) {
-                                EmeraldNeon.copy(alpha = 0.14f)
+                                EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface)
                             } else {
-                                CyanNeon.copy(alpha = 0.12f)
+                                CyanNeon.copy(alpha = 0.12f).solidOver(colors.glassSurface)
                             }
                         )
                         .border(
@@ -1710,7 +1713,7 @@ private fun AddOrEditCcpAccountDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(RoseNeon.copy(alpha = 0.10f))
+                                .background(RoseNeon.copy(alpha = 0.10f).solidOver(colors.glassSurface))
                                 .clickable { openAppContactsPermissionSettings(context) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1860,7 +1863,7 @@ private fun AddOrEditCcpAccountDialog(
                 ) {
                     GlassButton(
                         text = strings.cancel,
-                        containerColor = colors.textMuted.copy(alpha = 0.25f),
+                        containerColor = colors.textMuted.copy(alpha = 0.25f).solidOver(colors.glassSurface),
                         contentColor = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
@@ -1889,6 +1892,7 @@ private fun AddOrEditCcpAccountDialog(
                     )
                 }
             }
+        }
         }
         }
     }

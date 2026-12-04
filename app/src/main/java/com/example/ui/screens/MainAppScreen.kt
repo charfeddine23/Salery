@@ -147,7 +147,9 @@ import com.example.ui.components.SidebarDrawer
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.primaryColor
+import com.example.ui.components.ModalBlurBackdropHost
 import com.example.ui.components.rememberLiquidGlassBackdropState
+import com.example.ui.components.rememberModalBlurController
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -158,6 +160,7 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalBreathingGlowEnabled
+import com.example.ui.theme.LocalModalBlurController
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
@@ -260,13 +263,20 @@ fun MainAppScreen(
         else -> AppRootStage.AUTHENTICATED_VAULT
     }
 
+    val modalBlurController = rememberModalBlurController()
+
     CompositionLocalProvider(
         LocalStrings provides activeStrings,
         LocalLayoutDirection provides layoutDirection,
         LocalStealthMode provides userSettings.stealthMode,
         LocalBreathingGlowEnabled provides userSettings.breathingGlowEnabled,
-        LocalScreenshotProtection provides isScreenshotProtected
+        LocalScreenshotProtection provides isScreenshotProtected,
+        LocalModalBlurController provides modalBlurController
     ) {
+        ModalBlurBackdropHost(
+            controller = modalBlurController,
+            modifier = Modifier.fillMaxSize()
+        ) {
         AnimatedContent(
             targetState = rootStage,
             transitionSpec = {
@@ -360,6 +370,7 @@ fun MainAppScreen(
                     }
                 }
             }
+        }
         }
     }
 }

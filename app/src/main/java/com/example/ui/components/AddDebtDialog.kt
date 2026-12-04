@@ -69,6 +69,7 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.DebtColors
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.solidOver
 import java.util.Calendar
 
 @Composable
@@ -93,8 +94,6 @@ fun AddDebtDialog(
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
-    val colors = LiquidGlassTheme.colors
-    val isDark = colors.isDark
     val context = LocalContext.current
 
     var selectedType by remember { mutableStateOf(existingDebt?.type ?: initialType) }
@@ -203,17 +202,20 @@ fun AddDebtDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        GlassCard(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            shape = RoundedCornerShape(26.dp),
-            backgroundColor = colors.dialogBackground
-        ) {
+        ProvideFullBlurDialogSurface {
+            val colors = LiquidGlassTheme.colors
+            val isDark = colors.isDark
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            GlassCard(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                shape = RoundedCornerShape(26.dp),
+                backgroundColor = colors.dialogBackground
+            ) {
             Column(
                 modifier = Modifier
                     .padding(22.dp)
@@ -259,12 +261,12 @@ fun AddDebtDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == DebtType.OWED_BY_ME) DebtColors.payableContainer(isDark)
+                                if (selectedType == DebtType.OWED_BY_ME) DebtColors.payableContainer(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .border(
                                 1.dp,
-                                if (selectedType == DebtType.OWED_BY_ME) DebtColors.payableBorder(isDark)
+                                if (selectedType == DebtType.OWED_BY_ME) DebtColors.payableBorder(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent,
                                 RoundedCornerShape(12.dp)
                             )
@@ -285,12 +287,12 @@ fun AddDebtDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == DebtType.OWED_TO_ME) DebtColors.receivableContainer(isDark)
+                                if (selectedType == DebtType.OWED_TO_ME) DebtColors.receivableContainer(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .border(
                                 1.dp,
-                                if (selectedType == DebtType.OWED_TO_ME) DebtColors.receivableBorder(isDark)
+                                if (selectedType == DebtType.OWED_TO_ME) DebtColors.receivableBorder(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent,
                                 RoundedCornerShape(12.dp)
                             )
@@ -323,7 +325,7 @@ fun AddDebtDialog(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (!addOnExistingMode) colors.primaryNeon.copy(alpha = 0.22f)
+                                    if (!addOnExistingMode) colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                     else Color.Transparent
                                 )
                                 .clickable { addOnExistingMode = false }
@@ -342,7 +344,7 @@ fun AddDebtDialog(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(
-                                    if (addOnExistingMode) colors.primaryNeon.copy(alpha = 0.22f)
+                                    if (addOnExistingMode) colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                     else Color.Transparent
                                 )
                                 .clickable {
@@ -395,7 +397,7 @@ fun AddDebtDialog(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(
-                                        if (isSelected) accentColor.copy(alpha = 0.14f)
+                                        if (isSelected) accentColor.copy(alpha = 0.14f).solidOver(colors.dialogBackground)
                                         else colors.glassCard
                                     )
                                     .border(
@@ -518,8 +520,8 @@ fun AddDebtDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(accentColor.copy(alpha = 0.12f))
-                                .border(0.8.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .background(accentColor.copy(alpha = 0.12f).solidOver(colors.dialogBackground))
+                                .border(0.8.dp, accentColor.copy(alpha = 0.35f).solidOver(colors.dialogBackground), RoundedCornerShape(14.dp))
                                 .padding(12.dp)
                         ) {
                             Row(
@@ -624,8 +626,8 @@ fun AddDebtDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(DebtColors.payableContainer(isDark))
-                            .border(1.dp, DebtColors.payableBorder(isDark), RoundedCornerShape(12.dp))
+                            .background(DebtColors.payableContainer(isDark).solidOver(colors.dialogBackground))
+                            .border(1.dp, DebtColors.payableBorder(isDark).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp))
                             .clickable { openAppContactsPermissionSettings(context) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -744,7 +746,7 @@ fun AddDebtDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(11.dp))
                             .background(
-                                if (!isRecurringInstallment) colors.primaryNeon.copy(alpha = 0.25f)
+                                if (!isRecurringInstallment) colors.primaryNeon.copy(alpha = 0.25f).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .clickable { isRecurringInstallment = false }
@@ -764,12 +766,12 @@ fun AddDebtDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(11.dp))
                             .background(
-                                if (isRecurringInstallment) DebtColors.autoPayContainer(isDark)
+                                if (isRecurringInstallment) DebtColors.autoPayContainer(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .border(
                                 1.dp,
-                                if (isRecurringInstallment) DebtColors.autoPayBorder(isDark)
+                                if (isRecurringInstallment) DebtColors.autoPayBorder(isDark).solidOver(colors.glassCard)
                                 else Color.Transparent,
                                 RoundedCornerShape(11.dp)
                             )
@@ -828,7 +830,7 @@ fun AddDebtDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(colors.primaryNeon.copy(alpha = 0.2f))
+                                .background(colors.primaryNeon.copy(alpha = 0.2f).solidOver(colors.glassCard))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -915,8 +917,8 @@ fun AddDebtDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(DebtColors.autoPayContainer(isDark))
-                                .border(1.dp, DebtColors.autoPayBorder(isDark), RoundedCornerShape(10.dp))
+                                .background(DebtColors.autoPayContainer(isDark).solidOver(colors.glassCard))
+                                .border(1.dp, DebtColors.autoPayBorder(isDark).solidOver(colors.glassCard), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -1039,6 +1041,7 @@ fun AddDebtDialog(
                 )
                 }
             }
+        }
         }
         }
     }

@@ -51,6 +51,7 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassColors
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -94,7 +95,7 @@ fun SquarePriceWebsitesSelectorPanel(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(colors.glassSurface.copy(alpha = 0.65f))
+                    .background(colors.glassSurface)
                     .border(0.8.dp, colors.glassBorderSubtle, RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -118,8 +119,8 @@ fun SquarePriceWebsitesSelectorPanel(
                     .defaultMinSize(minHeight = 40.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (allSelected) EmeraldNeon.copy(alpha = 0.16f)
-                        else CyanNeon.copy(alpha = 0.14f)
+                        if (allSelected) EmeraldNeon.copy(alpha = 0.16f).solidOver(colors.glassSurface)
+                        else CyanNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface)
                     )
                     .border(
                         0.9.dp,
@@ -250,7 +251,7 @@ private fun SquareSourceToggleRow(
     onToggle: () -> Unit
 ) {
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor.copy(alpha = 0.12f) else colors.glassCard,
+        targetValue = if (isSelected) accentColor.copy(alpha = 0.12f).solidOver(colors.glassCard) else colors.glassCard,
         label = "source_row_bg"
     )
     val borderColor by animateColorAsState(
@@ -293,7 +294,7 @@ private fun SquareSourceToggleRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(AmberNeon.copy(alpha = 0.20f))
+                            .background(AmberNeon.copy(alpha = 0.20f).solidOver(colors.glassCard))
                             .border(0.7.dp, AmberNeon.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
@@ -312,7 +313,7 @@ private fun SquareSourceToggleRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(colors.glassSurface.copy(alpha = 0.65f))
+                            .background(colors.glassSurface)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
