@@ -139,10 +139,12 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.ThemeEngineCatalog
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
+import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -229,9 +231,9 @@ fun AccountSettingsScreen(
             val isLinked = signedIn != null
             val accentColor = if (isLinked) EmeraldNeon else colors.primaryNeon
             val profileCardBg = if (colors.isDark) {
-                Color(0xFF0A2426).copy(alpha = 0.86f)
+                Color(0xFF0A2426)
             } else {
-                colors.glassCard
+                colors.glassCard.copy(alpha = 1f)
             }
 
             GlassCard(
@@ -239,7 +241,7 @@ fun AccountSettingsScreen(
                     .fillMaxWidth()
                     .testTag("account_profile_card"),
                 backgroundColor = profileCardBg,
-                borderColor = accentColor.copy(alpha = 0.42f),
+                borderColor = accentColor.copy(alpha = 0.42f).solidOver(profileCardBg),
                 shape = RoundedCornerShape(24.dp)
             ) {
                 Column(
@@ -248,8 +250,8 @@ fun AccountSettingsScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    accentColor.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
-                                    Color.Transparent
+                                    accentColor.copy(alpha = if (colors.isDark) 0.14f else 0.08f).solidOver(profileCardBg),
+                                    profileCardBg
                                 )
                             )
                         )
@@ -270,11 +272,12 @@ fun AccountSettingsScreen(
                         )
 
                         val statusTint = if (isLinked) EmeraldNeon else AmberNeon
+                        val statusPillBg = statusTint.copy(alpha = 0.14f).solidOver(profileCardBg)
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(statusTint.copy(alpha = 0.14f))
-                                .border(1.dp, statusTint.copy(alpha = 0.48f), CircleShape)
+                                .background(statusPillBg)
+                                .border(1.dp, statusTint.copy(alpha = 0.48f).solidOver(statusPillBg), CircleShape)
                                 .then(
                                     if (!isLinked) {
                                         Modifier.clickable(onClick = onGoogleSignIn)
@@ -376,8 +379,8 @@ fun AccountSettingsScreen(
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(badgeTint.copy(alpha = 0.15f))
-                                .border(1.dp, badgeTint.copy(alpha = 0.65f), CircleShape)
+                                .background(badgeTint.copy(alpha = 0.15f).solidOver(profileCardBg))
+                                .border(1.dp, badgeTint.copy(alpha = 0.65f).solidOver(profileCardBg), CircleShape)
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -418,8 +421,8 @@ fun AccountSettingsScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Indigo "Edit Photo & Name" Pill Button
-                    val editBtnBg = if (colors.isDark) Color(0xFF4F46E5).copy(alpha = 0.24f) else Color(0xFF6366F1).copy(alpha = 0.14f)
-                    val editBtnBorder = Color(0xFF818CF8).copy(alpha = 0.45f)
+                    val editBtnBg = (if (colors.isDark) Color(0xFF4F46E5).copy(alpha = 0.24f) else Color(0xFF6366F1).copy(alpha = 0.14f)).solidOver(profileCardBg)
+                    val editBtnBorder = Color(0xFF818CF8).copy(alpha = 0.45f).solidOver(editBtnBg)
                     val editBtnContent = if (colors.isDark) Color(0xFFC7D2FE) else Color(0xFF4338CA)
 
                     Box(
@@ -573,24 +576,24 @@ private fun ProfileAvatarCircle(
             .size(size)
             .semantics { contentDescription = displayName }
             .clip(CircleShape)
-            .background(ringColor.copy(alpha = 0.14f))
-            .border(2.dp, ringColor.copy(alpha = 0.85f), CircleShape)
+            .background(ringColor.copy(alpha = 0.14f).solidOver(colors.glassCard))
+            .border(2.dp, ringColor.copy(alpha = 0.85f).solidOver(colors.glassCard), CircleShape)
             .padding(4.dp)
             .clip(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.18f).solidOver(colors.glassSurface), CircleShape)
             .background(
                 if (bitmap != null) {
                     Brush.linearGradient(
                         colors = listOf(
-                            ringColor.copy(alpha = 0.28f),
-                            colors.glassSurface
+                            ringColor.copy(alpha = 0.28f).solidOver(colors.glassSurface),
+                            colors.glassSurface.copy(alpha = 1f)
                         )
                     )
                 } else {
                     Brush.linearGradient(
                         colors = listOf(
-                            colors.glassSurface.copy(alpha = 0.50f),
-                            colors.glassSurface.copy(alpha = 0.30f)
+                            colors.glassSurface.copy(alpha = 1f),
+                            colors.glassCard.copy(alpha = 1f)
                         )
                     )
                 }
@@ -663,7 +666,7 @@ private fun AccountCloudSyncCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(accentColor.copy(alpha = 0.16f)),
+                        .background(accentColor.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isAuthLoading || isSyncing) {
@@ -752,8 +755,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(enabled = !isSyncing, onClick = onCloudSyncNow)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_cloud_sync_now_button"),
@@ -784,8 +787,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.13f))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .background(RoseNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                            .border(1.dp, RoseNeon.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenSignOutDialog)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_google_signout_button"),
@@ -816,8 +819,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(enabled = !isAuthLoading, onClick = onGoogleSignIn)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_google_signin_button"),
@@ -848,8 +851,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.13f))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .background(RoseNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                            .border(1.dp, RoseNeon.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenSignOutDialog)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("open_auth_screen_drawer_button"),
@@ -909,7 +912,7 @@ private fun AccountBackupCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(EmeraldNeon.copy(alpha = 0.16f)),
+                        .background(EmeraldNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -960,8 +963,8 @@ private fun AccountBackupCard(
                         .weight(1f)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(EmeraldNeon.copy(alpha = 0.14f))
-                        .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                        .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                         .clickable(onClick = onSaveClick)
                         .padding(vertical = 12.dp, horizontal = 10.dp)
                         .testTag("account_backup_save_button"),
@@ -992,8 +995,8 @@ private fun AccountBackupCard(
                         .weight(1f)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(AmberNeon.copy(alpha = 0.13f))
-                        .border(1.dp, AmberNeon.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .background(AmberNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                        .border(1.dp, AmberNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                         .clickable(onClick = onRestoreClick)
                         .padding(vertical = 12.dp, horizontal = 10.dp)
                         .testTag("account_backup_restore_button"),
@@ -1080,6 +1083,8 @@ private fun EditAccountProfileDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
+        ProvideOpaqueSettingsSurface {
+        val opaqueColors = LiquidGlassTheme.colors
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
@@ -1089,7 +1094,7 @@ private fun EditAccountProfileDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp),
                 shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
+                backgroundColor = opaqueColors.dialogBackground
             ) {
                 Column(
                     modifier = Modifier
@@ -1267,6 +1272,7 @@ private fun EditAccountProfileDialog(
                 }
             }
         }
+        }
     }
 }
 
@@ -1307,6 +1313,8 @@ private fun SignOutAccountDialog(
         }
         val backdropInteraction = remember { MutableInteractionSource() }
         val cardInteraction = remember { MutableInteractionSource() }
+        ProvideOpaqueSettingsSurface {
+        val opaqueColors = LiquidGlassTheme.colors
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
@@ -1332,7 +1340,7 @@ private fun SignOutAccountDialog(
                             onClick = {}
                         ),
                     shape = RoundedCornerShape(24.dp),
-                    backgroundColor = colors.dialogBackground
+                    backgroundColor = opaqueColors.dialogBackground
                 ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
@@ -1398,8 +1406,8 @@ private fun SignOutAccountDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(RoseNeon.copy(alpha = 0.12f))
-                                .border(1.dp, RoseNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(RoseNeon.copy(alpha = 0.12f).solidOver(colors.dialogBackground))
+                                .border(1.dp, RoseNeon.copy(alpha = 0.35f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
@@ -1428,7 +1436,7 @@ private fun SignOutAccountDialog(
                             else -> if (isArabic) "تأكيد تسجيل الخروج" else "Confirm Sign Out"
                         },
                         icon = if (isSigningOut) Icons.Default.Sync else Icons.AutoMirrored.Filled.Logout,
-                        containerColor = RoseNeon.copy(alpha = 0.16f),
+                        containerColor = RoseNeon.copy(alpha = 0.16f).solidOver(colors.dialogBackground),
                         contentColor = RoseNeon,
                         enabled = !isSigningOut,
                         modifier = Modifier
@@ -1439,6 +1447,7 @@ private fun SignOutAccountDialog(
                 }
             }
             }
+        }
         }
     }
 }
@@ -1487,7 +1496,7 @@ fun AuthorisationSettingsScreen(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(statusColor.copy(alpha = 0.16f)),
+                            .background(statusColor.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1695,8 +1704,8 @@ fun AppearanceSettingsScreen(
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
-                                            labAccent.copy(alpha = 0.30f),
-                                            colors.primaryNeon.copy(alpha = 0.22f)
+                                            labAccent.copy(alpha = 0.30f).solidOver(colors.glassCard),
+                                            colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                         )
                                     )
                                 ),
@@ -1724,8 +1733,8 @@ fun AppearanceSettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(labAccent.copy(alpha = 0.18f))
-                                        .border(1.dp, labAccent.copy(alpha = 0.55f), CircleShape)
+                                        .background(labAccent.copy(alpha = 0.18f).solidOver(colors.glassCard))
+                                        .border(1.dp, labAccent.copy(alpha = 0.55f).solidOver(colors.glassCard), CircleShape)
                                         .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
@@ -1779,10 +1788,10 @@ fun AppearanceSettingsScreen(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(labAccent.copy(alpha = if (colors.isDark) 0.14f else 0.10f))
+                            .background(labAccent.copy(alpha = if (colors.isDark) 0.14f else 0.10f).solidOver(colors.glassCard))
                             .border(
                                 width = 1.dp,
-                                color = labAccent.copy(alpha = if (labOn) 0.45f else 0.28f),
+                                color = labAccent.copy(alpha = if (labOn) 0.45f else 0.28f).solidOver(colors.glassCard),
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .clickable(
@@ -1859,8 +1868,8 @@ fun AppearanceSettingsScreen(
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
-                                            colors.primaryNeon.copy(alpha = 0.28f),
-                                            colors.secondaryNeon.copy(alpha = 0.24f)
+                                            colors.primaryNeon.copy(alpha = 0.28f).solidOver(colors.glassCard),
+                                            colors.secondaryNeon.copy(alpha = 0.24f).solidOver(colors.glassCard)
                                         )
                                     )
                                 ),
@@ -2272,7 +2281,7 @@ fun SecuritySettingsScreen(
                                 .fillMaxWidth()
                                 .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(colors.glassSurface.copy(alpha = 0.72f))
+                                .background(colors.glassSurface)
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
@@ -2295,7 +2304,7 @@ fun SecuritySettingsScreen(
                                             .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(
-                                                if (selected) colors.primaryNeon.copy(alpha = 0.22f)
+                                                if (selected) colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassSurface)
                                                 else colors.glassCard
                                             )
                                             .border(
@@ -2363,7 +2372,7 @@ fun LanguageSettingsScreen(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(colors.primaryNeon.copy(alpha = 0.16f)),
+                                .background(colors.primaryNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -2430,12 +2439,12 @@ private fun LanguageOptionRow(
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (selected) colors.primaryNeon.copy(alpha = 0.14f)
-                else colors.glassSurface.copy(alpha = 0.65f)
+                if (selected) colors.primaryNeon.copy(alpha = 0.14f).solidOver(colors.glassCard)
+                else colors.glassSurface
             )
             .border(
                 width = if (selected) 1.3.dp else 1.dp,
-                color = if (selected) colors.primaryNeon.copy(alpha = 0.65f) else colors.glassBorderSubtle,
+                color = if (selected) colors.primaryNeon.copy(alpha = 0.65f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
                 shape = RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
@@ -2536,8 +2545,8 @@ fun DeveloperSettingsScreen(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(16.dp))
                             .clickable {
                                 runCatching {
                                     context.startActivity(
@@ -2556,7 +2565,7 @@ fun DeveloperSettingsScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.18f)),
+                                .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassCard)),
                             contentAlignment = Alignment.Center
                         ) {
                             WhatsAppLogoIcon(

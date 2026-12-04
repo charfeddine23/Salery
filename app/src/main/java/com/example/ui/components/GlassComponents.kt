@@ -60,12 +60,14 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalAppearanceVisualConfig
+import com.example.ui.theme.LocalForceOpaqueSettings
 import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.NeuDarkHighlight
 import com.example.ui.theme.ThemeSurfaceEffect
 import com.example.ui.theme.breathingGlow
 import com.example.ui.theme.neumorphicDepth
 import com.example.ui.theme.resolveCornerRadiusOverride
+import com.example.ui.theme.solidOver
 
 @Composable
 fun GlassBackground(
@@ -74,12 +76,29 @@ fun GlassBackground(
 ) {
     val colors = LiquidGlassTheme.colors
     val visualConfig = LocalAppearanceVisualConfig.current
+    val forceOpaqueSettings = LocalForceOpaqueSettings.current
     val reduceMotion = LocalReduceMotionEnabled.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val amoledFactor = if (visualConfig.amoledBlackEnabled && colors.isDark) 0.45f else 1f
-    val opticsEnabled = visualConfig.liquidGlassOptics.enabled
+    val opticsEnabled = !forceOpaqueSettings && visualConfig.liquidGlassOptics.enabled
 
     when {
+        forceOpaqueSettings -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                colors.bgStart.copy(alpha = 1f),
+                                colors.bgCenter.copy(alpha = 1f),
+                                colors.bgEnd.copy(alpha = 1f)
+                            )
+                        )
+                    ),
+                content = content
+            )
+        }
         !opticsEnabled && colors.isNeumorphic -> {
             Box(
                 modifier = modifier
@@ -325,6 +344,7 @@ fun GlassCard(
 ) {
     val colors = LiquidGlassTheme.colors
     val visualConfig = LocalAppearanceVisualConfig.current
+    val forceOpaqueSettings = LocalForceOpaqueSettings.current
     val optics = visualConfig.liquidGlassOptics
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
@@ -413,34 +433,41 @@ fun GlassCard(
             content = content
         )
     } else {
-        val useLiquidOptics = optics.enabled ||
-            colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
-            colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
-        val resolvedCardBg = if (optics.enabled) {
-            when {
-                backgroundColor.alpha <= 0.01f -> backgroundColor
-                backgroundColor == colors.dialogBackground -> {
-                    val modalAlpha = maxOf(optics.tintAlpha + 0.34f, if (colors.isDark) 0.72f else 0.80f)
-                        .coerceAtMost(0.90f)
-                    backgroundColor.copy(alpha = modalAlpha)
-                }
-                backgroundColor.alpha >= 0.78f -> {
-                    val glassCap = if (colors.isDark) {
-                        (optics.tintAlpha + 0.12f).coerceIn(0.28f, 0.64f)
-                    } else {
-                        (optics.tintAlpha + 0.24f).coerceIn(0.40f, 0.78f)
-                    }
-                    backgroundColor.copy(alpha = glassCap)
-                }
-                else -> backgroundColor
+        val useLiquidOptics = !forceOpaqueSettings && (
+            optics.enabled ||
+                colors.surfaceEffect == ThemeSurfaceEffect.AURORA_GLASS ||
+                colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
+            )
+        val resolvedCardBg = when {
+            forceOpaqueSettings -> {
+                if (backgroundColor.alpha <= 0.01f) colors.glassCard.copy(alpha = 1f)
+                else backgroundColor.solidOver(colors.bgCenter)
             }
-        } else {
-            backgroundColor
+            optics.enabled -> {
+                when {
+                    backgroundColor.alpha <= 0.01f -> backgroundColor
+                    backgroundColor == colors.dialogBackground -> {
+                        val modalAlpha = maxOf(optics.tintAlpha + 0.34f, if (colors.isDark) 0.72f else 0.80f)
+                            .coerceAtMost(0.90f)
+                        backgroundColor.copy(alpha = modalAlpha)
+                    }
+                    backgroundColor.alpha >= 0.78f -> {
+                        val glassCap = if (colors.isDark) {
+                            (optics.tintAlpha + 0.12f).coerceIn(0.28f, 0.64f)
+                        } else {
+                            (optics.tintAlpha + 0.24f).coerceIn(0.40f, 0.78f)
+                        }
+                        backgroundColor.copy(alpha = glassCap)
+                    }
+                    else -> backgroundColor
+                }
+            }
+            else -> backgroundColor
         }
-        val resolvedBorderCol = if (optics.enabled && borderColor.alpha <= 0.05f) {
-            colors.glassBorderSubtle
-        } else {
-            borderColor
+        val resolvedBorderCol = when {
+            forceOpaqueSettings -> borderColor.solidOver(resolvedCardBg)
+            optics.enabled && borderColor.alpha <= 0.05f -> colors.glassBorderSubtle
+            else -> borderColor
         }
         Box(
             modifier = modifier
@@ -591,6 +618,7 @@ fun GlassButton(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val visualConfig = LocalAppearanceVisualConfig.current
+    val forceOpaqueSettings = LocalForceOpaqueSettings.current
     val optics = visualConfig.liquidGlassOptics
     val effectiveCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
     val effectiveShape: Shape = if (shape is RoundedCornerShape && visualConfig.cornerStyle != "ROUNDED") {
@@ -599,7 +627,7 @@ fun GlassButton(
         shape
     }
 
-    if (!optics.enabled && colors.isNeumorphic) {
+    if (!forceOpaqueSettings && !optics.enabled && colors.isNeumorphic) {
         Box(
             modifier = modifier
                 .defaultMinSize(minHeight = dimens.buttonHeight)
@@ -643,7 +671,7 @@ fun GlassButton(
                 )
             }
         }
-    } else if (optics.enabled) {
+    } else if (!forceOpaqueSettings && optics.enabled) {
         val specularRatio = (optics.specularStrength / 0.85f).coerceIn(0.45f, 1.55f)
         val darkInkOnBright = contentColor.luminance() < 0.35f
         val startAlpha = when {
@@ -776,6 +804,26 @@ fun GlassButton(
             }
         }
     } else {
+        val solidContainerStart = if (forceOpaqueSettings) {
+            containerColor.solidOver(colors.glassCard)
+        } else {
+            containerColor
+        }
+        val solidContainerEnd = if (forceOpaqueSettings) {
+            containerColor.copy(alpha = (containerColor.alpha * 0.85f).coerceAtLeast(0.75f)).solidOver(colors.glassCard)
+        } else {
+            containerColor.copy(alpha = 0.8f)
+        }
+        val solidDisabledStart = if (forceOpaqueSettings) {
+            Color.Gray.copy(alpha = 0.4f).solidOver(colors.glassCard)
+        } else {
+            Color.Gray.copy(alpha = 0.4f)
+        }
+        val solidDisabledEnd = if (forceOpaqueSettings) {
+            Color.Gray.copy(alpha = 0.3f).solidOver(colors.glassCard)
+        } else {
+            Color.Gray.copy(alpha = 0.3f)
+        }
         Box(
             modifier = modifier
                 .defaultMinSize(minHeight = dimens.buttonHeight)
@@ -783,9 +831,9 @@ fun GlassButton(
                 .background(
                     brush = Brush.horizontalGradient(
                         colors = if (enabled) {
-                            listOf(containerColor, containerColor.copy(alpha = 0.8f))
+                            listOf(solidContainerStart, solidContainerEnd)
                         } else {
-                            listOf(Color.Gray.copy(alpha = 0.4f), Color.Gray.copy(alpha = 0.3f))
+                            listOf(solidDisabledStart, solidDisabledEnd)
                         }
                     ),
                     shape = effectiveShape
@@ -1021,16 +1069,18 @@ fun GlassPill(
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val forceOpaqueSettings = LocalForceOpaqueSettings.current
     val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
     val bg = if (isSelected) {
-        colors.primaryNeon.copy(alpha = if (optics.enabled) 0.28f else 0.25f)
+        val raw = colors.primaryNeon.copy(alpha = if (!forceOpaqueSettings && optics.enabled) 0.28f else 0.25f)
+        if (forceOpaqueSettings) raw.solidOver(colors.glassCard) else raw
     } else {
-        colors.glassSurface
+        if (forceOpaqueSettings) colors.glassSurface.solidOver(colors.glassCard) else colors.glassSurface
     }
     val txtCol = if (isSelected) colors.primaryNeon else colors.textSecondary
     val pillShape = RoundedCornerShape(dimens.cornerRadiusXl)
     val specularRatio = (optics.specularStrength / 0.85f).coerceIn(0.45f, 1.55f)
-    val borderBrush = if (optics.enabled) {
+    val borderBrush = if (!forceOpaqueSettings && optics.enabled) {
         Brush.linearGradient(
             colors = if (isSelected) {
                 listOf(
@@ -1048,9 +1098,10 @@ fun GlassPill(
         )
     } else {
         val borderCol = if (isSelected) colors.primaryNeon else colors.glassBorderSubtle
-        Brush.linearGradient(colors = listOf(borderCol, borderCol))
+        val resolvedBorder = if (forceOpaqueSettings) borderCol.solidOver(bg) else borderCol
+        Brush.linearGradient(colors = listOf(resolvedBorder, resolvedBorder))
     }
-    val bgBrush = if (optics.enabled) {
+    val bgBrush = if (!forceOpaqueSettings && optics.enabled) {
         Brush.verticalGradient(
             colors = listOf(
                 Color.White.copy(alpha = if (colors.isDark) 0.12f else 0.40f),

@@ -7,9 +7,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -277,11 +280,87 @@ fun resolveCornerRadiusOverride(
     else -> baseRadius
 }
 
+fun Color.solidOver(base: Color): Color {
+    val opaqueBase = if (base.alpha >= 0.999f) base else base.copy(alpha = 1f)
+    return if (alpha >= 0.999f) copy(alpha = 1f) else compositeOver(opaqueBase).copy(alpha = 1f)
+}
+
+fun LiquidGlassColors.resolveOpaqueSettingsColors(
+    amoledBlack: Boolean = false
+): LiquidGlassColors {
+    val solidBgStart = if (amoledBlack && isDark) Color.Black else bgStart.copy(alpha = 1f)
+    val solidBgCenter = if (amoledBlack && isDark) Color(0xFF040407) else bgCenter.copy(alpha = 1f)
+    val solidBgEnd = if (amoledBlack && isDark) Color.Black else bgEnd.copy(alpha = 1f)
+
+    val solidGlassCard = if (amoledBlack && isDark) {
+        Color(0xFF111520)
+    } else {
+        val cardSource = if (glassCard.alpha < 0.88f) glassCard.copy(alpha = 0.92f) else glassCard
+        cardSource.solidOver(solidBgCenter)
+    }
+
+    val solidGlassSurface = if (amoledBlack && isDark) {
+        Color(0xFF171C2A)
+    } else {
+        val surfaceSource = if (glassSurface.alpha < 0.85f) glassSurface.copy(alpha = 0.90f) else glassSurface
+        surfaceSource.solidOver(solidGlassCard)
+    }
+
+    val solidDialogBg = if (amoledBlack && isDark) {
+        Color(0xFF0B0E16)
+    } else {
+        val dialogSource = if (dialogBackground.alpha < 0.96f) dialogBackground.copy(alpha = 1f) else dialogBackground
+        dialogSource.solidOver(solidBgCenter)
+    }
+
+    val solidGlassBorder = glassBorder.copy(alpha = maxOf(glassBorder.alpha, 0.55f)).solidOver(solidGlassCard)
+    val solidGlassBorderSubtle = glassBorderSubtle.copy(alpha = maxOf(glassBorderSubtle.alpha, 0.35f)).solidOver(solidGlassCard)
+
+    return copy(
+        bgStart = solidBgStart,
+        bgCenter = solidBgCenter,
+        bgEnd = solidBgEnd,
+        glassCard = solidGlassCard,
+        glassSurface = solidGlassSurface,
+        dialogBackground = solidDialogBg,
+        glassBorder = solidGlassBorder,
+        glassBorderSubtle = solidGlassBorderSubtle
+    )
+}
+
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
+val LocalBaseThemeColors = staticCompositionLocalOf { DarkLiquidGlassColors }
+val LocalForceOpaqueSettings = compositionLocalOf { false }
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
 val LocalReduceMotionEnabled = compositionLocalOf { false }
 val LocalAppearanceVisualConfig = compositionLocalOf { AppearanceVisualConfig() }
+
+@Composable
+fun ProvideOpaqueSettingsSurface(
+    content: @Composable () -> Unit
+) {
+    val baseThemeColors = LocalBaseThemeColors.current
+    val visualConfig = LocalAppearanceVisualConfig.current
+    val opaqueColors = remember(baseThemeColors, visualConfig.amoledBlackEnabled) {
+        baseThemeColors.resolveOpaqueSettingsColors(
+            amoledBlack = visualConfig.amoledBlackEnabled
+        )
+    }
+    val opaqueVisualConfig = remember(visualConfig) {
+        visualConfig.copy(
+            glassIntensity = "SOLID",
+            liquidGlassOptics = visualConfig.liquidGlassOptics.copy(enabled = false)
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalLiquidGlass provides opaqueColors,
+        LocalForceOpaqueSettings provides true,
+        LocalAppearanceVisualConfig provides opaqueVisualConfig,
+        content = content
+    )
+}
 
 object LiquidGlassTheme {
     val colors: LiquidGlassColors

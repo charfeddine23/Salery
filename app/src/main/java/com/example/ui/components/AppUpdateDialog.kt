@@ -95,7 +95,9 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateUiState
 import com.example.update.LatestChangelogBundle
 import com.example.update.ReleaseChangelogProvider
@@ -180,29 +182,28 @@ fun AppUpdateDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            GlassCard(
+        ProvideOpaqueSettingsSurface {
+            val colors = LiquidGlassTheme.colors
+            val dialogBg = if (isDark) Color(0xFF10131C) else colors.dialogBackground
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 370.dp)
-                    .scale(cardScale)
-                    .testTag("app_update_dialog"),
-                shape = RoundedCornerShape(30.dp),
-                backgroundColor = if (isDark) {
-                    Color(0xFF10131C).copy(alpha = 0.96f)
-                } else {
-                    colors.dialogBackground
-                },
-                borderColor = colors.glassBorder
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.Center
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 370.dp)
+                        .scale(cardScale)
+                        .testTag("app_update_dialog"),
+                    shape = RoundedCornerShape(30.dp),
+                    backgroundColor = dialogBg,
+                    borderColor = colors.glassBorder
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -263,8 +264,8 @@ fun AppUpdateDialog(
                                             .weight(1f, fill = false)
                                             .padding(horizontal = 6.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.primaryNeon.copy(alpha = 0.12f))
-                                            .border(0.8.dp, colors.primaryNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                            .background(colors.primaryNeon.copy(alpha = 0.12f).solidOver(dialogBg))
+                                            .border(0.8.dp, colors.primaryNeon.copy(alpha = 0.35f).solidOver(dialogBg), RoundedCornerShape(12.dp))
                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
                                         Text(
@@ -300,13 +301,13 @@ fun AppUpdateDialog(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(50))
                                                 .background(
-                                                    if (showWhatsNew) AmberNeon.copy(alpha = 0.24f)
-                                                    else CyanNeon.copy(alpha = 0.14f)
+                                                    if (showWhatsNew) AmberNeon.copy(alpha = 0.24f).solidOver(dialogBg)
+                                                    else CyanNeon.copy(alpha = 0.14f).solidOver(dialogBg)
                                                 )
                                                 .border(
                                                     width = 1.dp,
-                                                    color = if (showWhatsNew) AmberNeon.copy(alpha = 0.70f)
-                                                    else CyanNeon.copy(alpha = 0.45f),
+                                                    color = if (showWhatsNew) AmberNeon.copy(alpha = 0.70f).solidOver(dialogBg)
+                                                    else CyanNeon.copy(alpha = 0.45f).solidOver(dialogBg),
                                                     shape = RoundedCornerShape(50)
                                                 )
                                                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -586,8 +587,8 @@ fun AppUpdateDialog(
                                 CapsuleShimmerButton(
                                     text = "${strings.downloadingUpdate} ${formatPercent(pct, isArabic)}",
                                     gradientColors = listOf(
-                                        UpdateCrimsonStart.copy(alpha = 0.72f),
-                                        Color(0xFF2563EB).copy(alpha = 0.85f)
+                                        UpdateCrimsonStart.copy(alpha = 0.72f).solidOver(dialogBg),
+                                        Color(0xFF2563EB).copy(alpha = 0.85f).solidOver(dialogBg)
                                     ),
                                     sheenProgress = sheenProgress,
                                     enabled = false,
@@ -685,6 +686,7 @@ fun AppUpdateDialog(
             }
         }
         }
+        }
     }
 }
 
@@ -714,10 +716,13 @@ private fun WhatsNewLatestOnlyPanel(
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        listOf(AmberNeon.copy(alpha = 0.25f), CyanNeon.copy(alpha = 0.22f))
+                        listOf(
+                            AmberNeon.copy(alpha = 0.25f).solidOver(colors.dialogBackground),
+                            CyanNeon.copy(alpha = 0.22f).solidOver(colors.dialogBackground)
+                        )
                     )
                 )
-                .border(1.2.dp, AmberNeon.copy(alpha = 0.55f), CircleShape),
+                .border(1.2.dp, AmberNeon.copy(alpha = 0.55f).solidOver(colors.dialogBackground), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -821,7 +826,7 @@ private fun WhatsNewFeatureItemCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.glassSurface.copy(alpha = 0.85f))
+            .background(colors.glassSurface)
             .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(16.dp))
             .padding(12.dp)
     ) {
@@ -833,7 +838,7 @@ private fun WhatsNewFeatureItemCard(
                 modifier = Modifier
                     .size(22.dp)
                     .clip(CircleShape)
-                    .background(AmberNeon.copy(alpha = 0.22f)),
+                    .background(AmberNeon.copy(alpha = 0.22f).solidOver(colors.glassSurface)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

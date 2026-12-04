@@ -70,6 +70,7 @@ import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.resolveCornerRadiusOverride
 import com.example.ui.theme.resolvePreferredFontFamily
+import com.example.ui.theme.solidOver
 
 data class AppearanceOptionItem(
     val id: String,
@@ -122,7 +123,7 @@ fun AppearanceLivePreviewCard(
             .fillMaxWidth()
             .testTag("appearance_live_preview_card"),
         backgroundColor = colors.glassCard,
-        borderColor = colors.primaryNeon.copy(alpha = 0.45f),
+        borderColor = colors.primaryNeon.copy(alpha = 0.45f).solidOver(colors.glassCard),
         shape = RoundedCornerShape(22.dp),
         isHero = true
     ) {
@@ -163,8 +164,8 @@ fun AppearanceLivePreviewCard(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(colors.secondaryNeon.copy(alpha = 0.18f))
-                                .border(1.dp, colors.secondaryNeon.copy(alpha = 0.50f), CircleShape)
+                                .background(colors.secondaryNeon.copy(alpha = 0.18f).solidOver(colors.glassCard))
+                                .border(1.dp, colors.secondaryNeon.copy(alpha = 0.50f).solidOver(colors.glassCard), CircleShape)
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -179,8 +180,8 @@ fun AppearanceLivePreviewCard(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.72f))
-                                .border(1.dp, colors.primaryNeon.copy(alpha = 0.4f), CircleShape)
+                                .background(Color.Black)
+                                .border(1.dp, colors.primaryNeon.copy(alpha = 0.4f).solidOver(Color.Black), CircleShape)
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
@@ -214,21 +215,20 @@ fun AppearanceLivePreviewCard(
 
             // Simulated Hero Vault Card inside the preview
             val innerCorner = resolveCornerRadiusOverride(16.dp, userSettings.cornerStyle)
+            val heroGradStart = colors.primaryNeon.copy(alpha = if (colors.isDark) 0.16f else 0.11f).solidOver(colors.glassCard)
+            val heroGradEnd = colors.secondaryNeon.copy(alpha = if (colors.isDark) 0.12f else 0.08f).solidOver(colors.glassCard)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(innerCorner))
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(
-                                colors.primaryNeon.copy(alpha = if (colors.isDark) 0.16f else 0.11f),
-                                colors.secondaryNeon.copy(alpha = if (colors.isDark) 0.12f else 0.08f)
-                            )
+                            colors = listOf(heroGradStart, heroGradEnd)
                         )
                     )
                     .border(
                         width = 1.dp,
-                        color = colors.primaryNeon.copy(alpha = 0.32f),
+                        color = colors.primaryNeon.copy(alpha = 0.32f).solidOver(colors.glassCard),
                         shape = RoundedCornerShape(innerCorner)
                     )
                     .padding(horizontal = dimens.cardPadding, vertical = dimens.cardPaddingSmall + 2.dp)
@@ -250,7 +250,7 @@ fun AppearanceLivePreviewCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(EmeraldNeon.copy(alpha = 0.16f))
+                                .background(EmeraldNeon.copy(alpha = 0.16f).solidOver(heroGradEnd))
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Icon(
@@ -348,7 +348,7 @@ private fun PreviewMiniTransactionChip(
             modifier = Modifier
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(accentColor.copy(alpha = 0.16f)),
+                .background(accentColor.copy(alpha = 0.16f).solidOver(colors.glassSurface)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -460,7 +460,7 @@ fun AppearanceSegmentedCard(
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(pillRadius))
                             .background(
-                                if (isSelected) colors.primaryNeon.copy(alpha = 0.22f)
+                                if (isSelected) colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                 else colors.glassSurface
                             )
                             .border(
@@ -541,7 +541,7 @@ fun AppearanceToggleItemRow(
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
-                    if (checked) accentColor.copy(alpha = 0.16f) else colors.glassSurface
+                    if (checked) accentColor.copy(alpha = 0.16f).solidOver(colors.glassCard) else colors.glassSurface
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -679,7 +679,7 @@ fun AppearanceMotionAndPrivacySection(
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             backgroundColor = colors.glassCard,
-            borderColor = if (userSettings.stealthOnLaunch) colors.primaryNeon.copy(alpha = 0.48f) else colors.glassBorderSubtle,
+            borderColor = if (userSettings.stealthOnLaunch) colors.primaryNeon.copy(alpha = 0.48f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
             shape = RoundedCornerShape(20.dp)
         ) {
             Box(

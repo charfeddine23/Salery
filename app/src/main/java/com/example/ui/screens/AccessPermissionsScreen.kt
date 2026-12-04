@@ -81,6 +81,7 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateManager
 
 data class AppPermissionsSummary(
@@ -217,7 +218,7 @@ fun AccessPermissionsScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(statusAccent.copy(alpha = 0.16f)),
+                            .background(statusAccent.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -321,7 +322,7 @@ fun AccessPermissionsScreen(
                 GlassButton(
                     text = if (isArabic) "فتح صفحة أذونات التطبيق في إعدادات النظام" else "Open App Permissions in Android Settings",
                     icon = Icons.Default.Settings,
-                    containerColor = CyanNeon.copy(alpha = 0.22f),
+                    containerColor = CyanNeon.copy(alpha = 0.22f).solidOver(colors.glassCard),
                     contentColor = CyanNeon,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -609,7 +610,7 @@ private fun PermissionControlCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .background(accent.copy(alpha = 0.16f)),
+                        .background(accent.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -639,7 +640,7 @@ private fun PermissionControlCard(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(statusColor.copy(alpha = 0.15f))
+                                .background(statusColor.copy(alpha = 0.15f).solidOver(colors.glassCard))
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -685,11 +686,11 @@ private fun PermissionControlCard(
                     .defaultMinSize(minHeight = dimens.buttonHeight)
                     .clip(RoundedCornerShape(14.dp))
                     .background(
-                        if (isGranted) colors.glassSurface else accent.copy(alpha = 0.20f)
+                        if (isGranted) colors.glassSurface else accent.copy(alpha = 0.20f).solidOver(colors.glassCard)
                     )
                     .border(
                         width = 1.dp,
-                        color = if (isGranted) colors.glassBorderSubtle else accent.copy(alpha = 0.55f),
+                        color = if (isGranted) colors.glassBorderSubtle else accent.copy(alpha = 0.55f).solidOver(colors.glassCard),
                         shape = RoundedCornerShape(14.dp)
                     )
                     .clickable(onClick = onActionClick)

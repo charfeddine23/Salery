@@ -138,6 +138,7 @@ fun VaultixTheme(
         cornerStyle = cornerStyle
     ) {
         CompositionLocalProvider(
+            LocalBaseThemeColors provides baseGlassColors,
             LocalLiquidGlass provides glassColors,
             LocalReduceMotionEnabled provides reduceMotionEnabled,
             LocalAppearanceVisualConfig provides visualConfig,

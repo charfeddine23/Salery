@@ -72,10 +72,11 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
-import com.example.ui.theme.LocalAppearanceVisualConfig
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
+import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateUiState
 
 @Composable
@@ -89,16 +90,13 @@ fun SidebarDrawer(
     googleAuthState: GoogleAuthUiState = GoogleAuthUiState.SignedOut,
     modifier: Modifier = Modifier
 ) {
+    ProvideOpaqueSettingsSurface {
     val strings = AppStrings.current
     val colors = LiquidGlassTheme.colors
     val context = LocalContext.current
     val dimens = LocalAdaptiveDimens.current
-    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
     val isArabic = strings is ArabicStrings
     val signedIn = googleAuthState as? GoogleAuthUiState.SignedIn
-    val drawerAlphaStart = if (optics.enabled) (if (colors.isDark) 0.76f else 0.84f) else 0.96f
-    val drawerAlphaMid = if (optics.enabled) (if (colors.isDark) 0.80f else 0.88f) else 0.98f
-    val drawerAlphaEnd = if (optics.enabled) (if (colors.isDark) 0.86f else 0.92f) else 1f
 
     Box(
         modifier = modifier
@@ -107,19 +105,11 @@ fun SidebarDrawer(
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        colors.bgStart.copy(alpha = drawerAlphaStart),
-                        colors.bgCenter.copy(alpha = drawerAlphaMid),
-                        colors.bgEnd.copy(alpha = drawerAlphaEnd)
+                        colors.bgStart.copy(alpha = 1f),
+                        colors.bgCenter.copy(alpha = 1f),
+                        colors.bgEnd.copy(alpha = 1f)
                     )
                 )
-            )
-            .then(
-                if (optics.enabled) {
-                    Modifier.border(
-                        width = 0.8.dp,
-                        color = colors.glassBorderSubtle
-                    )
-                } else Modifier
             )
             .padding(horizontal = dimens.cardPadding, vertical = dimens.cardPaddingLarge)
     ) {
@@ -316,8 +306,8 @@ fun SidebarDrawer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("check_updates_drawer_button"),
-                backgroundColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.14f) else colors.glassCard,
-                borderColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.55f) else colors.glassBorderSubtle,
+                backgroundColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.14f).solidOver(colors.glassCard) else colors.glassCard,
+                borderColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.55f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
                 shape = RoundedCornerShape(18.dp),
                 onClick = onCheckForUpdates
             ) {
@@ -332,8 +322,8 @@ fun SidebarDrawer(
                             .size(38.dp)
                             .clip(RoundedCornerShape(11.dp))
                             .background(
-                                if (hasPendingUpdate) RoseNeon.copy(alpha = 0.22f)
-                                else colors.primaryNeon.copy(alpha = 0.14f)
+                                (if (hasPendingUpdate) RoseNeon.copy(alpha = 0.22f)
+                                else colors.primaryNeon.copy(alpha = 0.14f)).solidOver(colors.glassCard)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -452,8 +442,8 @@ fun SidebarDrawer(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.13f))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                            .background(EmeraldNeon.copy(alpha = 0.13f).solidOver(colors.glassSurface))
+                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f).solidOver(colors.glassSurface), RoundedCornerShape(12.dp))
                             .clickable {
                                 runCatching {
                                     context.startActivity(
@@ -493,6 +483,7 @@ fun SidebarDrawer(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -506,49 +497,25 @@ private fun DrawerCategoryButton(
     onClick: () -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
-    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
-    val specularAlpha = (optics.specularStrength / 0.85f).coerceIn(0.55f, 1.45f)
-    val cardBorderBrush = if (optics.enabled) {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = ((if (colors.isDark) 0.42f else 0.72f) * specularAlpha).coerceAtMost(0.90f)),
-                if (isSelected) colors.primaryNeon.copy(alpha = 0.45f) else colors.glassBorderSubtle,
-                if (isSelected) colors.primaryNeon.copy(alpha = 0.65f) else colors.glassBorder.copy(alpha = 0.48f)
-            )
-        )
+    val cardBg = if (isSelected) {
+        colors.primaryNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)
     } else {
-        Brush.linearGradient(
-            colors = listOf(
-                if (isSelected) colors.primaryNeon.copy(alpha = 0.55f) else colors.glassBorderSubtle,
-                if (isSelected) colors.primaryNeon.copy(alpha = 0.55f) else colors.glassBorderSubtle
-            )
-        )
+        colors.glassCard.copy(alpha = 1f)
+    }
+    val cardBorderColor = if (isSelected) {
+        colors.primaryNeon.copy(alpha = 0.55f).solidOver(cardBg)
+    } else {
+        colors.glassBorderSubtle.solidOver(cardBg)
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = if (isSelected) {
-                        listOf(
-                            colors.primaryNeon.copy(alpha = if (optics.enabled) 0.24f else 0.16f),
-                            colors.primaryNeon.copy(alpha = if (optics.enabled) 0.12f else 0.14f)
-                        )
-                    } else if (optics.enabled) {
-                        listOf(
-                            Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.48f),
-                            colors.glassCard
-                        )
-                    } else {
-                        listOf(colors.glassCard, colors.glassCard)
-                    }
-                )
-            )
+            .background(cardBg)
             .border(
-                width = if (isSelected || optics.enabled) 1.1.dp else 0.9.dp,
-                brush = cardBorderBrush,
+                width = if (isSelected) 1.1.dp else 0.9.dp,
+                color = cardBorderColor,
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
@@ -560,12 +527,7 @@ private fun DrawerCategoryButton(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .background(iconTint.copy(alpha = if (optics.enabled) 0.20f else 0.15f))
-                .then(
-                    if (optics.enabled) {
-                        Modifier.border(0.8.dp, iconTint.copy(alpha = 0.40f), RoundedCornerShape(11.dp))
-                    } else Modifier
-                ),
+                .background(iconTint.copy(alpha = 0.15f).solidOver(cardBg)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -589,8 +551,8 @@ private fun DrawerCategoryButton(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(EmeraldNeon.copy(alpha = 0.18f))
-                    .border(1.dp, EmeraldNeon.copy(alpha = 0.55f), CircleShape)
+                    .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(cardBg))
+                    .border(1.dp, EmeraldNeon.copy(alpha = 0.55f).solidOver(cardBg), CircleShape)
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
@@ -621,34 +583,22 @@ private fun DrawerNavItem(
     badgeCount: Int = 0
 ) {
     val colors = LiquidGlassTheme.colors
-    val optics = LocalAppearanceVisualConfig.current.liquidGlassOptics
-    val bgBrush = when {
-        isSelected -> Brush.verticalGradient(
-            colors = listOf(
-                colors.primaryNeon.copy(alpha = if (optics.enabled) 0.24f else 0.18f),
-                colors.primaryNeon.copy(alpha = if (optics.enabled) 0.12f else 0.16f)
-            )
-        )
-        optics.enabled -> Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.35f),
-                colors.glassSurface.copy(alpha = if (colors.isDark) 0.50f else 0.65f)
-            )
-        )
-        else -> Brush.verticalGradient(colors = listOf(Color.Transparent, Color.Transparent))
+    val itemBg = if (isSelected) {
+        colors.primaryNeon.copy(alpha = 0.18f).solidOver(colors.bgCenter)
+    } else {
+        colors.bgCenter.copy(alpha = 1f)
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = if (optics.enabled) 2.5.dp else 0.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(bgBrush)
+            .background(itemBg)
             .then(
-                if (optics.enabled || isSelected) {
+                if (isSelected) {
                     Modifier.border(
-                        width = if (isSelected) 1.dp else 0.75.dp,
-                        color = if (isSelected) colors.primaryNeon.copy(alpha = 0.48f) else colors.glassBorderSubtle,
+                        width = 1.dp,
+                        color = colors.primaryNeon.copy(alpha = 0.48f).solidOver(itemBg),
                         shape = RoundedCornerShape(14.dp)
                     )
                 } else Modifier

@@ -76,6 +76,7 @@ import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.ThemeCategory
 import com.example.ui.theme.ThemeEngineCatalog
 import com.example.ui.theme.ThemeSurfaceEffect
+import com.example.ui.theme.solidOver
 
 @Composable
 fun ThemeEngineScreen(
@@ -332,7 +333,7 @@ private fun ActiveThemeHeroCard(
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(dimens.cornerRadiusXl),
-        borderColor = colors.primaryNeon.copy(alpha = 0.65f),
+        borderColor = colors.primaryNeon.copy(alpha = 0.65f).solidOver(colors.glassCard),
         backgroundColor = colors.glassCard
     ) {
         Column(
@@ -387,8 +388,12 @@ private fun ActiveThemeHeroCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                        .background(colors.primaryNeon.copy(alpha = 0.18f))
-                        .border(1.dp, colors.primaryNeon.copy(alpha = 0.5f), RoundedCornerShape(dimens.cornerRadiusSm))
+                        .background(colors.primaryNeon.copy(alpha = 0.18f).solidOver(colors.glassCard))
+                        .border(
+                            1.dp,
+                            colors.primaryNeon.copy(alpha = 0.5f).solidOver(colors.glassCard),
+                            RoundedCornerShape(dimens.cornerRadiusSm)
+                        )
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
@@ -466,7 +471,7 @@ private fun ModeMiniChip(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .background(
-                if (isSelected) colors.primaryNeon.copy(alpha = 0.22f)
+                if (isSelected) colors.primaryNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
                 else colors.glassSurface
             )
             .border(
@@ -497,12 +502,13 @@ private fun ModeMiniChip(
 
 @Composable
 private fun PaletteSwatchDot(color: Color, border: Color) {
+    val surface = LiquidGlassTheme.colors.glassCard
     Box(
         modifier = Modifier
             .size(16.dp)
             .clip(CircleShape)
             .background(color)
-            .border(1.dp, border.copy(alpha = 0.65f), CircleShape)
+            .border(1.dp, border.copy(alpha = 0.65f).solidOver(surface), CircleShape)
     )
 }
 

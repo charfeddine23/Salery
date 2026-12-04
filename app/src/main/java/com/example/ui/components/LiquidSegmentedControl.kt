@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.AppStrings
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.solidOver
 
 /**
  * Clean, modern, flat segmented control for Theme Appearance:
@@ -78,13 +79,17 @@ fun LiquidThemeSegmentedControl(
         label = "ThemeSegmentSlide"
     )
 
-    // Flat, clean track colors (no thick glass borders)
-    val trackBgColor = if (isDark) Color(0xFF0F172A).copy(alpha = 0.85f) else Color(0xFFF1F5F9)
-    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f) else Color(0xFFE2E8F0)
+    // Flat, clean track colors (no thick glass borders, 100% opaque)
+    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
+    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFE2E8F0)
 
     // Clean, modern floating pill (solid, refined, flat)
     val pillBgColor = if (isDark) Color(0xFF1E293B) else Color.White
-    val pillBorderColor = if (isDark) Color(0xFF475569).copy(alpha = 0.6f) else Color(0xFFCBD5E1).copy(alpha = 0.5f)
+    val pillBorderColor = if (isDark) {
+        Color(0xFF475569).copy(alpha = 0.6f).solidOver(pillBgColor)
+    } else {
+        Color(0xFFCBD5E1).copy(alpha = 0.5f).solidOver(pillBgColor)
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -230,13 +235,17 @@ fun LiquidLanguageSegmentedControl(
         label = "LangSegmentSlide"
     )
 
-    // Flat, clean track colors (no thick glass borders)
-    val trackBgColor = if (isDark) Color(0xFF0F172A).copy(alpha = 0.85f) else Color(0xFFF1F5F9)
-    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f) else Color(0xFFE2E8F0)
+    // Flat, clean track colors (no thick glass borders, 100% opaque)
+    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
+    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFE2E8F0)
 
     // Clean, modern floating pill (solid, refined, flat)
     val pillBgColor = if (isDark) Color(0xFF1E293B) else Color.White
-    val pillBorderColor = if (isDark) Color(0xFF475569).copy(alpha = 0.6f) else Color(0xFFCBD5E1).copy(alpha = 0.5f)
+    val pillBorderColor = if (isDark) {
+        Color(0xFF475569).copy(alpha = 0.6f).solidOver(pillBgColor)
+    } else {
+        Color(0xFFCBD5E1).copy(alpha = 0.5f).solidOver(pillBgColor)
+    }
 
     BoxWithConstraints(
         modifier = modifier

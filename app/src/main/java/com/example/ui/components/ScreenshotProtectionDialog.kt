@@ -78,6 +78,8 @@ import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
+import com.example.ui.theme.solidOver
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -130,29 +132,28 @@ fun ScreenshotProtectionDialog(
             securePolicy = if (isProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 376.dp)
-                    .scale(cardScale)
-                    .testTag("screenshot_protection_dialog"),
-                shape = RoundedCornerShape(30.dp),
-                backgroundColor = if (isDark) {
-                    Color(0xFF0E1420).copy(alpha = 0.96f)
-                } else {
-                    colors.dialogBackground
-                },
-                borderColor = if (isProtected) CyanNeon.copy(alpha = 0.55f) else colors.glassBorder
+        ProvideOpaqueSettingsSurface {
+            val colors = LiquidGlassTheme.colors
+            val dialogBg = if (isDark) Color(0xFF0E1420) else colors.dialogBackground
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 376.dp)
+                            .scale(cardScale)
+                            .testTag("screenshot_protection_dialog"),
+                        shape = RoundedCornerShape(30.dp),
+                        backgroundColor = dialogBg,
+                        borderColor = if (isProtected) CyanNeon.copy(alpha = 0.55f).solidOver(dialogBg) else colors.glassBorder
+                    ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -212,12 +213,12 @@ fun ScreenshotProtectionDialog(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (isProtected) EmeraldNeon.copy(alpha = 0.16f)
+                                        if (isProtected) EmeraldNeon.copy(alpha = 0.16f).solidOver(dialogBg)
                                         else colors.glassCard
                                     )
                                     .border(
                                         width = 0.9.dp,
-                                        color = if (isProtected) EmeraldNeon.copy(alpha = 0.45f) else colors.glassBorderSubtle,
+                                        color = if (isProtected) EmeraldNeon.copy(alpha = 0.45f).solidOver(dialogBg) else colors.glassBorderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -276,12 +277,12 @@ fun ScreenshotProtectionDialog(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(
-                                    if (isDark) Color.White.copy(alpha = 0.05f)
-                                    else Color(0xFFF1F5F9).copy(alpha = 0.85f)
+                                    if (isDark) Color.White.copy(alpha = 0.05f).solidOver(dialogBg)
+                                    else Color(0xFFF1F5F9)
                                 )
                                 .border(
                                     width = 0.9.dp,
-                                    color = if (isProtected) CyanNeon.copy(alpha = 0.30f) else colors.glassBorderSubtle,
+                                    color = if (isProtected) CyanNeon.copy(alpha = 0.30f).solidOver(dialogBg) else colors.glassBorderSubtle,
                                     shape = RoundedCornerShape(18.dp)
                                 )
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -317,7 +318,7 @@ fun ScreenshotProtectionDialog(
                                 .background(colors.glassCard)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isProtected) EmeraldNeon.copy(alpha = 0.38f) else colors.glassBorderSubtle,
+                                    color = if (isProtected) EmeraldNeon.copy(alpha = 0.38f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
                                     shape = RoundedCornerShape(16.dp)
                                 )
                                 .clickable { onToggleProtection(!isProtected) }
@@ -379,8 +380,8 @@ fun ScreenshotProtectionDialog(
                                     } else {
                                         Brush.horizontalGradient(
                                             colors = listOf(
-                                                colors.textMuted.copy(alpha = 0.45f),
-                                                colors.textMuted.copy(alpha = 0.35f)
+                                                colors.textMuted.copy(alpha = 0.45f).solidOver(dialogBg),
+                                                colors.textMuted.copy(alpha = 0.35f).solidOver(dialogBg)
                                             )
                                         )
                                     }
@@ -404,6 +405,7 @@ fun ScreenshotProtectionDialog(
                     }
                 }
             }
+        }
         }
         }
     }
@@ -523,7 +525,7 @@ private fun ShieldHeroMedallion(
             } else {
                 // Calm muted state when disabled
                 drawCircle(
-                    color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.65f) else Color(0xFFE2E8F0),
+                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0),
                     radius = baseR,
                     center = Offset(cx, cy)
                 )

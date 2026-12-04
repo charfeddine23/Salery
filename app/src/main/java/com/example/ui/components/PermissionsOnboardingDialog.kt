@@ -94,6 +94,8 @@ import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
+import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateManager
 import kotlin.math.PI
 import kotlin.math.cos
@@ -203,29 +205,28 @@ fun PermissionsOnboardingDialog(
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            GlassCard(
+        ProvideOpaqueSettingsSurface {
+            val colors = LiquidGlassTheme.colors
+            val dialogBg = if (isDark) Color(0xFF0A111D) else colors.dialogBackground
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 410.dp)
-                    .scale(cardScale)
-                    .testTag("permissions_onboarding_dialog"),
-                shape = RoundedCornerShape(30.dp),
-                backgroundColor = if (isDark) {
-                    Color(0xFF0A111D).copy(alpha = 0.97f)
-                } else {
-                    colors.dialogBackground
-                },
-                borderColor = CyanNeon.copy(alpha = 0.55f)
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
             ) {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 410.dp)
+                        .scale(cardScale)
+                        .testTag("permissions_onboarding_dialog"),
+                    shape = RoundedCornerShape(30.dp),
+                    backgroundColor = dialogBg,
+                    borderColor = CyanNeon.copy(alpha = 0.55f).solidOver(dialogBg)
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -256,8 +257,8 @@ fun PermissionsOnboardingDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(EmeraldNeon.copy(alpha = 0.14f))
-                                .border(0.9.dp, EmeraldNeon.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(dialogBg))
+                                .border(0.9.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(dialogBg), RoundedCornerShape(50))
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,6 +455,7 @@ fun PermissionsOnboardingDialog(
             }
         }
         }
+        }
     }
 }
 
@@ -468,16 +470,23 @@ private fun PermissionHighlightRow(
     onClick: (() -> Unit)? = null
 ) {
     val colors = LiquidGlassTheme.colors
+    val cardBg = if (isGranted) {
+        EmeraldNeon.copy(alpha = 0.08f).solidOver(colors.dialogBackground)
+    } else {
+        colors.glassCard
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (isGranted) EmeraldNeon.copy(alpha = 0.08f) else colors.glassCard
-            )
+            .background(cardBg)
             .border(
                 width = 1.dp,
-                color = if (isGranted) EmeraldNeon.copy(alpha = 0.45f) else accent.copy(alpha = 0.30f),
+                color = if (isGranted) {
+                    EmeraldNeon.copy(alpha = 0.45f).solidOver(cardBg)
+                } else {
+                    accent.copy(alpha = 0.30f).solidOver(cardBg)
+                },
                 shape = RoundedCornerShape(16.dp)
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -488,7 +497,7 @@ private fun PermissionHighlightRow(
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = 0.16f)),
+                .background(accent.copy(alpha = 0.16f).solidOver(cardBg)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -158,6 +159,7 @@ import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalBreathingGlowEnabled
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
@@ -601,6 +603,11 @@ private fun AuthenticatedVaultContent(
         "settings_language",
         "settings_developer"
     )
+    val allSettingsRoutes = settingsCategoryRoutes + setOf(
+        "theme_engine",
+        "access_permissions"
+    )
+    val isInOpaqueSettingsRoute = currentRoute in allSettingsRoutes
 
     val navigateBack: () -> Unit = {
         when (currentRoute) {
@@ -697,38 +704,41 @@ private fun AuthenticatedVaultContent(
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
-                ModalDrawerSheet(
-                    drawerContainerColor = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth(0.84f)
-                        .widthIn(min = 272.dp, max = 336.dp)
-                ) {
-                    SidebarDrawer(
-                        selectedRoute = currentRoute,
-                        onNavigate = { route ->
-                            if (route in settingsCategoryRoutes &&
-                                        currentRoute !in settingsCategoryRoutes &&
-                                        currentRoute != "theme_engine" &&
-                                        currentRoute != "access_permissions" &&
-                                        currentRoute != "liquid_glass_demo"
-                                    ) {
-                                        routeBeforeSettings = currentRoute
-                                    }
-                                    currentRoute = route
-                                    scope.launch { drawerState.close() }
-                                },
-                                userSettings = userSettings,
-                                pendingSmsCount = pendingSmsSuggestions.size,
-                                updateUiState = updateUiState,
-                                onCheckForUpdates = {
-                                    scope.launch { drawerState.close() }
-                                    viewModel.checkForUpdates(manual = true)
-                                },
-                                googleAuthState = googleAuthState
-                            )
-                        }
+                ProvideOpaqueSettingsSurface {
+                    val drawerColors = LiquidGlassTheme.colors
+                    ModalDrawerSheet(
+                        drawerContainerColor = drawerColors.bgStart,
+                        modifier = Modifier
+                            .fillMaxWidth(0.84f)
+                            .widthIn(min = 272.dp, max = 336.dp)
+                    ) {
+                        SidebarDrawer(
+                            selectedRoute = currentRoute,
+                            onNavigate = { route ->
+                                if (route in settingsCategoryRoutes &&
+                                    currentRoute !in settingsCategoryRoutes &&
+                                    currentRoute != "theme_engine" &&
+                                    currentRoute != "access_permissions" &&
+                                    currentRoute != "liquid_glass_demo"
+                                ) {
+                                    routeBeforeSettings = currentRoute
+                                }
+                                currentRoute = route
+                                scope.launch { drawerState.close() }
+                            },
+                            userSettings = userSettings,
+                            pendingSmsCount = pendingSmsSuggestions.size,
+                            updateUiState = updateUiState,
+                            onCheckForUpdates = {
+                                scope.launch { drawerState.close() }
+                                viewModel.checkForUpdates(manual = true)
+                            },
+                            googleAuthState = googleAuthState
+                        )
                     }
-                ) {
+                }
+            }
+        ) {
                     // Main App Content adopts the chosen layoutDirection (RTL in Arabic, LTR in English)
                     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                         val dimens = LocalAdaptiveDimens.current
@@ -794,8 +804,16 @@ private fun AuthenticatedVaultContent(
                                     topBar = {
                                         val isSubScreen = !isOnHubTabs
                                         val isDemoRoute = currentRoute == "liquid_glass_demo"
-                                        CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
-                                            MainTopAppBar(
+                                        val topBarWrapper: @Composable (@Composable () -> Unit) -> Unit = { barContent ->
+                                            if (isInOpaqueSettingsRoute) {
+                                                ProvideOpaqueSettingsSurface { barContent() }
+                                            } else {
+                                                barContent()
+                                            }
+                                        }
+                                        topBarWrapper {
+                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
+                                                MainTopAppBar(
                                                 title = when (currentRoute) {
                                                     "cards" -> activeStrings.cardsHubTitle
                                                     "keys" -> if (isArabic) "المفاتيح" else "Keys"
@@ -871,9 +889,11 @@ private fun AuthenticatedVaultContent(
                                                     selectedCcpIdForActions = null
                                                 },
                                                 frameless = true,
-                                                floatingGlass = !isDemoRoute,
+                                                floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute,
+                                                solidOpaqueBackground = isInOpaqueSettingsRoute,
                                                 forceLightForeground = isDemoRoute
                                             )
+                                            }
                                         }
                                     },
                                     bottomBar = {
@@ -918,17 +938,32 @@ private fun AuthenticatedVaultContent(
                                     }
                                 ) { innerPadding ->
                                     val routeContainer: @Composable (@Composable () -> Unit) -> Unit = { body ->
-                                        if (currentRoute == "liquid_glass_demo") {
-                                            Box(modifier = Modifier.fillMaxSize()) {
-                                                body()
-                                            }
-                                        } else {
-                                            LiquidGlassBackdropRecorder(
-                                                backdropState = dockBackdropState,
-                                                modifier = Modifier.fillMaxSize()
-                                            ) {
-                                                GlassBackground(modifier = Modifier.fillMaxSize()) {
+                                        when {
+                                            currentRoute == "liquid_glass_demo" -> {
+                                                Box(modifier = Modifier.fillMaxSize()) {
                                                     body()
+                                                }
+                                            }
+                                            isInOpaqueSettingsRoute -> {
+                                                ProvideOpaqueSettingsSurface {
+                                                    val opaqueColors = LiquidGlassTheme.colors
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(opaqueColors.bgStart)
+                                                    ) {
+                                                        body()
+                                                    }
+                                                }
+                                            }
+                                            else -> {
+                                                LiquidGlassBackdropRecorder(
+                                                    backdropState = dockBackdropState,
+                                                    modifier = Modifier.fillMaxSize()
+                                                ) {
+                                                    GlassBackground(modifier = Modifier.fillMaxSize()) {
+                                                        body()
+                                                    }
                                                 }
                                             }
                                         }
@@ -1712,6 +1747,7 @@ fun MainTopAppBar(
     onBackClick: () -> Unit = {},
     frameless: Boolean = false,
     floatingGlass: Boolean = false,
+    solidOpaqueBackground: Boolean = false,
     forceLightForeground: Boolean = false
 ) {
     val colors = LiquidGlassTheme.colors
@@ -2110,17 +2146,27 @@ fun MainTopAppBar(
             }
         }
     } else {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (solidOpaqueBackground) {
+                        Modifier.background(colors.bgStart)
+                    } else {
+                        Modifier
+                    }
+                )
                 .statusBarsPadding(),
-            contentAlignment = Alignment.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             topBarRow(
                 Modifier
                     .adaptiveContentWidth(dimens.contentMaxWidth)
                     .padding(horizontal = dimens.screenPaddingH, vertical = dimens.spacingSm)
             )
+            if (solidOpaqueBackground) {
+                HorizontalDivider(color = colors.glassBorderSubtle, thickness = 0.8.dp)
+            }
         }
     }
 }

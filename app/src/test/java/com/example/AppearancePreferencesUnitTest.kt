@@ -16,7 +16,9 @@ import com.example.ui.theme.LuxRoundedFontFamily
 import com.example.ui.theme.applyAppearanceOverrides
 import com.example.ui.theme.buildAppTypography
 import com.example.ui.theme.resolveCornerRadiusOverride
+import com.example.ui.theme.resolveOpaqueSettingsColors
 import com.example.ui.theme.resolvePreferredFontFamily
+import com.example.ui.theme.solidOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -260,5 +262,43 @@ class AppearancePreferencesUnitTest {
         assertEquals(1.1f, payload.liquidGlassSpecularStrength ?: -1f, 0.01f)
         assertEquals(0.48f, payload.liquidGlassTintAlpha ?: -1f, 0.005f)
         assertEquals(0.32f, payload.liquidGlassAccentGlowAlpha ?: -1f, 0.005f)
+    }
+
+    @Test
+    fun resolveOpaqueSettingsColors_forcesFullAlphaEvenWhenTranslucentAndGlassLabActive() {
+        val optics = LiquidGlassOpticsConfig(
+            enabled = true,
+            tintAlpha = 0.28f,
+            specularStrength = 1.0f
+        )
+        listOf(DarkLiquidGlassColors, LightLiquidGlassColors, DarkNeumorphicColors).forEach { preset ->
+            val translucentBase = preset.applyAppearanceOverrides(
+                amoledBlack = false,
+                glassIntensity = "TRANSLUCENT",
+                liquidGlassOptics = optics
+            )
+            assertTrue(translucentBase.glassCard.alpha < 0.9f)
+
+            val opaqueSettings = preset.resolveOpaqueSettingsColors(amoledBlack = false)
+            assertEquals(1f, opaqueSettings.bgStart.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.bgCenter.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.bgEnd.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.glassCard.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.glassSurface.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.dialogBackground.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.glassBorder.alpha, 0.0001f)
+            assertEquals(1f, opaqueSettings.glassBorderSubtle.alpha, 0.0001f)
+
+            val amoledSettings = preset.resolveOpaqueSettingsColors(amoledBlack = true)
+            assertEquals(1f, amoledSettings.glassCard.alpha, 0.0001f)
+            assertEquals(1f, amoledSettings.dialogBackground.alpha, 0.0001f)
+            if (preset.isDark) {
+                assertEquals(Color.Black, amoledSettings.bgStart)
+                assertEquals(Color.Black, amoledSettings.bgEnd)
+            }
+        }
+
+        val blended = Color(0xFF38BDF8).copy(alpha = 0.16f).solidOver(Color(0xFF0A111D))
+        assertEquals(1f, blended.alpha, 0.0001f)
     }
 }
