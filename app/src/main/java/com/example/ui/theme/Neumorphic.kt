@@ -12,9 +12,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // Neumorphism Theme Color Palette
-val NeuLightBackground = Color(0xFFE8EEF5) // Soft tactile off-white/slate
-val NeuLightCard = Color(0xFFE8EEF5)
-val NeuLightDarkShadow = Color(0xFFB8C5D6) // Soft ambient dark shadow
+val NeuLightBackground = Color(0xFFECF1F7) // Soft daylight mist backdrop
+val NeuLightCard = Color(0xFFECF1F7)
+val NeuLightDarkShadow = Color(0xFFC2CDDC) // Clean ambient slate shadow
 private val NeuLightHighlight = Color(0xFFFFFFFF)  // Pure light highlight
 
 val NeuDarkBackground = Color(0xFF13151A)  // Deep matte obsidian backdrop
@@ -23,11 +23,11 @@ private val NeuDarkDarkShadow = Color(0xFF06070A)  // Deep soft shadow
 val NeuDarkHighlight = Color(0xFF384050)   // Subtle ambient light highlight on top-left edge
 
 // Tactile Neumorphic Accents
-val NeuBurntCoral = Color(0xFFE0564C)     // Expenses in Light
+val NeuBurntCoral = Color(0xFFC83E37)     // Expenses in Light (>= 4.5:1 AA)
 val NeuBurntCoralDark = Color(0xFFFF6B6B) // Expenses in Dark
-val NeuVibrantGreen = Color(0xFF10B981)   // Income in Light
+val NeuVibrantGreen = Color(0xFF047857)   // Income in Light (>= 4.5:1 AA)
 val NeuVibrantGreenDark = Color(0xFF20C997) // Income in Dark
-val NeuRoyalBlue = Color(0xFF2563EB)      // Balances/Primary in Light
+val NeuRoyalBlue = Color(0xFF1D4ED8)      // Balances/Primary in Light (>= 4.5:1 AA)
 val NeuRoyalBlueDark = Color(0xFF3B82F6)  // Balances/Primary in Dark
 
 /**

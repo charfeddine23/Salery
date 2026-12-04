@@ -54,10 +54,9 @@ import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 
 @Composable
@@ -175,7 +174,7 @@ fun AddTransactionDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == TransactionType.EXPENSE) RoseNeon.copy(alpha = 0.25f).solidOver(colors.glassCard)
+                                if (selectedType == TransactionType.EXPENSE) colors.adaptiveRose.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .clickable {
@@ -191,7 +190,7 @@ fun AddTransactionDialog(
                     ) {
                         Text(
                             text = strings.navExpenses,
-                            color = if (selectedType == TransactionType.EXPENSE) RoseNeon else colors.textMuted,
+                            color = if (selectedType == TransactionType.EXPENSE) colors.adaptiveRose else colors.textMuted,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -202,7 +201,7 @@ fun AddTransactionDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selectedType == TransactionType.INCOME) EmeraldNeon.copy(alpha = 0.25f).solidOver(colors.glassCard)
+                                if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                 else Color.Transparent
                             )
                             .clickable {
@@ -218,7 +217,7 @@ fun AddTransactionDialog(
                     ) {
                         Text(
                             text = strings.navIncome,
-                            color = if (selectedType == TransactionType.INCOME) EmeraldNeon else colors.textMuted,
+                            color = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else colors.textMuted,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
@@ -384,12 +383,14 @@ fun AddTransactionDialog(
 
                 // Save / Update Button
                 val isValid = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && titleText.isNotBlank()
+                val saveContainer = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else colors.primaryNeon
                 GlassButton(
                     text = if (existingTransaction != null) {
                         if (isArabic) "تحديث العملية" else "Update Transaction"
                     } else strings.save,
                     enabled = isValid,
-                    containerColor = if (selectedType == TransactionType.INCOME) EmeraldNeon else colors.primaryNeon,
+                    containerColor = saveContainer,
+                    contentColor = saveContainer.contrastInk(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val amount = amountText.toDoubleOrNull() ?: 0.0

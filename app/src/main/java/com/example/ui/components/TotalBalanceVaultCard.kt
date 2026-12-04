@@ -65,13 +65,9 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
 import com.example.viewmodel.FinancialSummary
 import kotlinx.coroutines.delay
 
@@ -108,14 +104,14 @@ fun TotalBalanceVaultCard(
     val isDeficit = summary.monthlyExpenses > summary.monthlyIncome && summary.monthlyExpenses > 0
 
     val glowColor1 = when {
-        isSurplus -> EmeraldNeon
-        isDeficit -> RoseNeon
-        else -> CyanNeon
+        isSurplus -> colors.adaptiveEmerald
+        isDeficit -> colors.adaptiveRose
+        else -> colors.adaptiveCyan
     }
     val glowColor2 = when {
-        isSurplus -> CyanNeon
-        isDeficit -> AmberNeon
-        else -> Color(0xFF6366F1)
+        isSurplus -> colors.adaptiveCyan
+        isDeficit -> colors.adaptiveAmber
+        else -> colors.adaptiveIndigo
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "cashflow_glow")
@@ -194,8 +190,8 @@ fun TotalBalanceVaultCard(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            glowColor1.copy(alpha = 0.22f * glowPulse),
-                            glowColor2.copy(alpha = 0.12f * glowPulse),
+                            glowColor1.copy(alpha = (if (colors.isDark) 0.22f else 0.12f) * glowPulse),
+                            glowColor2.copy(alpha = (if (colors.isDark) 0.12f else 0.06f) * glowPulse),
                             Color.Transparent
                         ),
                         center = centerOffset,
@@ -295,7 +291,7 @@ fun TotalBalanceVaultCard(
                         Icon(
                             imageVector = Icons.Default.Savings,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(dimens.iconSizeXs)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -334,13 +330,13 @@ fun TotalBalanceVaultCard(
                             modifier = Modifier
                                 .size(dimens.iconSizeXl)
                                 .clip(CircleShape)
-                                .background(EmeraldNeon.copy(alpha = 0.2f)),
+                                .background(colors.adaptiveEmerald.copy(alpha = if (colors.isDark) 0.2f else 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.TrendingUp,
                                 contentDescription = null,
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(dimens.iconSizeSm)
                             )
                         }
@@ -355,7 +351,7 @@ fun TotalBalanceVaultCard(
                             )
                             Text(
                                 text = isolateLtr(formatDzd(summary.monthlyIncome, strings.currencyCode, isStealth)),
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -380,13 +376,13 @@ fun TotalBalanceVaultCard(
                             modifier = Modifier
                                 .size(dimens.iconSizeXl)
                                 .clip(CircleShape)
-                                .background(RoseNeon.copy(alpha = 0.2f)),
+                                .background(colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.2f else 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.TrendingDown,
                                 contentDescription = null,
-                                tint = RoseNeon,
+                                tint = colors.adaptiveRose,
                                 modifier = Modifier.size(dimens.iconSizeSm)
                             )
                         }
@@ -401,7 +397,7 @@ fun TotalBalanceVaultCard(
                             )
                             Text(
                                 text = isolateLtr(formatDzd(summary.monthlyExpenses, strings.currencyCode, isStealth)),
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),

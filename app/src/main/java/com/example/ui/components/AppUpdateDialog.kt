@@ -90,12 +90,8 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatPercent
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateUiState
 import com.example.update.LatestChangelogBundle
@@ -290,7 +286,7 @@ fun AppUpdateDialog(
                                             .defaultMinSize(minHeight = 48.dp)
                                             .clickable(
                                                 interactionSource = remember { MutableInteractionSource() },
-                                                indication = ripple(bounded = false, radius = 28.dp, color = AmberNeon),
+                                                indication = ripple(bounded = false, radius = 28.dp, color = colors.adaptiveAmber),
                                                 onClick = { showWhatsNew = !showWhatsNew }
                                             )
                                             .testTag("update_whats_new_button"),
@@ -300,13 +296,13 @@ fun AppUpdateDialog(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(50))
                                                 .background(
-                                                    if (showWhatsNew) AmberNeon.copy(alpha = 0.24f).solidOver(dialogBg)
-                                                    else CyanNeon.copy(alpha = 0.14f).solidOver(dialogBg)
+                                                    if (showWhatsNew) colors.adaptiveAmber.copy(alpha = 0.24f).solidOver(dialogBg)
+                                                    else colors.adaptiveCyan.copy(alpha = 0.14f).solidOver(dialogBg)
                                                 )
                                                 .border(
                                                     width = 1.dp,
-                                                    color = if (showWhatsNew) AmberNeon.copy(alpha = 0.70f).solidOver(dialogBg)
-                                                    else CyanNeon.copy(alpha = 0.45f).solidOver(dialogBg),
+                                                    color = if (showWhatsNew) colors.adaptiveAmber.copy(alpha = 0.70f).solidOver(dialogBg)
+                                                    else colors.adaptiveCyan.copy(alpha = 0.45f).solidOver(dialogBg),
                                                     shape = RoundedCornerShape(50)
                                                 )
                                                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -315,13 +311,13 @@ fun AppUpdateDialog(
                                             Icon(
                                                 imageVector = if (showWhatsNew) Icons.AutoMirrored.Filled.ArrowBack else Icons.Default.AutoAwesome,
                                                 contentDescription = if (isArabic) "الجديد" else "New",
-                                                tint = if (showWhatsNew) AmberNeon else CyanNeon,
+                                                tint = if (showWhatsNew) colors.adaptiveAmber else colors.adaptiveCyan,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(5.dp))
                                             Text(
                                                 text = if (isArabic) "الجديد" else "New",
-                                                color = if (showWhatsNew) AmberNeon else CyanNeon,
+                                                color = if (showWhatsNew) colors.adaptiveAmber else colors.adaptiveCyan,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.ExtraBold
                                             )
@@ -404,9 +400,9 @@ fun AppUpdateDialog(
                         Text(
                             text = accentSub,
                             color = when (state) {
-                                is AppUpdateUiState.UpToDate -> EmeraldNeon
-                                is AppUpdateUiState.ReadyToInstall -> EmeraldNeon
-                                is AppUpdateUiState.Error -> if (state.isRetrying) AmberNeon else RoseNeon
+                                is AppUpdateUiState.UpToDate -> colors.adaptiveEmerald
+                                is AppUpdateUiState.ReadyToInstall -> colors.adaptiveEmerald
+                                is AppUpdateUiState.Error -> if (state.isRetrying) colors.adaptiveAmber else colors.adaptiveRose
                                 else -> Color(0xFFEF4444)
                             },
                             fontSize = 13.5.sp,
@@ -510,7 +506,7 @@ fun AppUpdateDialog(
                                                 .clip(RoundedCornerShape(50))
                                                 .background(
                                                     Brush.horizontalGradient(
-                                                        colors = listOf(UpdateCrimsonStart, AmberNeon, CyanNeon)
+                                                        colors = listOf(UpdateCrimsonStart, colors.adaptiveAmber, colors.adaptiveCyan)
                                                     )
                                                 )
                                         )
@@ -542,7 +538,7 @@ fun AppUpdateDialog(
                                         }
                                         Text(
                                             text = formatPercent(pct, isArabic),
-                                            color = CyanNeon,
+                                            color = colors.adaptiveCyan,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -575,7 +571,7 @@ fun AppUpdateDialog(
                             is AppUpdateUiState.UpToDate -> {
                                 CapsuleShimmerButton(
                                     text = strings.backToCards.takeIf { false } ?: (if (isArabic) "حسناً" else "Done"),
-                                    gradientColors = listOf(EmeraldNeon, CyanNeon),
+                                    gradientColors = listOf(colors.adaptiveEmerald, colors.adaptiveCyan),
                                     sheenProgress = sheenProgress,
                                     onClick = onDismiss,
                                     testTag = "update_done_button"
@@ -599,7 +595,7 @@ fun AppUpdateDialog(
                                 if (!canInstallPackages) {
                                     CapsuleShimmerButton(
                                         text = strings.grantInstallPermButton,
-                                        gradientColors = listOf(AmberNeon, UpdateCrimsonStart),
+                                        gradientColors = listOf(colors.adaptiveAmber, UpdateCrimsonStart),
                                         sheenProgress = sheenProgress,
                                         onClick = onRequestInstallPermission,
                                         testTag = "grant_install_perm_button"
@@ -607,7 +603,7 @@ fun AppUpdateDialog(
                                 } else {
                                     CapsuleShimmerButton(
                                         text = strings.installUpdateButton,
-                                        gradientColors = listOf(EmeraldNeon, Color(0xFF0EA5E9)),
+                                        gradientColors = listOf(colors.adaptiveEmerald, colors.adaptiveCyan),
                                         sheenProgress = sheenProgress,
                                         onClick = onInstallApk,
                                         testTag = "install_update_button"
@@ -622,7 +618,7 @@ fun AppUpdateDialog(
                                         strings.retryUpdateButton
                                     },
                                     gradientColors = if (state.isRetrying) {
-                                        listOf(AmberNeon, Color(0xFFEA580C))
+                                        listOf(colors.adaptiveAmber, Color(0xFFEA580C))
                                     } else {
                                         listOf(UpdateCrimsonStart, UpdateCrimsonEnd)
                                     },
@@ -640,7 +636,7 @@ fun AppUpdateDialog(
                             else -> {
                                 CapsuleShimmerButton(
                                     text = strings.updateActionButton,
-                                    gradientColors = listOf(CyanNeon, Color(0xFF2563EB)),
+                                    gradientColors = listOf(colors.adaptiveCyan, colors.adaptiveBlue),
                                     sheenProgress = sheenProgress,
                                     onClick = onStartDownload,
                                     testTag = "start_update_button"
@@ -716,18 +712,18 @@ private fun WhatsNewLatestOnlyPanel(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            AmberNeon.copy(alpha = 0.25f).solidOver(colors.dialogBackground),
-                            CyanNeon.copy(alpha = 0.22f).solidOver(colors.dialogBackground)
+                            colors.adaptiveAmber.copy(alpha = 0.25f).solidOver(colors.dialogBackground),
+                            colors.adaptiveCyan.copy(alpha = 0.22f).solidOver(colors.dialogBackground)
                         )
                     )
                 )
-                .border(1.2.dp, AmberNeon.copy(alpha = 0.55f).solidOver(colors.dialogBackground), CircleShape),
+                .border(1.2.dp, colors.adaptiveAmber.copy(alpha = 0.55f).solidOver(colors.dialogBackground), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                tint = AmberNeon,
+                tint = colors.adaptiveAmber,
                 modifier = Modifier.size(26.dp)
             )
         }
@@ -747,7 +743,7 @@ private fun WhatsNewLatestOnlyPanel(
         Text(
             text = if (isArabic) "الإصدار ${isolateLtr(versionLabel)} • ميزات هذا التحديث"
             else "Release $versionLabel • Latest Features Only",
-            color = CyanNeon,
+            color = colors.adaptiveCyan,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -795,7 +791,7 @@ private fun WhatsNewLatestOnlyPanel(
 
         CapsuleShimmerButton(
             text = if (isArabic) "العودة للتحديث" else "Back to Update",
-            gradientColors = listOf(CyanNeon, Color(0xFF2563EB)),
+            gradientColors = listOf(colors.adaptiveCyan, colors.adaptiveBlue),
             sheenProgress = sheenProgress,
             onClick = onBack,
             testTag = "update_whats_new_back_button"
@@ -837,12 +833,12 @@ private fun WhatsNewFeatureItemCard(
                 modifier = Modifier
                     .size(22.dp)
                     .clip(CircleShape)
-                    .background(AmberNeon.copy(alpha = 0.22f).solidOver(colors.glassSurface)),
+                    .background(colors.adaptiveAmber.copy(alpha = 0.22f).solidOver(colors.glassSurface)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = index.toString(),
-                    color = AmberNeon,
+                    color = colors.adaptiveAmber,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -979,7 +975,10 @@ private fun UpdateRocketEmblem(
         label = "sonar_ring"
     )
 
-    val ringAccent = if (isUpToDate) EmeraldNeon else UpdateCrimsonStart
+    val colors = LiquidGlassTheme.colors
+    val ringAccent = if (isUpToDate) colors.adaptiveEmerald else UpdateCrimsonStart
+    val cosmosCyan = Color(0xFF38BDF8)
+    val cosmosEmerald = Color(0xFF34D399)
 
     Box(
         modifier = Modifier.size(134.dp),
@@ -1031,7 +1030,7 @@ private fun UpdateRocketEmblem(
                     brush = Brush.sweepGradient(
                         colors = listOf(
                             Color.Transparent,
-                            CyanNeon.copy(alpha = 0.7f),
+                            cosmosCyan.copy(alpha = 0.7f),
                             Color.White.copy(alpha = 0.85f),
                             Color.Transparent
                         )
@@ -1050,7 +1049,7 @@ private fun UpdateRocketEmblem(
                 Triple(-0.56f, -0.32f, Color(0xFFEF4444)),
                 Triple(0.58f, -0.40f, Color.White),
                 Triple(-0.50f, 0.44f, Color(0xFFFACC15)),
-                Triple(0.56f, 0.34f, CyanNeon)
+                Triple(0.56f, 0.34f, cosmosCyan)
             )
             starOffsets.forEachIndexed { idx, (ox, oy, starCol) ->
                 val twinkle = 0.45f + 0.55f * (0.5f + 0.5f * sin(bobPhase + idx * 1.6f))
@@ -1074,7 +1073,7 @@ private fun UpdateRocketEmblem(
                 }
                 drawPath(
                     path = checkPath,
-                    color = EmeraldNeon,
+                    color = cosmosEmerald,
                     style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
                 )
             } else {
@@ -1112,7 +1111,7 @@ private fun UpdateRocketEmblem(
                     }
                     drawPath(
                         path = innerFlame,
-                        color = if (isLaunching) CyanNeon else Color(0xFFFEF08A)
+                        color = if (isLaunching) cosmosCyan else Color(0xFFFEF08A)
                     )
 
                     // Left Swept Wing Fin
@@ -1193,7 +1192,7 @@ private fun UpdateRocketEmblem(
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF67E8F9), CyanNeon, Color(0xFF0284C7)),
+                            colors = listOf(Color(0xFF67E8F9), cosmosCyan, Color(0xFF0284C7)),
                             center = Offset(cx - windowR * 0.25f, windowCy - windowR * 0.25f),
                             radius = windowR * 1.2f
                         ),

@@ -58,12 +58,11 @@ import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.contrastInk
 
 /**
  * Modern Neumorphic "Coming Soon" screen for the Visa International Card.
@@ -355,19 +354,19 @@ fun VisaComingSoonScreen(
             )
             FeaturePreviewItem(
                 icon = Icons.Default.CurrencyExchange,
-                iconTint = EmeraldNeon,
+                iconTint = colors.adaptiveEmerald,
                 title = if (isArabic) "محافظ متعددة العملات (دولار / يورو)" else "Multi-Currency Wallets (USD / EUR)",
                 subtitle = if (isArabic) "شحن مباشر بالدينار الجزائري والدفع بالدولار واليورو" else "Direct top-up with DZD and spend in USD / EUR without hidden fees"
             )
             FeaturePreviewItem(
                 icon = Icons.Default.ShoppingBag,
-                iconTint = CyanNeon,
+                iconTint = colors.adaptiveCyan,
                 title = if (isArabic) "الدفع الإلكتروني والاشتراكات" else "Online Subscriptions & Purchases",
                 subtitle = if (isArabic) "تفعيل اشتراكات نتفليكس وسبوتيفاي والشراء من علي إكسبريس وجوجل بلاي" else "Seamless payments on Google Play, AliExpress, Spotify & Netflix"
             )
             FeaturePreviewItem(
                 icon = Icons.Default.Security,
-                iconTint = Color(0xFF60A5FA),
+                iconTint = colors.adaptiveBlue,
                 title = if (isArabic) "حماية ثلاثية الأبعاد للمدفوعات" else "3D Secure Fraud Protection",
                 subtitle = if (isArabic) "تأكيد فوري للعمليات عبر إشعار الهاتف مع إمكانية التجميد اللحظي" else "Instant OTP notifications and one-tap in-app card freeze"
             )
@@ -383,7 +382,7 @@ fun VisaComingSoonScreen(
                 .padding(vertical = 2.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.primaryNeon,
-                contentColor = if (isDark) Color(0xFF0F172A) else Color.White
+                contentColor = colors.primaryNeon.contrastInk()
             ),
             shape = RoundedCornerShape(dimens.cornerRadiusMd)
         ) {

@@ -25,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.contrastInk
 
 /**
  * Luxurious Liquid Glass v3 empty-state placeholder card.
@@ -37,7 +37,7 @@ fun LiquidEmptyStateCard(
     title: String,
     description: String,
     icon: ImageVector,
-    iconColor: Color = CyanNeon,
+    iconColor: Color = LiquidGlassTheme.colors.adaptiveCyan,
     actionText: String? = null,
     onActionClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -105,7 +105,7 @@ fun LiquidEmptyStateCard(
                     text = actionText,
                     icon = Icons.Default.Add,
                     containerColor = iconColor,
-                    contentColor = if (colors.isDark) Color(0xFF0F172A) else Color.White,
+                    contentColor = iconColor.contrastInk(),
                     onClick = onActionClick,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )

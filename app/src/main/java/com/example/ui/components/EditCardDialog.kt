@@ -73,12 +73,9 @@ import com.example.data.AlgerianBankCardCatalog
 import com.example.data.AlgerianBankMotif
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 
 @Composable
@@ -167,14 +164,14 @@ fun EditCardDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF2563EB).copy(alpha = 0.22f).solidOver(colors.dialogBackground))
-                                .border(1.dp, CyanNeon.copy(alpha = 0.5f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp)),
+                                .background(colors.adaptiveBlue.copy(alpha = 0.18f).solidOver(colors.dialogBackground))
+                                .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.5f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CreditCard,
                                 contentDescription = null,
-                                tint = CyanNeon,
+                                tint = colors.adaptiveCyan,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -557,8 +554,8 @@ fun EditCardDialog(
                     trailingBadge = "${cardNumberDigits.length}/16",
                     trailingBadgeColor = when {
                         cardNumberDigits.isEmpty() -> colors.textMuted
-                        cardNumberDigits.length == 16 -> EmeraldNeon
-                        else -> AmberNeon
+                        cardNumberDigits.length == 16 -> colors.adaptiveEmerald
+                        else -> colors.adaptiveAmber
                     },
                     isError = !isCardNumberValid,
                     useMonospace = true,
@@ -620,7 +617,7 @@ fun EditCardDialog(
                     }
                     Text(
                         text = errorMsg,
-                        color = RoseNeon,
+                        color = colors.adaptiveRose,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -647,6 +644,7 @@ fun EditCardDialog(
                         text = strings.save,
                         enabled = canSave,
                         containerColor = colors.primaryNeon,
+                        contentColor = colors.primaryNeon.contrastInk(),
                         modifier = Modifier
                             .weight(1.3f)
                             .testTag("save_edit_card_button"),
@@ -688,7 +686,7 @@ private fun CardInputBox(
 ) {
     val colors = LiquidGlassTheme.colors
     val borderColor = when {
-        isError -> RoseNeon.copy(alpha = 0.85f)
+        isError -> colors.adaptiveRose.copy(alpha = 0.85f)
         else -> colors.glassBorderSubtle
     }
 
@@ -709,7 +707,7 @@ private fun CardInputBox(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isError) RoseNeon else colors.primaryNeon,
+                    tint = if (isError) colors.adaptiveRose else colors.primaryNeon,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))

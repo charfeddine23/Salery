@@ -68,11 +68,7 @@ import com.example.ui.components.rememberLiquidGlassBackdropState
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.RoseNeon
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -276,24 +272,32 @@ fun LiquidGlassDemoScreen(
         }
     }
 
+    val isDark = colors.isDark
+    val glassSurfaceTint = if (isDark) Color(0xFF0A1120) else Color(0xFFFCFDFF)
+    val dockSurfaceTint = if (isDark) Color(0xFF080E1B) else Color(0xFFF8FAFF)
+    val heroTintAlpha = if (isDark) tintAlpha else (tintAlpha + 0.24f).coerceAtMost(0.86f)
+    val dockTintAlpha = if (isDark) (tintAlpha + 0.14f).coerceAtMost(0.86f) else (tintAlpha + 0.30f).coerceAtMost(0.92f)
+    val surfacePrimaryText = if (isDark) Color.White else colors.textPrimary
+    val surfaceSecondaryText = if (isDark) Color.White.copy(alpha = 0.72f) else colors.textSecondary
+
     LiquidGlassBackdropHost(
         state = backdropState,
         modifier = modifier
             .fillMaxSize()
             .testTag("liquid_glass_demo_screen"),
         backdrop = {
-            // Rich Dark-Mode backdrop with vibrant mesh orbs + scrolling colorful textured cards
+            // Vibrant Dark or Daylight backdrop with vivid mesh orbs + scrolling colorful textured cards
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF050811))
+                    .background(if (isDark) Color(0xFF050811) else colors.bgStart)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF0EA5E9).copy(alpha = 0.52f),
-                                Color(0xFF6366F1).copy(alpha = 0.24f),
+                                Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.52f else 0.24f),
+                                Color(0xFF6366F1).copy(alpha = if (isDark) 0.24f else 0.12f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.18f, size.height * 0.22f),
@@ -303,8 +307,8 @@ fun LiquidGlassDemoScreen(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFFEC4899).copy(alpha = 0.45f),
-                                Color(0xFFF59E0B).copy(alpha = 0.18f),
+                                Color(0xFFEC4899).copy(alpha = if (isDark) 0.45f else 0.20f),
+                                Color(0xFFF59E0B).copy(alpha = if (isDark) 0.18f else 0.10f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.85f, size.height * 0.48f),
@@ -314,7 +318,7 @@ fun LiquidGlassDemoScreen(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF10B981).copy(alpha = 0.42f),
+                                Color(0xFF10B981).copy(alpha = if (isDark) 0.42f else 0.18f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * 0.35f, size.height * 0.82f),
@@ -338,7 +342,7 @@ fun LiquidGlassDemoScreen(
                             } else {
                                 "Scroll vibrant cards beneath the floating Liquid Glass surfaces above"
                             },
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = if (isDark) Color.White.copy(alpha = 0.78f) else colors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 20.dp)
@@ -420,15 +424,15 @@ fun LiquidGlassDemoScreen(
                         .testTag("liquid_glass_demo_hero"),
                     cornerRadius = cornerRadiusDp.dp,
                     blurRadius = blurRadiusDp.dp,
-                    tintColor = Color(0xFF0A1120),
-                    tintAlpha = tintAlpha,
+                    tintColor = glassSurfaceTint,
+                    tintAlpha = heroTintAlpha,
                     specularStrength = specularStrength,
                     refractionStrength = refractionStrength,
                     edgeFalloff = edgeFalloff,
                     lensZoom = lensZoom,
                     refractionCurve = refractionCurve,
                     chromaticDispersion = chromaticDispersion,
-                    accentGlowColor = CyanNeon,
+                    accentGlowColor = colors.adaptiveCyan,
                     accentGlowAlpha = accentGlowAlpha
                 ) {
                     Column(
@@ -449,26 +453,26 @@ fun LiquidGlassDemoScreen(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(CyanNeon.copy(alpha = 0.20f)),
+                                        .background(colors.adaptiveCyan.copy(alpha = if (isDark) 0.20f else 0.14f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.AutoAwesome,
                                         contentDescription = null,
-                                        tint = CyanNeon,
+                                        tint = colors.adaptiveCyan,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
                                 Column {
                                     Text(
                                         text = if (isArabic) "الزجاج السائل الحقيقي" else "Liquid Glass Surface",
-                                        color = Color.White,
+                                        color = surfacePrimaryText,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
                                         text = runtimeStatus,
-                                        color = CyanNeon.copy(alpha = 0.92f),
+                                        color = colors.adaptiveCyan.copy(alpha = 0.92f),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -483,7 +487,7 @@ fun LiquidGlassDemoScreen(
                                 Icon(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = if (isArabic) "تعديل الخصائص" else "Toggle tuning controls",
-                                    tint = Color.White
+                                    tint = surfacePrimaryText
                                 )
                             }
                         }
@@ -498,12 +502,12 @@ fun LiquidGlassDemoScreen(
                             Column {
                                 Text(
                                     text = if (isArabic) "الرصيد المعروض عبر الزجاج" else "Refracted Vault Balance",
-                                    color = Color.White.copy(alpha = 0.72f),
+                                    color = surfaceSecondaryText,
                                     fontSize = 11.5.sp
                                 )
                                 Text(
                                     text = isolateLtr("333,500.00 DZD"),
-                                    color = Color.White,
+                                    color = surfacePrimaryText,
                                     fontSize = 23.sp,
                                     fontWeight = FontWeight.Black
                                 )
@@ -513,18 +517,18 @@ fun LiquidGlassDemoScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(EmeraldNeon.copy(alpha = 0.18f))
+                                    .background(colors.adaptiveEmerald.copy(alpha = if (isDark) 0.18f else 0.14f))
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = "+18.6%",
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -547,8 +551,8 @@ fun LiquidGlassDemoScreen(
                             .heightIn(max = maxControlsHeight),
                         cornerRadius = cornerRadiusDp.dp,
                         blurRadius = blurRadiusDp.dp,
-                        tintColor = Color(0xFF080E1B),
-                        tintAlpha = (tintAlpha + 0.14f).coerceAtMost(0.86f),
+                        tintColor = dockSurfaceTint,
+                        tintAlpha = dockTintAlpha,
                         specularStrength = specularStrength,
                         refractionStrength = refractionStrength,
                         edgeFalloff = edgeFalloff,
@@ -572,7 +576,7 @@ fun LiquidGlassDemoScreen(
                             ) {
                                 Text(
                                     text = if (isArabic) "معايرة طبقات الزجاج السائل" else "Optics & Shader Controls",
-                                    color = Color.White,
+                                    color = surfacePrimaryText,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f)
@@ -588,7 +592,7 @@ fun LiquidGlassDemoScreen(
                                             } else {
                                                 if (isLabActive) "ACTIVE" else "APPLY"
                                             },
-                                            color = if (isLabActive) EmeraldNeon else Color.White.copy(alpha = 0.72f),
+                                            color = if (isLabActive) colors.adaptiveEmerald else surfaceSecondaryText,
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
@@ -597,10 +601,10 @@ fun LiquidGlassDemoScreen(
                                             onCheckedChange = onToggleLabActive,
                                             modifier = Modifier.testTag("liquid_glass_demo_enable_switch"),
                                             colors = SwitchDefaults.colors(
-                                                checkedThumbColor = EmeraldNeon,
-                                                checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f),
-                                                uncheckedThumbColor = Color.White.copy(alpha = 0.72f),
-                                                uncheckedTrackColor = Color.White.copy(alpha = 0.18f)
+                                                checkedThumbColor = if (isDark) colors.adaptiveEmerald else Color.White,
+                                                checkedTrackColor = if (isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                                                uncheckedThumbColor = if (isDark) Color.White.copy(alpha = 0.72f) else colors.textMuted,
+                                                uncheckedTrackColor = if (isDark) Color.White.copy(alpha = 0.18f) else colors.glassSurface
                                             )
                                         )
                                     }
@@ -632,7 +636,7 @@ fun LiquidGlassDemoScreen(
                                     Icon(
                                         imageVector = Icons.Default.RestartAlt,
                                         contentDescription = if (isArabic) "إعادة الضبط" else "Reset",
-                                        tint = CyanNeon,
+                                        tint = colors.adaptiveCyan,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -794,15 +798,15 @@ fun LiquidGlassDemoScreen(
                             .padding(horizontal = 24.dp),
                         cornerRadius = 28.dp,
                         blurRadius = blurRadiusDp.dp,
-                        tintColor = Color(0xFF0A1120),
-                        tintAlpha = tintAlpha,
+                        tintColor = glassSurfaceTint,
+                        tintAlpha = heroTintAlpha,
                         specularStrength = specularStrength,
                         refractionStrength = refractionStrength,
                         edgeFalloff = edgeFalloff,
                         lensZoom = lensZoom,
                         refractionCurve = refractionCurve,
                         chromaticDispersion = chromaticDispersion,
-                        accentGlowColor = CyanNeon,
+                        accentGlowColor = colors.adaptiveCyan,
                         accentGlowAlpha = accentGlowAlpha,
                         onClick = { showControlsSheet = true }
                     ) {
@@ -811,10 +815,10 @@ fun LiquidGlassDemoScreen(
                             horizontalArrangement = Arrangement.spacedBy(22.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = CyanNeon, modifier = Modifier.size(22.dp))
-                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = EmeraldNeon, modifier = Modifier.size(22.dp))
-                            Icon(Icons.Default.BlurOn, contentDescription = null, tint = AmberNeon, modifier = Modifier.size(22.dp))
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = RoseNeon, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = colors.adaptiveCyan, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = colors.adaptiveEmerald, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.BlurOn, contentDescription = null, tint = colors.adaptiveAmber, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = colors.adaptiveRose, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -833,6 +837,8 @@ private fun GlassParamSlider(
     onValueChangeFinished: () -> Unit,
     testTag: String
 ) {
+    val colors = LiquidGlassTheme.colors
+    val isDark = colors.isDark
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -841,13 +847,13 @@ private fun GlassParamSlider(
         ) {
             Text(
                 text = label,
-                color = Color.White.copy(alpha = 0.85f),
+                color = if (isDark) Color.White.copy(alpha = 0.85f) else colors.textPrimary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 text = valueText,
-                color = CyanNeon,
+                color = colors.adaptiveCyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -861,9 +867,9 @@ private fun GlassParamSlider(
                 .fillMaxWidth()
                 .testTag(testTag),
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = CyanNeon,
-                inactiveTrackColor = Color.White.copy(alpha = 0.18f)
+                thumbColor = if (isDark) Color.White else colors.adaptiveCyan,
+                activeTrackColor = colors.adaptiveCyan,
+                inactiveTrackColor = if (isDark) Color.White.copy(alpha = 0.18f) else colors.textMuted.copy(alpha = 0.25f)
             )
         )
     }

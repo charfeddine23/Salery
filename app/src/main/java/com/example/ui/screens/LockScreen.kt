@@ -66,7 +66,6 @@ import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
-import com.example.ui.theme.RoseNeon
 
 @Composable
 fun LockScreen(
@@ -236,7 +235,7 @@ fun LockScreen(
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
                             contentDescription = if (isArabic) "مستشعر البصمة" else "Fingerprint Sensor",
-                            tint = if (isError) RoseNeon else colors.primaryNeon,
+                            tint = if (isError) colors.adaptiveRose else colors.primaryNeon,
                             modifier = Modifier.size(if (layoutInfo.isCompactPhone) 52.dp else 60.dp)
                         )
                     }
@@ -247,7 +246,7 @@ fun LockScreen(
                 // Instruction / Status Text
                 Text(
                     text = statusText,
-                    color = if (isError) RoseNeon else colors.textSecondary,
+                    color = if (isError) colors.adaptiveRose else colors.textSecondary,
                     fontSize = typo.bodyLg,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
@@ -262,7 +261,8 @@ fun LockScreen(
                         .widthIn(max = 320.dp)
                         .testTag("biometric_unlock_button"),
                     shape = RoundedCornerShape(dimens.cornerRadiusLg),
-                    backgroundColor = colors.primaryNeon.copy(alpha = 0.22f),
+                    backgroundColor = colors.primaryNeon.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
+                    borderColor = colors.primaryNeon.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
                     onClick = {
                         if (canUseAnyDeviceAuth) launchBiometricPrompt() else onFallbackDisableLock()
                     }

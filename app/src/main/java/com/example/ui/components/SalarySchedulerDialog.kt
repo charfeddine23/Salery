@@ -55,9 +55,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
+import com.example.ui.theme.contrastInk
 import java.util.Calendar
 
 @Composable
@@ -320,10 +320,10 @@ fun SalarySchedulerDialog(
                         checked = autoCredit,
                         onCheckedChange = { autoCredit = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = colors.primaryNeon,
+                            checkedThumbColor = if (colors.isDark) colors.primaryNeon else Color.White,
+                            checkedTrackColor = if (colors.isDark) colors.primaryNeon.copy(alpha = 0.35f) else colors.primaryNeon,
                             uncheckedThumbColor = colors.textMuted,
-                            uncheckedTrackColor = colors.glassCard
+                            uncheckedTrackColor = colors.glassSurface
                         )
                     )
                 }
@@ -334,7 +334,8 @@ fun SalarySchedulerDialog(
                 GlassButton(
                     text = strings.salaryDepositNow,
                     icon = Icons.Default.Paid,
-                    containerColor = EmeraldNeon,
+                    containerColor = colors.adaptiveEmerald,
+                    contentColor = colors.adaptiveEmerald.contrastInk(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         onDepositNow()
@@ -350,6 +351,7 @@ fun SalarySchedulerDialog(
                     text = strings.save,
                     enabled = isValid,
                     containerColor = colors.primaryNeon,
+                    contentColor = colors.primaryNeon.contrastInk(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         val amount = amountText.toDoubleOrNull() ?: currentAmount

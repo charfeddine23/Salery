@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -65,7 +66,16 @@ data class LiquidGlassColors(
 ) {
     val isNeumorphic: Boolean
         get() = designStyle == "NEUMORPHISM" || surfaceEffect == ThemeSurfaceEffect.NEUMORPHIC
+
+    val adaptiveCyan: Color get() = if (isDark) CyanNeon else CyanLight
+    val adaptiveBlue: Color get() = if (isDark) BlueNeon else BlueLight
+    val adaptiveEmerald: Color get() = if (isDark) EmeraldNeon else EmeraldLight
+    val adaptiveAmber: Color get() = if (isDark) AmberNeon else AmberLight
+    val adaptiveRose: Color get() = if (isDark) RoseNeon else RoseLight
+    val adaptiveIndigo: Color get() = if (isDark) Color(0xFF818CF8) else IndigoLight
 }
+
+fun Color.contrastInk(): Color = if (luminance() > 0.42f) Color(0xFF0A1220) else Color.White
 
 val DarkLiquidGlassColors = LiquidGlassColors(
     isDark = true,
@@ -97,17 +107,17 @@ val LightLiquidGlassColors = LiquidGlassColors(
     bgEnd = LightBgEnd,
     glassSurface = GlassLightSurface,
     glassCard = GlassLightCard,
-    dialogBackground = Color(0xFAFFFFFF), // 98% solid crystal white (no background bleed-through)
+    dialogBackground = Color(0xFCFFFFFF), // 99% solid porcelain white (no bleed-through)
     glassBorder = GlassLightBorder,
     glassBorderSubtle = GlassLightBorderSubtle,
-    primaryNeon = Color(0xFF0284C7),
-    secondaryNeon = Color(0xFF2563EB),
+    primaryNeon = CyanLight,
+    secondaryNeon = BlueLight,
     textPrimary = TextLightPrimary,
     textSecondary = TextLightSecondary,
     textMuted = TextLightMuted,
-    successColor = Color(0xFF059669),
-    warningColor = Color(0xFFD97706),
-    errorColor = Color(0xFFDC2626),
+    successColor = EmeraldLight,
+    warningColor = AmberLight,
+    errorColor = RoseLight,
     glassHighlightBrush = GlassHighlightGradient
 )
 
@@ -140,18 +150,18 @@ val LightNeumorphicColors = LiquidGlassColors(
     bgStart = NeuLightBackground,
     bgCenter = NeuLightBackground,
     bgEnd = NeuLightBackground,
-    glassSurface = NeuLightCard,
+    glassSurface = Color(0xFFE1E8F2), // Subtly recessed soft slate surface inside cards
     glassCard = NeuLightCard,
-    dialogBackground = NeuLightCard,
-    glassBorder = NeuLightDarkShadow.copy(alpha = 0.4f),
-    glassBorderSubtle = NeuLightDarkShadow.copy(alpha = 0.25f),
+    dialogBackground = Color(0xFFF3F6FA),
+    glassBorder = NeuLightDarkShadow.copy(alpha = 0.48f),
+    glassBorderSubtle = NeuLightDarkShadow.copy(alpha = 0.30f),
     primaryNeon = NeuRoyalBlue,
-    secondaryNeon = Color(0xFF1D4ED8),
-    textPrimary = Color(0xFF1E293B),
-    textSecondary = Color(0xFF475569),
+    secondaryNeon = Color(0xFF1E40AF),
+    textPrimary = Color(0xFF0F172A),
+    textSecondary = Color(0xFF334155),
     textMuted = Color(0xFF64748B),
     successColor = NeuVibrantGreen,
-    warningColor = Color(0xFFD97706),
+    warningColor = AmberLight,
     errorColor = NeuBurntCoral,
     glassHighlightBrush = GlassHighlightGradient,
     surfaceEffect = ThemeSurfaceEffect.NEUMORPHIC
@@ -233,15 +243,15 @@ fun LiquidGlassColors.applyAppearanceOverrides(
                 glassBorderSubtle = Color.White.copy(alpha = subtleBorderAlpha)
             )
         } else {
-            val cardAlpha = (liquidGlassOptics.tintAlpha + 0.16f).coerceIn(0.32f, 0.76f)
-            val surfaceAlpha = (liquidGlassOptics.tintAlpha + 0.08f).coerceIn(0.24f, 0.68f)
-            val dialogAlpha = (liquidGlassOptics.tintAlpha + 0.42f).coerceIn(0.76f, 0.92f)
+            val cardAlpha = (liquidGlassOptics.tintAlpha + 0.24f).coerceIn(0.46f, 0.84f)
+            val surfaceAlpha = (liquidGlassOptics.tintAlpha + 0.14f).coerceIn(0.34f, 0.72f)
+            val dialogAlpha = (liquidGlassOptics.tintAlpha + 0.48f).coerceIn(0.84f, 0.95f)
             withAmoled.copy(
-                glassCard = Color.White.copy(alpha = cardAlpha),
-                glassSurface = Color(0xFFF8FAFC).copy(alpha = surfaceAlpha),
-                dialogBackground = Color(0xFFF8FAFC).copy(alpha = dialogAlpha),
-                glassBorder = Color.White.copy(alpha = (borderAlpha + 0.28f).coerceIn(0.45f, 0.92f)),
-                glassBorderSubtle = Color(0xFF94A3B8).copy(alpha = subtleBorderAlpha)
+                glassCard = Color(0xFFFCFDFF).copy(alpha = cardAlpha),
+                glassSurface = Color(0xFFEBF1FA).copy(alpha = surfaceAlpha),
+                dialogBackground = Color(0xFFFCFDFF).copy(alpha = dialogAlpha),
+                glassBorder = Color(0xFF94A3B8).copy(alpha = (borderAlpha + 0.10f).coerceIn(0.32f, 0.65f)),
+                glassBorderSubtle = Color(0xFF94A3B8).copy(alpha = (subtleBorderAlpha + 0.06f).coerceIn(0.20f, 0.44f))
             )
         }
     }
@@ -302,11 +312,24 @@ fun LiquidGlassColors.resolveOpaqueSettingsColors(
         cardSource.solidOver(solidBgCenter)
     }
 
-    val solidGlassSurface = if (amoledBlack && isDark) {
-        Color(0xFF171C2A)
-    } else {
-        val surfaceSource = if (glassSurface.alpha < 0.85f) glassSurface.copy(alpha = 0.90f) else glassSurface
-        surfaceSource.solidOver(solidGlassCard)
+    val solidGlassSurface = when {
+        amoledBlack && isDark -> Color(0xFF171C2A)
+        !isDark -> {
+            val raw = (if (glassSurface.alpha < 0.85f) glassSurface.copy(alpha = 0.90f) else glassSurface)
+                .solidOver(solidGlassCard)
+            val diff = kotlin.math.abs(raw.red - solidGlassCard.red) +
+                kotlin.math.abs(raw.green - solidGlassCard.green) +
+                kotlin.math.abs(raw.blue - solidGlassCard.blue)
+            if (diff < 0.07f) {
+                Color(0xFF64748B).copy(alpha = 0.08f).compositeOver(solidGlassCard)
+            } else {
+                raw
+            }
+        }
+        else -> {
+            val surfaceSource = if (glassSurface.alpha < 0.85f) glassSurface.copy(alpha = 0.90f) else glassSurface
+            surfaceSource.solidOver(solidGlassCard)
+        }
     }
 
     val solidDialogBg = if (amoledBlack && isDark) {

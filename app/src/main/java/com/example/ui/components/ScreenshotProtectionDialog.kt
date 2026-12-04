@@ -75,15 +75,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
 import com.example.ui.theme.solidOver
 import kotlin.math.PI
 import kotlin.math.sin
-
-private val ShieldIndigo = Color(0xFF6366F1)
 
 @Composable
 fun ScreenshotProtectionDialog(
@@ -120,7 +116,7 @@ fun ScreenshotProtectionDialog(
     )
 
     val accentTint by animateColorAsState(
-        targetValue = if (isProtected) EmeraldNeon else colors.textMuted,
+        targetValue = if (isProtected) colors.adaptiveEmerald else colors.textMuted,
         animationSpec = tween(350),
         label = "shield_accent_tint"
     )
@@ -152,7 +148,7 @@ fun ScreenshotProtectionDialog(
                             .testTag("screenshot_protection_dialog"),
                         shape = RoundedCornerShape(30.dp),
                         backgroundColor = dialogBg,
-                        borderColor = if (isProtected) CyanNeon.copy(alpha = 0.55f).solidOver(dialogBg) else colors.glassBorder
+                        borderColor = if (isProtected) colors.adaptiveCyan.copy(alpha = 0.55f).solidOver(dialogBg) else colors.glassBorder
                     ) {
                 Box(
                     modifier = Modifier
@@ -163,9 +159,9 @@ fun ScreenshotProtectionDialog(
                                 drawCircle(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
-                                            EmeraldNeon.copy(alpha = (if (isDark) 0.16f else 0.10f) * ambientPulse),
-                                            CyanNeon.copy(alpha = (if (isDark) 0.12f else 0.06f) * ambientPulse),
-                                            ShieldIndigo.copy(alpha = if (isDark) 0.06f else 0.03f),
+                                            colors.adaptiveEmerald.copy(alpha = (if (isDark) 0.16f else 0.10f) * ambientPulse),
+                                            colors.adaptiveCyan.copy(alpha = (if (isDark) 0.12f else 0.06f) * ambientPulse),
+                                            colors.adaptiveIndigo.copy(alpha = if (isDark) 0.06f else 0.03f),
                                             Color.Transparent
                                         ),
                                         center = topCenter,
@@ -213,12 +209,12 @@ fun ScreenshotProtectionDialog(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (isProtected) EmeraldNeon.copy(alpha = 0.16f).solidOver(dialogBg)
+                                        if (isProtected) colors.adaptiveEmerald.copy(alpha = 0.16f).solidOver(dialogBg)
                                         else colors.glassCard
                                     )
                                     .border(
                                         width = 0.9.dp,
-                                        color = if (isProtected) EmeraldNeon.copy(alpha = 0.45f).solidOver(dialogBg) else colors.glassBorderSubtle,
+                                        color = if (isProtected) colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(dialogBg) else colors.glassBorderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -282,7 +278,7 @@ fun ScreenshotProtectionDialog(
                                 )
                                 .border(
                                     width = 0.9.dp,
-                                    color = if (isProtected) CyanNeon.copy(alpha = 0.30f).solidOver(dialogBg) else colors.glassBorderSubtle,
+                                    color = if (isProtected) colors.adaptiveCyan.copy(alpha = 0.30f).solidOver(dialogBg) else colors.glassBorderSubtle,
                                     shape = RoundedCornerShape(18.dp)
                                 )
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -318,7 +314,7 @@ fun ScreenshotProtectionDialog(
                                 .background(colors.glassCard)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isProtected) EmeraldNeon.copy(alpha = 0.38f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
+                                    color = if (isProtected) colors.adaptiveEmerald.copy(alpha = 0.38f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
                                     shape = RoundedCornerShape(16.dp)
                                 )
                                 .clickable { onToggleProtection(!isProtected) }
@@ -329,7 +325,7 @@ fun ScreenshotProtectionDialog(
                             Icon(
                                 imageVector = if (isProtected) Icons.Default.Lock else Icons.Default.LockOpen,
                                 contentDescription = null,
-                                tint = if (isProtected) EmeraldNeon else colors.textMuted,
+                                tint = if (isProtected) colors.adaptiveEmerald else colors.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -342,7 +338,7 @@ fun ScreenshotProtectionDialog(
                                 )
                                 Text(
                                     text = if (isProtected) strings.screenshotProtectionActive else strings.screenshotProtectionDisabled,
-                                    color = if (isProtected) EmeraldNeon else colors.textMuted,
+                                    color = if (isProtected) colors.adaptiveEmerald else colors.textMuted,
                                     fontSize = 11.sp
                                 )
                             }
@@ -351,8 +347,8 @@ fun ScreenshotProtectionDialog(
                                 onCheckedChange = { onToggleProtection(it) },
                                 modifier = Modifier.testTag("dialog_screenshot_switch"),
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = EmeraldNeon,
-                                    checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f),
+                                    checkedThumbColor = if (isDark) colors.adaptiveEmerald else Color.White,
+                                    checkedTrackColor = if (isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
                                     uncheckedThumbColor = colors.textMuted,
                                     uncheckedTrackColor = colors.glassSurface
                                 )
@@ -369,13 +365,13 @@ fun ScreenshotProtectionDialog(
                                 .shadow(
                                     elevation = if (isProtected) 10.dp else 3.dp,
                                     shape = RoundedCornerShape(50),
-                                    spotColor = if (isProtected) CyanNeon.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.2f)
+                                    spotColor = if (isProtected) colors.adaptiveCyan.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.2f)
                                 )
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     if (isProtected) {
                                         Brush.horizontalGradient(
-                                            colors = listOf(EmeraldNeon, CyanNeon, ShieldIndigo)
+                                            colors = listOf(colors.adaptiveEmerald, colors.adaptiveCyan, colors.adaptiveIndigo)
                                         )
                                     } else {
                                         Brush.horizontalGradient(
@@ -445,6 +441,11 @@ private fun ShieldHeroMedallion(
         label = "shield_sonar"
     )
 
+    val colors = LiquidGlassTheme.colors
+    val glowCyan = Color(0xFF38BDF8)
+    val glowEmerald = Color(0xFF34D399)
+    val glowIndigo = Color(0xFF6366F1)
+
     Box(
         modifier = Modifier.size(124.dp),
         contentAlignment = Alignment.Center
@@ -457,7 +458,7 @@ private fun ShieldHeroMedallion(
             if (isProtected) {
                 // Sonar expanding protective wave
                 drawCircle(
-                    color = CyanNeon.copy(alpha = (1f - sonarExpand) * 0.38f),
+                    color = colors.adaptiveCyan.copy(alpha = (1f - sonarExpand) * 0.38f),
                     radius = baseR + (size.minDimension * 0.14f * sonarExpand),
                     center = Offset(cx, cy),
                     style = Stroke(width = 2.dp.toPx())
@@ -467,8 +468,8 @@ private fun ShieldHeroMedallion(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            EmeraldNeon.copy(alpha = if (isDark) 0.24f else 0.16f),
-                            CyanNeon.copy(alpha = if (isDark) 0.14f else 0.08f),
+                            colors.adaptiveEmerald.copy(alpha = if (isDark) 0.24f else 0.14f),
+                            colors.adaptiveCyan.copy(alpha = if (isDark) 0.14f else 0.08f),
                             Color.Transparent
                         ),
                         center = Offset(cx, cy),
@@ -494,11 +495,11 @@ private fun ShieldHeroMedallion(
                     drawArc(
                         brush = Brush.sweepGradient(
                             colors = listOf(
-                                EmeraldNeon,
-                                CyanNeon,
-                                ShieldIndigo,
+                                glowEmerald,
+                                glowCyan,
+                                glowIndigo,
                                 Color(0xFF38BDF8),
-                                EmeraldNeon
+                                glowEmerald
                             )
                         ),
                         startAngle = 0f,
@@ -513,12 +514,12 @@ private fun ShieldHeroMedallion(
                 // Twinkling protection sparks
                 val pulse = 0.55f + 0.45f * sin(bobPhase)
                 drawCircle(
-                    color = CyanNeon.copy(alpha = pulse),
+                    color = glowCyan.copy(alpha = pulse),
                     radius = 2.8.dp.toPx(),
                     center = Offset(cx - baseR * 0.62f, cy - baseR * 0.46f)
                 )
                 drawCircle(
-                    color = EmeraldNeon.copy(alpha = 1.1f - pulse * 0.4f),
+                    color = glowEmerald.copy(alpha = 1.1f - pulse * 0.4f),
                     radius = 2.4.dp.toPx(),
                     center = Offset(cx + baseR * 0.60f, cy - baseR * 0.42f)
                 )
@@ -560,7 +561,7 @@ private fun ShieldHeroMedallion(
                 drawPath(
                     path = shieldPath,
                     brush = Brush.linearGradient(
-                        colors = listOf(EmeraldNeon, CyanNeon, ShieldIndigo),
+                        colors = listOf(glowEmerald, glowCyan, glowIndigo),
                         start = Offset(cx - sw, cy - sh),
                         end = Offset(cx + sw, cy + sh)
                     )

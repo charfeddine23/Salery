@@ -63,11 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.UserSettings
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.resolveCornerRadiusOverride
 import com.example.ui.theme.resolvePreferredFontFamily
 import com.example.ui.theme.solidOver
@@ -250,18 +248,18 @@ fun AppearanceLivePreviewCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(EmeraldNeon.copy(alpha = 0.16f).solidOver(heroGradEnd))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.16f).solidOver(heroGradEnd))
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = "+12.4%",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFamily = previewFont, fontFeatureSettings = tnumFeature)
@@ -297,7 +295,7 @@ fun AppearanceLivePreviewCard(
                         PreviewMiniTransactionChip(
                             title = if (isArabic) "راتب شهري" else "Monthly Salary",
                             amount = if (previewHidden) "••••" else "+85,000",
-                            accentColor = EmeraldNeon,
+                            accentColor = colors.adaptiveEmerald,
                             icon = Icons.Default.ArrowDownward,
                             fontFamily = previewFont,
                             fontFeatureSettings = tnumFeature,
@@ -307,7 +305,7 @@ fun AppearanceLivePreviewCard(
                         PreviewMiniTransactionChip(
                             title = if (isArabic) "مشتريات" else "Market",
                             amount = if (previewHidden) "••••" else "-2,450",
-                            accentColor = RoseNeon,
+                            accentColor = colors.adaptiveRose,
                             icon = Icons.Default.ArrowUpward,
                             fontFamily = previewFont,
                             fontFeatureSettings = tnumFeature,
@@ -598,8 +596,8 @@ fun AppearanceToggleItemRow(
             },
             modifier = Modifier.testTag(testTag),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = accentColor,
-                checkedTrackColor = accentColor.copy(alpha = 0.35f),
+                checkedThumbColor = if (colors.isDark) accentColor else Color.White,
+                checkedTrackColor = if (colors.isDark) accentColor.copy(alpha = 0.35f) else accentColor,
                 uncheckedThumbColor = colors.textMuted,
                 uncheckedTrackColor = colors.glassSurface
             )

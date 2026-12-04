@@ -89,9 +89,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
@@ -100,8 +97,6 @@ import com.example.update.AppUpdateManager
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-private val SecurityIndigo = Color(0xFF6366F1)
 
 @Composable
 fun PermissionsOnboardingDialog(
@@ -225,7 +220,7 @@ fun PermissionsOnboardingDialog(
                         .testTag("permissions_onboarding_dialog"),
                     shape = RoundedCornerShape(30.dp),
                     backgroundColor = dialogBg,
-                    borderColor = CyanNeon.copy(alpha = 0.55f).solidOver(dialogBg)
+                    borderColor = colors.adaptiveCyan.copy(alpha = 0.55f).solidOver(dialogBg)
                 ) {
                 Box(
                     modifier = Modifier
@@ -235,9 +230,9 @@ fun PermissionsOnboardingDialog(
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        EmeraldNeon.copy(alpha = (if (isDark) 0.16f else 0.10f) * ambientPulse),
-                                        CyanNeon.copy(alpha = (if (isDark) 0.12f else 0.08f) * ambientPulse),
-                                        SecurityIndigo.copy(alpha = 0.07f),
+                                        colors.adaptiveEmerald.copy(alpha = (if (isDark) 0.16f else 0.10f) * ambientPulse),
+                                        colors.adaptiveCyan.copy(alpha = (if (isDark) 0.12f else 0.08f) * ambientPulse),
+                                        colors.adaptiveIndigo.copy(alpha = if (isDark) 0.07f else 0.04f),
                                         Color.Transparent
                                     ),
                                     center = topCenter,
@@ -257,22 +252,22 @@ fun PermissionsOnboardingDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(dialogBg))
-                                .border(0.9.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(dialogBg), RoundedCornerShape(50))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(dialogBg))
+                                .border(0.9.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(dialogBg), RoundedCornerShape(50))
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isArabic) "تشفير محلي 100٪ • خصوصية مطلقة"
                                     else "100% On-Device • Zero Cloud Tracking",
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -315,7 +310,7 @@ fun PermissionsOnboardingDialog(
                         // Permission Cards
                         PermissionHighlightRow(
                             icon = Icons.Default.Sms,
-                            accent = SecurityIndigo,
+                            accent = colors.adaptiveIndigo,
                             title = if (isArabic) "رسائل بريدي موب / بريد الجزائر" else "ALG Poste / BaridiMob SMS",
                             desc = if (isArabic) "قراءة رسائل السحب والدخل واقتراح إضافتها لحسابك"
                             else "Analyze ALG Poste alerts and suggest Expenses & Income",
@@ -327,7 +322,7 @@ fun PermissionsOnboardingDialog(
 
                         PermissionHighlightRow(
                             icon = Icons.Default.ContactPhone,
-                            accent = CyanNeon,
+                            accent = colors.adaptiveCyan,
                             title = if (isArabic) "الوصول إلى جهات الاتصال" else "Contacts Access",
                             desc = if (isArabic) "ربط ملفات الحساب البريدي والديون بأسماء وأرقام جهات اتصالك"
                             else "Link CCP profiles and debts directly from phone contacts",
@@ -339,7 +334,7 @@ fun PermissionsOnboardingDialog(
 
                         PermissionHighlightRow(
                             icon = Icons.Default.NotificationsActive,
-                            accent = EmeraldNeon,
+                            accent = colors.adaptiveEmerald,
                             title = if (isArabic) "التنبيهات المالية الفورية" else "Instant Financial Alerts",
                             desc = if (isArabic) "تذكير بمواعيد الديون واقتراحات المعاملات الواردة"
                             else "Reminders for due debts and newly detected SMS alerts",
@@ -352,7 +347,7 @@ fun PermissionsOnboardingDialog(
                         // Optional direct shortcut to enable Install Unknown Apps for seamless in-app updates
                         PermissionHighlightRow(
                             icon = Icons.Default.SystemUpdate,
-                            accent = AmberNeon,
+                            accent = colors.adaptiveAmber,
                             title = if (isArabic) "تثبيت التحديثات داخل التطبيق" else "In-App Update Installer",
                             desc = if (isArabic) {
                                 if (installSourcesAllowed) "مفعّل — التحديثات تثبّت تلقائياً من داخل التطبيق"
@@ -368,6 +363,8 @@ fun PermissionsOnboardingDialog(
 
                         Spacer(modifier = Modifier.height(18.dp))
 
+                        val ctaTextColor = if (isDark) Color(0xFF041C24) else Color.White
+
                         // Primary Shimmer CTA Button
                         Box(
                             modifier = Modifier
@@ -376,13 +373,13 @@ fun PermissionsOnboardingDialog(
                                 .shadow(
                                     elevation = 12.dp,
                                     shape = RoundedCornerShape(50),
-                                    spotColor = CyanNeon.copy(alpha = 0.55f),
-                                    ambientColor = EmeraldNeon.copy(alpha = 0.45f)
+                                    spotColor = colors.adaptiveCyan.copy(alpha = 0.55f),
+                                    ambientColor = colors.adaptiveEmerald.copy(alpha = 0.45f)
                                 )
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     Brush.horizontalGradient(
-                                        colors = listOf(EmeraldNeon, CyanNeon, SecurityIndigo)
+                                        colors = listOf(colors.adaptiveEmerald, colors.adaptiveCyan, colors.adaptiveIndigo)
                                     )
                                 )
                                 .drawBehind {
@@ -419,13 +416,13 @@ fun PermissionsOnboardingDialog(
                                 Icon(
                                     imageVector = Icons.Default.VerifiedUser,
                                     contentDescription = null,
-                                    tint = Color(0xFF041C24),
+                                    tint = ctaTextColor,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (isArabic) "تفعيل الصلاحيات الآن" else "Enable Permissions Now",
-                                    color = Color(0xFF041C24),
+                                    color = ctaTextColor,
                                     fontSize = 15.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -471,7 +468,7 @@ private fun PermissionHighlightRow(
 ) {
     val colors = LiquidGlassTheme.colors
     val cardBg = if (isGranted) {
-        EmeraldNeon.copy(alpha = 0.08f).solidOver(colors.dialogBackground)
+        colors.adaptiveEmerald.copy(alpha = 0.08f).solidOver(colors.dialogBackground)
     } else {
         colors.glassCard
     }
@@ -483,7 +480,7 @@ private fun PermissionHighlightRow(
             .border(
                 width = 1.dp,
                 color = if (isGranted) {
-                    EmeraldNeon.copy(alpha = 0.45f).solidOver(cardBg)
+                    colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(cardBg)
                 } else {
                     accent.copy(alpha = 0.30f).solidOver(cardBg)
                 },
@@ -529,7 +526,7 @@ private fun PermissionHighlightRow(
             Icon(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = if (isArabic) "ممنوح" else "Granted",
-                tint = EmeraldNeon,
+                tint = colors.adaptiveEmerald,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -544,6 +541,10 @@ private fun PermissionHighlightRow(
  */
 @Composable
 private fun SecurityVaultHeroEmblem() {
+    val colors = LiquidGlassTheme.colors
+    val emblemEmerald = colors.adaptiveEmerald
+    val emblemCyan = colors.adaptiveCyan
+    val emblemIndigo = colors.adaptiveIndigo
     val infinite = rememberInfiniteTransition(label = "security_vault_hero")
     val sonarExpand by infinite.animateFloat(
         initialValue = 0f,
@@ -593,14 +594,14 @@ private fun SecurityVaultHeroEmblem() {
 
             // Expanding sonar security pulses
             drawCircle(
-                color = EmeraldNeon.copy(alpha = (1f - sonarExpand) * 0.42f),
+                color = emblemEmerald.copy(alpha = (1f - sonarExpand) * 0.42f),
                 radius = r + (size.minDimension * 0.17f * sonarExpand),
                 center = Offset(cx, cy),
                 style = Stroke(width = 2.dp.toPx())
             )
             val secondWave = (sonarExpand + 0.5f) % 1f
             drawCircle(
-                color = CyanNeon.copy(alpha = (1f - secondWave) * 0.30f),
+                color = emblemCyan.copy(alpha = (1f - secondWave) * 0.30f),
                 radius = r + (size.minDimension * 0.17f * secondWave),
                 center = Offset(cx, cy),
                 style = Stroke(width = 1.6.dp.toPx())
@@ -610,9 +611,9 @@ private fun SecurityVaultHeroEmblem() {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        CyanNeon.copy(alpha = 0.48f * pulse),
-                        EmeraldNeon.copy(alpha = 0.28f * pulse),
-                        SecurityIndigo.copy(alpha = 0.18f * pulse),
+                        emblemCyan.copy(alpha = (if (colors.isDark) 0.48f else 0.24f) * pulse),
+                        emblemEmerald.copy(alpha = (if (colors.isDark) 0.28f else 0.15f) * pulse),
+                        emblemIndigo.copy(alpha = (if (colors.isDark) 0.18f else 0.10f) * pulse),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
@@ -628,8 +629,8 @@ private fun SecurityVaultHeroEmblem() {
                     brush = Brush.sweepGradient(
                         colors = listOf(
                             Color.Transparent,
-                            EmeraldNeon,
-                            CyanNeon,
+                            emblemEmerald,
+                            emblemCyan,
                             Color.White,
                             Color.Transparent
                         )
@@ -650,7 +651,7 @@ private fun SecurityVaultHeroEmblem() {
                 val px = cx + (r * 1.18f) * cos(angleRad).toFloat()
                 val py = cy + (r * 1.18f) * sin(angleRad).toFloat()
                 drawCircle(
-                    color = if (i % 2 == 0) CyanNeon else EmeraldNeon,
+                    color = if (i % 2 == 0) emblemCyan else emblemEmerald,
                     radius = 2.6.dp.toPx(),
                     center = Offset(px, py)
                 )
@@ -680,9 +681,9 @@ private fun SecurityVaultHeroEmblem() {
                 path = shieldPath,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        EmeraldNeon,
-                        CyanNeon,
-                        SecurityIndigo
+                        emblemEmerald,
+                        emblemCyan,
+                        emblemIndigo
                     ),
                     start = Offset(cx - shieldW * 0.4f, top),
                     end = Offset(cx + shieldW * 0.4f, top + shieldH)
@@ -692,7 +693,7 @@ private fun SecurityVaultHeroEmblem() {
             drawPath(
                 path = shieldPath,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.92f), CyanNeon, EmeraldNeon)
+                    colors = listOf(Color.White.copy(alpha = 0.92f), emblemCyan, emblemEmerald)
                 ),
                 style = Stroke(width = 2.dp.toPx(), join = StrokeJoin.Round)
             )
@@ -705,7 +706,7 @@ private fun SecurityVaultHeroEmblem() {
             }
             drawPath(
                 path = check,
-                color = Color(0xFF04202C),
+                color = Color.Black.copy(alpha = 0.38f),
                 style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             drawPath(
@@ -721,7 +722,7 @@ private fun SecurityVaultHeroEmblem() {
                     colors = listOf(
                         Color.Transparent,
                         Color.White.copy(alpha = 0.88f),
-                        CyanNeon,
+                        emblemCyan,
                         Color.White.copy(alpha = 0.88f),
                         Color.Transparent
                     ),

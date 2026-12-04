@@ -67,15 +67,12 @@ import com.example.ui.i18n.DEVELOPER_CONTACT_TITLE
 import com.example.ui.i18n.DEVELOPER_CONTACT_URL
 import com.example.ui.i18n.DEVELOPER_NAME
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateUiState
 
@@ -164,21 +161,21 @@ fun SidebarDrawer(
                 DrawerNavItem(
                     icon = Icons.Default.VpnKey,
                     title = if (isArabic) "المفاتيح" else "Keys",
-                    iconTint = AmberNeon,
+                    iconTint = colors.adaptiveAmber,
                     isSelected = selectedRoute == "keys",
                     onClick = { onNavigate("keys") }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.AccountBalance,
                     title = if (isArabic) "الحسابات البريدية" else "CCP's",
-                    iconTint = EmeraldNeon,
+                    iconTint = colors.adaptiveEmerald,
                     isSelected = selectedRoute == "ccps",
                     onClick = { onNavigate("ccps") }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.CurrencyExchange,
                     title = if (isArabic) "السكوار" else "Square",
-                    iconTint = AmberNeon,
+                    iconTint = colors.adaptiveAmber,
                     isSelected = selectedRoute == "square",
                     onClick = { onNavigate("square") }
                 )
@@ -192,28 +189,28 @@ fun SidebarDrawer(
                 DrawerNavItem(
                     icon = Icons.Default.TrendingUp,
                     title = strings.navIncome,
-                    iconTint = EmeraldNeon,
+                    iconTint = colors.adaptiveEmerald,
                     isSelected = selectedRoute == "income",
                     onClick = { onNavigate("income") }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.TrendingDown,
                     title = strings.navExpenses,
-                    iconTint = RoseNeon,
+                    iconTint = colors.adaptiveRose,
                     isSelected = selectedRoute == "expenses",
                     onClick = { onNavigate("expenses") }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.AccountBalanceWallet,
                     title = strings.navDebts,
-                    iconTint = CyanNeon,
+                    iconTint = colors.adaptiveCyan,
                     isSelected = selectedRoute == "debts",
                     onClick = { onNavigate("debts") }
                 )
                 DrawerNavItem(
                     icon = Icons.Default.Sms,
                     title = if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync",
-                    iconTint = Color(0xFF818CF8),
+                    iconTint = colors.adaptiveIndigo,
                     isSelected = selectedRoute == "baridimob_sync",
                     badgeCount = pendingSmsCount,
                     onClick = { onNavigate("baridimob_sync") }
@@ -241,7 +238,7 @@ fun SidebarDrawer(
                 DrawerCategoryButton(
                     icon = Icons.Default.ManageAccounts,
                     title = if (isArabic) "الحساب (Account)" else "Account",
-                    iconTint = if (signedIn != null) EmeraldNeon else colors.primaryNeon,
+                    iconTint = if (signedIn != null) colors.adaptiveEmerald else colors.primaryNeon,
                     isSelected = selectedRoute == "settings_account",
                     testTag = "settings_category_account",
                     onClick = { onNavigate("settings_account") }
@@ -251,7 +248,7 @@ fun SidebarDrawer(
                 DrawerCategoryButton(
                     icon = Icons.Default.AdminPanelSettings,
                     title = if (isArabic) "التراخيص (Authorisation)" else "Authorisation",
-                    iconTint = AmberNeon,
+                    iconTint = colors.adaptiveAmber,
                     isSelected = selectedRoute == "settings_authorisation" || selectedRoute == "access_permissions",
                     testTag = "settings_category_authorisation",
                     onClick = { onNavigate("settings_authorisation") }
@@ -272,7 +269,7 @@ fun SidebarDrawer(
                 DrawerCategoryButton(
                     icon = Icons.Default.Shield,
                     title = if (isArabic) "الأمان (Security)" else "Security",
-                    iconTint = EmeraldNeon,
+                    iconTint = colors.adaptiveEmerald,
                     isSelected = selectedRoute == "settings_security",
                     testTag = "settings_category_security",
                     onClick = { onNavigate("settings_security") }
@@ -282,7 +279,7 @@ fun SidebarDrawer(
                 DrawerCategoryButton(
                     icon = Icons.Default.Translate,
                     title = if (isArabic) "اللغة (Language)" else "Language",
-                    iconTint = CyanNeon,
+                    iconTint = colors.adaptiveCyan,
                     isSelected = selectedRoute == "settings_language",
                     testTag = "settings_category_language",
                     onClick = { onNavigate("settings_language") }
@@ -306,8 +303,8 @@ fun SidebarDrawer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("check_updates_drawer_button"),
-                backgroundColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.14f).solidOver(colors.glassCard) else colors.glassCard,
-                borderColor = if (hasPendingUpdate) RoseNeon.copy(alpha = 0.55f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
+                backgroundColor = if (hasPendingUpdate) colors.adaptiveRose.copy(alpha = 0.14f).solidOver(colors.glassCard) else colors.glassCard,
+                borderColor = if (hasPendingUpdate) colors.adaptiveRose.copy(alpha = 0.55f).solidOver(colors.glassCard) else colors.glassBorderSubtle,
                 shape = RoundedCornerShape(18.dp),
                 onClick = onCheckForUpdates
             ) {
@@ -322,7 +319,7 @@ fun SidebarDrawer(
                             .size(38.dp)
                             .clip(RoundedCornerShape(11.dp))
                             .background(
-                                (if (hasPendingUpdate) RoseNeon.copy(alpha = 0.22f)
+                                (if (hasPendingUpdate) colors.adaptiveRose.copy(alpha = 0.22f)
                                 else colors.primaryNeon.copy(alpha = 0.14f)).solidOver(colors.glassCard)
                             ),
                         contentAlignment = Alignment.Center
@@ -330,7 +327,7 @@ fun SidebarDrawer(
                         Icon(
                             imageVector = Icons.Default.SystemUpdate,
                             contentDescription = null,
-                            tint = if (hasPendingUpdate) RoseNeon else colors.primaryNeon,
+                            tint = if (hasPendingUpdate) colors.adaptiveRose else colors.primaryNeon,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -344,7 +341,7 @@ fun SidebarDrawer(
                         )
                         Text(
                             text = updateSubtitle,
-                            color = if (hasPendingUpdate) RoseNeon else colors.textMuted,
+                            color = if (hasPendingUpdate) colors.adaptiveRose else colors.textMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -353,7 +350,7 @@ fun SidebarDrawer(
                             modifier = Modifier
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(RoseNeon)
+                                .background(colors.adaptiveRose)
                         )
                     }
                 }
@@ -392,7 +389,7 @@ fun SidebarDrawer(
                                 Icon(
                                     imageVector = Icons.Default.Person,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -442,8 +439,8 @@ fun SidebarDrawer(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.13f).solidOver(colors.glassSurface))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f).solidOver(colors.glassSurface), RoundedCornerShape(12.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.13f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.42f).solidOver(colors.glassSurface), RoundedCornerShape(12.dp))
                             .clickable {
                                 runCatching {
                                     context.startActivity(
@@ -459,13 +456,13 @@ fun SidebarDrawer(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         WhatsAppLogoIcon(
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = isolateLtr(DEVELOPER_CONTACT_TITLE),
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -475,7 +472,7 @@ fun SidebarDrawer(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = null,
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -551,13 +548,13 @@ private fun DrawerCategoryButton(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(cardBg))
-                    .border(1.dp, EmeraldNeon.copy(alpha = 0.55f).solidOver(cardBg), CircleShape)
+                    .background(colors.adaptiveEmerald.copy(alpha = 0.18f).solidOver(cardBg))
+                    .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.55f).solidOver(cardBg), CircleShape)
                     .padding(horizontal = 7.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = badgeText,
-                    color = EmeraldNeon,
+                    color = colors.adaptiveEmerald,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -625,13 +622,13 @@ private fun DrawerNavItem(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(RoseNeon)
+                    .background(colors.adaptiveRose)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = badgeCount.toString(),
-                    color = Color.White,
+                    color = colors.adaptiveRose.contrastInk(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold
                 )

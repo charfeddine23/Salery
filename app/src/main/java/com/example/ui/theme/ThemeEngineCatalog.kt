@@ -78,19 +78,19 @@ private fun lightPalette(
     bgStart: Long,
     bgCenter: Long,
     bgEnd: Long,
-    glassSurface: Long = 0xF7FFFFFF,
-    glassCard: Long = 0xF2FFFFFF,
-    dialogBg: Long = 0xFAFFFFFF,
+    glassSurface: Long = 0xF5EEF3FA,
+    glassCard: Long = 0xFAFFFFFF,
+    dialogBg: Long = 0xFCFFFFFF,
     border: Long,
     borderSubtle: Long,
     primary: Long,
     secondary: Long,
     textPrimary: Long = 0xFF0F172A,
-    textSecondary: Long = 0xFF475569,
+    textSecondary: Long = 0xFF334155,
     textMuted: Long = 0xFF64748B,
-    success: Long = 0xFF059669,
-    warning: Long = 0xFFD97706,
-    error: Long = 0xFFDC2626,
+    success: Long = 0xFF047857,
+    warning: Long = 0xFFB45309,
+    error: Long = 0xFFBE123C,
     effect: ThemeSurfaceEffect = ThemeSurfaceEffect.AURORA_GLASS
 ): LiquidGlassColors = LiquidGlassColors(
     isDark = false,
@@ -112,7 +112,7 @@ private fun lightPalette(
     warningColor = Color(warning),
     errorColor = Color(error),
     glassHighlightBrush = Brush.linearGradient(
-        colors = listOf(Color(0x88FFFFFF), Color(0x28FFFFFF), Color(0x00FFFFFF))
+        colors = listOf(Color(0x55FFFFFF), Color(0x14FFFFFF), Color(0x00FFFFFF))
     ),
     surfaceEffect = effect
 )
@@ -165,11 +165,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "DARK_LUXURY",
-                bgStart = 0xFFFBF8F2, bgCenter = 0xFFF4EDE0, bgEnd = 0xFFE8DEC8,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FCF9F2, dialogBg = 0xFCFFFFFF,
-                border = 0x80B08A2E, borderSubtle = 0x40C2A56B,
-                primary = 0xFF9C7216, secondary = 0xFF6B4E0E,
-                textPrimary = 0xFF1C1710, textSecondary = 0xFF574B3A, textMuted = 0xFF837560
+                bgStart = 0xFFFCF9F4, bgCenter = 0xFFF5EFE3, bgEnd = 0xFFECE2CE,
+                glassSurface = 0xF5F3EDE1, glassCard = 0xFAFFFDF9, dialogBg = 0xFCFFFFFF,
+                border = 0x66B08A2E, borderSubtle = 0x42C2A56B,
+                primary = 0xFF926612, secondary = 0xFF6B4E0E,
+                textPrimary = 0xFF1C1710, textSecondary = 0xFF4D4132, textMuted = 0xFF7A6C58
             )
         ),
         AppThemeSpec(
@@ -189,10 +189,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "NEO_GLASSMORPHISM",
-                bgStart = 0xFFEEF2FF, bgCenter = 0xFFE0E7FF, bgEnd = 0xFFDCEBFF,
-                glassSurface = 0xEDFFFFFF, glassCard = 0xE5FFFFFF, dialogBg = 0xFAFFFFFF,
-                border = 0x806366F1, borderSubtle = 0x45818CF8,
-                primary = 0xFF4F46E5, secondary = 0xFF0284C7
+                bgStart = 0xFFF4F6FF, bgCenter = 0xFFEBEEFE, bgEnd = 0xFFE3EBFF,
+                glassSurface = 0xF4EDF0FE, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x666366F1, borderSubtle = 0x3D818CF8,
+                primary = 0xFF4338CA, secondary = 0xFF0369A1
             )
         ),
         AppThemeSpec(
@@ -214,11 +214,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "CYBERPUNK_NEON",
-                bgStart = 0xFFF9ECFF, bgCenter = 0xFFECFEFF, bgEnd = 0xFFFCE7F3,
-                glassSurface = 0xF7FFFFFF, glassCard = 0xF2FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x88DB2777, borderSubtle = 0x440891B2,
-                primary = 0xFFD90368, secondary = 0xFF0891B2,
-                textPrimary = 0xFF1A0B2E, textSecondary = 0xFF5B377A, textMuted = 0xFF816299
+                bgStart = 0xFFF8F4FC, bgCenter = 0xFFF1F7FD, bgEnd = 0xFFFAEFF7,
+                glassSurface = 0xF4F3EEF8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x66BE185D, borderSubtle = 0x380369A1,
+                primary = 0xFFBE185D, secondary = 0xFF0369A1,
+                textPrimary = 0xFF1A0B2E, textSecondary = 0xFF4A2B66, textMuted = 0xFF6E5385
             )
         ),
         AppThemeSpec(
@@ -239,11 +239,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "MINIMALIST_MONOCHROME",
-                bgStart = 0xFFF7F7F7, bgCenter = 0xFFEFEFEF, bgEnd = 0xFFE6E6E6,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF7FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x44171717, borderSubtle = 0x22525252,
-                primary = 0xFF171717, secondary = 0xFF525252,
-                textPrimary = 0xFF111111, textSecondary = 0xFF525252, textMuted = 0xFF737373
+                bgStart = 0xFFF6F6F7, bgCenter = 0xFFEFEFF1, bgEnd = 0xFFE8E8EC,
+                glassSurface = 0xF5F0F0F2, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x44171717, borderSubtle = 0x26525252,
+                primary = 0xFF171717, secondary = 0xFF404040,
+                textPrimary = 0xFF111111, textSecondary = 0xFF3F3F46, textMuted = 0xFF6B7280
             )
         ),
         AppThemeSpec(
@@ -264,11 +264,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "EMERALD_OPULENCE",
-                bgStart = 0xFFECFDF5, bgCenter = 0xFFD1FAE5, bgEnd = 0xFFE6F7F0,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF4F7FFFB, dialogBg = 0xFCFFFFFF,
-                border = 0x77059669, borderSubtle = 0x3810B981,
+                bgStart = 0xFFF4FBF8, bgCenter = 0xFFE8F6EF, bgEnd = 0xFFDDF0E7,
+                glassSurface = 0xF5EAF4EF, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x66047857, borderSubtle = 0x38059669,
                 primary = 0xFF047857, secondary = 0xFFB45309,
-                textPrimary = 0xFF062C22, textSecondary = 0xFF225445, textMuted = 0xFF4D7C6E
+                textPrimary = 0xFF062C22, textSecondary = 0xFF1E4D3F, textMuted = 0xFF477265
             )
         ),
         AppThemeSpec(
@@ -289,11 +289,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "CHAMPAGNE_GOLD",
-                bgStart = 0xFFFDF8F0, bgCenter = 0xFFF7ECDA, bgEnd = 0xFFF2E2C9,
-                glassSurface = 0xFAFFFCF7, glassCard = 0xF5FFFDF8, dialogBg = 0xFCFFFFFF,
-                border = 0x77C89D54, borderSubtle = 0x3CD4B079,
-                primary = 0xFF9A6B2F, secondary = 0xFFB88644,
-                textPrimary = 0xFF2B2115, textSecondary = 0xFF63513B, textMuted = 0xFF8A765C
+                bgStart = 0xFFFDF9F3, bgCenter = 0xFFF6EFE2, bgEnd = 0xFFEFE4D0,
+                glassSurface = 0xF5F5EDE0, glassCard = 0xFAFFFEFB, dialogBg = 0xFCFFFFFF,
+                border = 0x66B08444, borderSubtle = 0x3CC8A46C,
+                primary = 0xFF8A5D24, secondary = 0xFFB45309,
+                textPrimary = 0xFF2B2115, textSecondary = 0xFF574632, textMuted = 0xFF7D6B53
             )
         ),
         AppThemeSpec(
@@ -314,10 +314,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "OLED_MIDNIGHT",
-                bgStart = 0xFFF0F6FF, bgCenter = 0xFFE2EEFF, bgEnd = 0xFFD9E7FC,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x700284C7, borderSubtle = 0x3564748B,
-                primary = 0xFF0369A1, secondary = 0xFF4F46E5
+                bgStart = 0xFFF4F7FC, bgCenter = 0xFFEAF0FA, bgEnd = 0xFFE1EAF7,
+                glassSurface = 0xF5EDF2FA, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x660369A1, borderSubtle = 0x3864748B,
+                primary = 0xFF0369A1, secondary = 0xFF4338CA
             )
         ),
         AppThemeSpec(
@@ -338,11 +338,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "ROYAL_VELVET",
-                bgStart = 0xFFF5F3FF, bgCenter = 0xFFEDE9FE, bgEnd = 0xFFE5DCFD,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FAF8FF, dialogBg = 0xFCFFFFFF,
-                border = 0x777C3AED, borderSubtle = 0x3CA78BFA,
-                primary = 0xFF6D28D9, secondary = 0xFFD97706,
-                textPrimary = 0xFF1E103C, textSecondary = 0xFF4C3575, textMuted = 0xFF745B9E
+                bgStart = 0xFFF7F5FD, bgCenter = 0xFFEEEBFA, bgEnd = 0xFFE6E0F7,
+                glassSurface = 0xF5EFEBF9, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x666D28D9, borderSubtle = 0x3C8B5CF6,
+                primary = 0xFF5B21B6, secondary = 0xFFB45309,
+                textPrimary = 0xFF1E103C, textSecondary = 0xFF442F6E, textMuted = 0xFF6A5291
             )
         ),
         AppThemeSpec(
@@ -363,11 +363,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "TITANIUM_METAL",
-                bgStart = 0xFFEAECEF, bgCenter = 0xFFDCDFE4, bgEnd = 0xFFCFD4DC,
-                glassSurface = 0xF5F6F8FA, glassCard = 0xF0FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x6657606A, borderSubtle = 0x358B949E,
-                primary = 0xFF32383F, secondary = 0xFF0969DA,
-                textPrimary = 0xFF1F2328, textSecondary = 0xFF4B5563, textMuted = 0xFF6E7781
+                bgStart = 0xFFEDF0F4, bgCenter = 0xFFE3E7ED, bgEnd = 0xFFD8DFE7,
+                glassSurface = 0xF5EAEFF5, glassCard = 0xFAFCFDFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5557606A, borderSubtle = 0x358B949E,
+                primary = 0xFF1F2328, secondary = 0xFF0969DA,
+                textPrimary = 0xFF1F2328, textSecondary = 0xFF374151, textMuted = 0xFF57606A
             )
         ),
         AppThemeSpec(
@@ -388,11 +388,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "ROSE_QUARTZ_SLATE",
-                bgStart = 0xFFFDF2F6, bgCenter = 0xFFF3ECF1, bgEnd = 0xFFE8EBEF,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FFF9FB, dialogBg = 0xFCFFFFFF,
-                border = 0x70EC4899, borderSubtle = 0x3894A3B8,
-                primary = 0xFFBE185D, secondary = 0xFF475569,
-                textPrimary = 0xFF1E293B, textSecondary = 0xFF475569, textMuted = 0xFF64748B
+                bgStart = 0xFFFDF5F8, bgCenter = 0xFFF5EEF2, bgEnd = 0xFFECEEF3,
+                glassSurface = 0xF5F4EDF1, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5CBE185D, borderSubtle = 0x3894A3B8,
+                primary = 0xFF9D174D, secondary = 0xFF334155,
+                textPrimary = 0xFF1E293B, textSecondary = 0xFF334155, textMuted = 0xFF64748B
             )
         ),
         AppThemeSpec(
@@ -413,11 +413,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "CYBER_ORGANIC",
-                bgStart = 0xFFF2FBE9, bgCenter = 0xFFE3F7D4, bgEnd = 0xFFD9F3E7,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF4F9FFF4, dialogBg = 0xFCFFFFFF,
-                border = 0x7765A30D, borderSubtle = 0x380D9488,
+                bgStart = 0xFFF5FAF0, bgCenter = 0xFFEBF5E3, bgEnd = 0xFFE2EFE7,
+                glassSurface = 0xF5ECF3E8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C4D7C0F, borderSubtle = 0x380F766E,
                 primary = 0xFF3F6212, secondary = 0xFF0F766E,
-                textPrimary = 0xFF13260C, textSecondary = 0xFF365314, textMuted = 0xFF5D7838
+                textPrimary = 0xFF13260C, textSecondary = 0xFF365314, textMuted = 0xFF536F32
             )
         ),
         AppThemeSpec(
@@ -438,11 +438,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "SUNSET_GRADIENT",
-                bgStart = 0xFFFFF5EB, bgCenter = 0xFFFFE4D6, bgEnd = 0xFFFCE7F3,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FFF9F5, dialogBg = 0xFCFFFFFF,
-                border = 0x77EA580C, borderSubtle = 0x3CE11D48,
-                primary = 0xFFEA580C, secondary = 0xFFE11D48,
-                textPrimary = 0xFF2B120C, textSecondary = 0xFF7C2D12, textMuted = 0xFF9A5B4B
+                bgStart = 0xFFFFF8F2, bgCenter = 0xFFFAEEE4, bgEnd = 0xFFF6E9EE,
+                glassSurface = 0xF5F8EFE9, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5CC2410C, borderSubtle = 0x3CBE123C,
+                primary = 0xFFC2410C, secondary = 0xFFBE123C,
+                textPrimary = 0xFF2B120C, textSecondary = 0xFF6C2912, textMuted = 0xFF874E40
             )
         ),
         AppThemeSpec(
@@ -463,11 +463,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "DEEP_AMETHYST",
-                bgStart = 0xFFFAF5FF, bgCenter = 0xFFF3E8FF, bgEnd = 0xFFFAE8FF,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FCF8FF, dialogBg = 0xFCFFFFFF,
-                border = 0x77A21CAF, borderSubtle = 0x389333EA,
-                primary = 0xFF86198F, secondary = 0xFF7E22CE,
-                textPrimary = 0xFF270B33, textSecondary = 0xFF581C87, textMuted = 0xFF7E4FA3
+                bgStart = 0xFFFAF6FC, bgCenter = 0xFFF2EAF8, bgEnd = 0xFFEDE2F5,
+                glassSurface = 0xF5F1EAF8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C86198F, borderSubtle = 0x387E22CE,
+                primary = 0xFF86198F, secondary = 0xFF6D28D9,
+                textPrimary = 0xFF270B33, textSecondary = 0xFF4C1D72, textMuted = 0xFF734896
             )
         ),
         AppThemeSpec(
@@ -489,11 +489,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "NEO_BRUTALIST_LUXURY",
-                bgStart = 0xFFF5F0E6, bgCenter = 0xFFEDE6D6, bgEnd = 0xFFE7DFCD,
-                glassSurface = 0xFFFFFDF7, glassCard = 0xFFFFFDF9, dialogBg = 0xFFFFFFFF,
-                border = 0xFF18181B, borderSubtle = 0x9918181B,
+                bgStart = 0xFFF6F2E9, bgCenter = 0xFFEEE8DA, bgEnd = 0xFFE6DEC9,
+                glassSurface = 0xFFF2ECE0, glassCard = 0xFFFFFDF9, dialogBg = 0xFFFFFFFF,
+                border = 0xFF18181B, borderSubtle = 0x7718181B,
                 primary = 0xFFB45309, secondary = 0xFF18181B,
-                textPrimary = 0xFF111111, textSecondary = 0xFF3F3F46, textMuted = 0xFF71717A,
+                textPrimary = 0xFF111111, textSecondary = 0xFF3F3F46, textMuted = 0xFF6B6B73,
                 effect = ThemeSurfaceEffect.BRUTALIST_LUXURY
             )
         ),
@@ -515,10 +515,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "LIQUID_METAL",
-                bgStart = 0xFFE8EDF5, bgCenter = 0xFFD8E1ED, bgEnd = 0xFFCBD5E1,
-                glassSurface = 0xF5F8FAFC, glassCard = 0xF0FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x7764748B, borderSubtle = 0x4094A3B8,
-                primary = 0xFF334155, secondary = 0xFF0284C7
+                bgStart = 0xFFECF0F6, bgCenter = 0xFFE1E7F0, bgEnd = 0xFFD6DFEB,
+                glassSurface = 0xF5E9EEF5, glassCard = 0xFAFCFDFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C64748B, borderSubtle = 0x3894A3B8,
+                primary = 0xFF334155, secondary = 0xFF0369A1
             )
         ),
         AppThemeSpec(
@@ -539,10 +539,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "FROSTED_GLASS",
-                bgStart = 0xFFF0F9FF, bgCenter = 0xFFE0F2FE, bgEnd = 0xFFBAE6FD,
-                glassSurface = 0xE6FFFFFF, glassCard = 0xDDFFFFFF, dialogBg = 0xFAFFFFFF,
-                border = 0x8038BDF8, borderSubtle = 0x457DD3FC,
-                primary = 0xFF0284C7, secondary = 0xFF0369A1
+                bgStart = 0xFFF4F9FE, bgCenter = 0xFFE9F3FB, bgEnd = 0xFFDFECF8,
+                glassSurface = 0xF2EBF3FA, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x660369A1, borderSubtle = 0x3D64748B,
+                primary = 0xFF0369A1, secondary = 0xFF1D4ED8
             )
         ),
         AppThemeSpec(
@@ -562,10 +562,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "PLATINUM_MINIMAL",
-                bgStart = 0xFFF8FAFC, bgCenter = 0xFFF1F5F9, bgEnd = 0xFFE5E7EB,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF7FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x5594A3B8, borderSubtle = 0x2DCBD5E1,
-                primary = 0xFF334155, secondary = 0xFF2563EB
+                bgStart = 0xFFF7F9FC, bgCenter = 0xFFEFF3F8, bgEnd = 0xFFE6ECF3,
+                glassSurface = 0xF5EEF2F7, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5594A3B8, borderSubtle = 0x35CBD5E1,
+                primary = 0xFF334155, secondary = 0xFF1D4ED8
             )
         ),
         AppThemeSpec(
@@ -586,10 +586,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "COSMIC_NEBULA",
-                bgStart = 0xFFF3F0FF, bgCenter = 0xFFE5E0FF, bgEnd = 0xFFE0F2FE,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5F8F6FF, dialogBg = 0xFCFFFFFF,
-                border = 0x777C3AED, borderSubtle = 0x3D2563EB,
-                primary = 0xFF5B21B6, secondary = 0xFFDB2777
+                bgStart = 0xFFF6F4FE, bgCenter = 0xFFEDEAF9, bgEnd = 0xFFE5EEFB,
+                glassSurface = 0xF5EFEBF8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C5B21B6, borderSubtle = 0x381D4ED8,
+                primary = 0xFF5B21B6, secondary = 0xFFBE185D
             )
         ),
         AppThemeSpec(
@@ -611,11 +611,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "RETRO_NOIR",
-                bgStart = 0xFFF3EFE6, bgCenter = 0xFFE7E0D0, bgEnd = 0xFFDBD2BE,
-                glassSurface = 0xFAFBF8F1, glassCard = 0xF5F7F2E8, dialogBg = 0xFCFFFDF8,
-                border = 0x6692400E, borderSubtle = 0x3878716C,
+                bgStart = 0xFFF4F1E8, bgCenter = 0xFFEAE3D5, bgEnd = 0xFFE0D7C5,
+                glassSurface = 0xF5EFEAE0, glassCard = 0xFAFCF9F2, dialogBg = 0xFCFFFDF8,
+                border = 0x5C78350F, borderSubtle = 0x3878716C,
                 primary = 0xFF92400E, secondary = 0xFF44403C,
-                textPrimary = 0xFF1C1917, textSecondary = 0xFF44403C, textMuted = 0xFF78716C,
+                textPrimary = 0xFF1C1917, textSecondary = 0xFF44403C, textMuted = 0xFF6B6560,
                 effect = ThemeSurfaceEffect.RETRO_NOIR
             )
         ),
@@ -637,11 +637,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "WARM_EARTHY_TONES",
-                bgStart = 0xFFFAF3EB, bgCenter = 0xFFF4E6D8, bgEnd = 0xFFEBDDD0,
-                glassSurface = 0xFAFFFCF8, glassCard = 0xF5FFF9F2, dialogBg = 0xFCFFFFFF,
-                border = 0x70C0563B, borderSubtle = 0x3852796F,
-                primary = 0xFFB44C32, secondary = 0xFF3A6B5C,
-                textPrimary = 0xFF2A1C15, textSecondary = 0xFF5E4538, textMuted = 0xFF876F61
+                bgStart = 0xFFFAF5EE, bgCenter = 0xFFF3E9DE, bgEnd = 0xFFEBE0D4,
+                glassSurface = 0xF5F3EAE1, glassCard = 0xFAFFFCF8, dialogBg = 0xFCFFFFFF,
+                border = 0x5CB44C32, borderSubtle = 0x382E5C4E,
+                primary = 0xFFB44C32, secondary = 0xFF2E5C4E,
+                textPrimary = 0xFF2A1C15, textSecondary = 0xFF543D31, textMuted = 0xFF7A6355
             )
         ),
         AppThemeSpec(
@@ -661,9 +661,9 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "CYBER_METALLIC",
-                bgStart = 0xFFE7EFF5, bgCenter = 0xFFD9E6EE, bgEnd = 0xFFCCDAE4,
-                glassSurface = 0xF5F6FAFD, glassCard = 0xF0FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x770D9488, borderSubtle = 0x3D64748B,
+                bgStart = 0xFFECF2F6, bgCenter = 0xFFE1EAF0, bgEnd = 0xFFD6E2EA,
+                glassSurface = 0xF5EAEFF4, glassCard = 0xFAFCFDFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C0F766E, borderSubtle = 0x3864748B,
                 primary = 0xFF0F766E, secondary = 0xFF1D4ED8
             )
         ),
@@ -685,11 +685,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "DEEP_BURGUNDY",
-                bgStart = 0xFFFFF1F2, bgCenter = 0xFFFFE4E6, bgEnd = 0xFFFCE7EC,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FFF7F8, dialogBg = 0xFCFFFFFF,
-                border = 0x779F1239, borderSubtle = 0x3CF43F5E,
+                bgStart = 0xFFFDF5F6, bgCenter = 0xFFF6EAEC, bgEnd = 0xFFF0DFE3,
+                glassSurface = 0xF5F5EAEB, glassCard = 0xFAFFFAFB, dialogBg = 0xFCFFFFFF,
+                border = 0x5C881337, borderSubtle = 0x3CBE123C,
                 primary = 0xFF881337, secondary = 0xFFB45309,
-                textPrimary = 0xFF2F0814, textSecondary = 0xFF6B2136, textMuted = 0xFF945265
+                textPrimary = 0xFF2F0814, textSecondary = 0xFF5C1C2E, textMuted = 0xFF844658
             )
         ),
         AppThemeSpec(
@@ -711,9 +711,9 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "NEON_BLUEPRINT",
-                bgStart = 0xFFEDF6FF, bgCenter = 0xFFE0EEFF, bgEnd = 0xFFD4E6FC,
-                glassSurface = 0xF5F8FCFF, glassCard = 0xF0FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x800284C7, borderSubtle = 0x453B82F6,
+                bgStart = 0xFFF2F7FE, bgCenter = 0xFFE7F0FC, bgEnd = 0xFFDDE9FA,
+                glassSurface = 0xF5ECF2FA, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x660369A1, borderSubtle = 0x3D1D4ED8,
                 primary = 0xFF0369A1, secondary = 0xFF1D4ED8,
                 effect = ThemeSurfaceEffect.BLUEPRINT_GRID
             )
@@ -736,11 +736,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "SOFT_PASTELS",
-                bgStart = 0xFFFBF7FF, bgCenter = 0xFFF0FDF9, bgEnd = 0xFFFFF5F5,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF4FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x70A78BFA, borderSubtle = 0x405EEAD4,
-                primary = 0xFF7C3AED, secondary = 0xFF0D9488,
-                textPrimary = 0xFF1F1D36, textSecondary = 0xFF4B476B, textMuted = 0xFF777394
+                bgStart = 0xFFFAF7FD, bgCenter = 0xFFF1F9F6, bgEnd = 0xFFFBF3F4,
+                glassSurface = 0xF5F2F1F8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C6D28D9, borderSubtle = 0x380F766E,
+                primary = 0xFF6D28D9, secondary = 0xFF0F766E,
+                textPrimary = 0xFF1F1D36, textSecondary = 0xFF423E61, textMuted = 0xFF676385
             )
         ),
         AppThemeSpec(
@@ -761,10 +761,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "INDUSTRIAL_STEEL",
-                bgStart = 0xFFECEEF0, bgCenter = 0xFFE1E4E8, bgEnd = 0xFFD5D9DF,
-                glassSurface = 0xF7F9FAFB, glassCard = 0xF2FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x664B5563, borderSubtle = 0x35EA580C,
-                primary = 0xFFEA580C, secondary = 0xFF4B5563
+                bgStart = 0xFFEDF0F2, bgCenter = 0xFFE3E6EA, bgEnd = 0xFFD9DEE4,
+                glassSurface = 0xF5EAECEF, glassCard = 0xFAFCFDFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C4B5563, borderSubtle = 0x38C2410C,
+                primary = 0xFFC2410C, secondary = 0xFF374151
             )
         ),
         AppThemeSpec(
@@ -786,10 +786,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "HOLOGRAPHIC_HOLOGRAM",
-                bgStart = 0xFFF0FDFF, bgCenter = 0xFFF5F0FF, bgEnd = 0xFFFFF0F8,
-                glassSurface = 0xEDFFFFFF, glassCard = 0xE6FFFFFF, dialogBg = 0xFAFFFFFF,
-                border = 0x8006B6D4, borderSubtle = 0x45EC4899,
-                primary = 0xFF0891B2, secondary = 0xFFDB2777,
+                bgStart = 0xFFF3FAFC, bgCenter = 0xFFF4F1FC, bgEnd = 0xFFFCF2F7,
+                glassSurface = 0xF4F0F2FA, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C0369A1, borderSubtle = 0x38BE185D,
+                primary = 0xFF0369A1, secondary = 0xFFBE185D,
                 effect = ThemeSurfaceEffect.HOLOGRAPHIC_PRISM
             )
         ),
@@ -811,9 +811,9 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "OBSIDIAN_BLACK",
-                bgStart = 0xFFF4F4F5, bgCenter = 0xFFE4E4E7, bgEnd = 0xFFD4D4D8,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x70EA580C, borderSubtle = 0x3552525B,
+                bgStart = 0xFFF4F4F6, bgCenter = 0xFFE8E8EC, bgEnd = 0xFFDCDCE2,
+                glassSurface = 0xF5ECECF0, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5CC2410C, borderSubtle = 0x3552525B,
                 primary = 0xFFC2410C, secondary = 0xFF27272A
             )
         ),
@@ -834,10 +834,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "DUAL_TONE_CONTRAST",
-                bgStart = 0xFFF8FAFC, bgCenter = 0xFFEFF6FF, bgEnd = 0xFFFFF1F2,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF7FFFFFF, dialogBg = 0xFCFFFFFF,
-                border = 0x771D4ED8, borderSubtle = 0x45E11D48,
-                primary = 0xFF1D4ED8, secondary = 0xFFE11D48
+                bgStart = 0xFFF6F8FC, bgCenter = 0xFFEEF3FB, bgEnd = 0xFFFAEEF0,
+                glassSurface = 0xF5EFF2F8, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x661D4ED8, borderSubtle = 0x3CBE123C,
+                primary = 0xFF1D4ED8, secondary = 0xFFBE123C
             )
         ),
         AppThemeSpec(
@@ -858,10 +858,10 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "BIO_LUMINESCENT",
-                bgStart = 0xFFECFEFF, bgCenter = 0xFFD9F9FA, bgEnd = 0xFFD1FAE5,
-                glassSurface = 0xFAFFFFFF, glassCard = 0xF5F4FFFE, dialogBg = 0xFCFFFFFF,
-                border = 0x770D9488, borderSubtle = 0x400284C7,
-                primary = 0xFF0F766E, secondary = 0xFF0284C7
+                bgStart = 0xFFF2FBFC, bgCenter = 0xFFE7F6F5, bgEnd = 0xFFDEF1EC,
+                glassSurface = 0xF5EBF5F3, glassCard = 0xFAFFFFFF, dialogBg = 0xFCFFFFFF,
+                border = 0x5C0F766E, borderSubtle = 0x380369A1,
+                primary = 0xFF0F766E, secondary = 0xFF0369A1
             )
         ),
         AppThemeSpec(
@@ -882,11 +882,11 @@ object ThemeEngineCatalog {
             ),
             lightColors = lightPalette(
                 id = "MODERN_SWISS",
-                bgStart = 0xFFFFFFFF, bgCenter = 0xFFF8F8F8, bgEnd = 0xFFF1F1F1,
-                glassSurface = 0xFFFFFFFF, glassCard = 0xFFFFFFFF, dialogBg = 0xFFFFFFFF,
-                border = 0x77DC2626, borderSubtle = 0x3318181B,
-                primary = 0xFFDC2626, secondary = 0xFF111111,
-                textPrimary = 0xFF111111, textSecondary = 0xFF404040, textMuted = 0xFF737373
+                bgStart = 0xFFFAF9F7, bgCenter = 0xFFF2F1EE, bgEnd = 0xFFEAE8E3,
+                glassSurface = 0xF5F0EFEA, glassCard = 0xFFFFFFFF, dialogBg = 0xFFFFFFFF,
+                border = 0x5CBE123C, borderSubtle = 0x3318181B,
+                primary = 0xFFBE123C, secondary = 0xFF111111,
+                textPrimary = 0xFF111111, textSecondary = 0xFF333333, textMuted = 0xFF666666
             )
         )
     )

@@ -80,10 +80,9 @@ import androidx.core.graphics.drawable.toBitmap
 import com.example.data.VaultAppMotif
 import com.example.data.VaultAppPreset
 import com.example.data.VaultAppPresets
-import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -851,8 +850,8 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(AmberNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
-                            .border(1.dp, AmberNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveAmber.copy(alpha = 0.14f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable {
                                 onPinToggle()
                                 onDismiss()
@@ -864,7 +863,7 @@ fun VaultHoldActionDialog(
                         Icon(
                             imageVector = if (isPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -919,8 +918,8 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveRose.copy(alpha = 0.14f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveRose.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable { confirmingDelete = true }
                             .padding(horizontal = 14.dp, vertical = 13.dp)
                             .testTag("hold_action_delete"),
@@ -929,13 +928,13 @@ fun VaultHoldActionDialog(
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = null,
-                            tint = RoseNeon,
+                            tint = colors.adaptiveRose,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = if (isArabic) "حذف الحساب نهائياً" else "Delete Account",
-                            color = RoseNeon,
+                            color = colors.adaptiveRose,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -945,8 +944,8 @@ fun VaultHoldActionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(RoseNeon.copy(alpha = 0.12f).solidOver(colors.glassSurface))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                            .background(colors.adaptiveRose.copy(alpha = 0.12f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveRose.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                             .padding(14.dp)
                     ) {
                         Text(
@@ -970,8 +969,8 @@ fun VaultHoldActionDialog(
                             )
                             GlassButton(
                                 text = if (isArabic) "تأكيد الحذف" else "Delete",
-                                containerColor = RoseNeon,
-                                contentColor = Color.White,
+                                containerColor = colors.adaptiveRose,
+                                contentColor = colors.adaptiveRose.contrastInk(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("hold_action_confirm_delete"),

@@ -609,11 +609,11 @@ fun LiquidGlassSurface(
                     }
                     val rimBorderBrush = Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.00f to Color.White.copy(alpha = ((if (isDarkTint) 0.64f else 0.85f) * safeSpecular).coerceIn(0f, 0.94f)),
-                            0.22f to Color.White.copy(alpha = ((if (isDarkTint) 0.28f else 0.45f) * safeSpecular).coerceIn(0f, 0.65f)),
-                            0.55f to trailingRimBase.copy(alpha = (0.10f * safeSpecular).coerceIn(0f, 0.32f)),
-                            0.82f to trailingRimBase.copy(alpha = (0.18f * safeSpecular).coerceIn(0f, 0.48f)),
-                            1.00f to trailingRimBase.copy(alpha = (0.34f * safeSpecular).coerceIn(0f, 0.65f))
+                            0.00f to Color.White.copy(alpha = ((if (isDarkTint) 0.64f else 0.90f) * safeSpecular).coerceIn(0f, 0.94f)),
+                            0.22f to Color.White.copy(alpha = ((if (isDarkTint) 0.28f else 0.55f) * safeSpecular).coerceIn(0f, 0.68f)),
+                            0.55f to trailingRimBase.copy(alpha = ((if (isDarkTint) 0.10f else 0.26f) * safeSpecular).coerceIn(0f, 0.42f)),
+                            0.82f to trailingRimBase.copy(alpha = ((if (isDarkTint) 0.18f else 0.36f) * safeSpecular).coerceIn(0f, 0.52f)),
+                            1.00f to trailingRimBase.copy(alpha = ((if (isDarkTint) 0.34f else 0.50f) * safeSpecular).coerceIn(0f, 0.68f))
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width, size.height)
@@ -622,9 +622,9 @@ fun LiquidGlassSurface(
                     // Inner recessed refractive highlight ring
                     val innerBevelBrush = Brush.linearGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = ((if (isDarkTint) 0.22f else 0.38f) * safeSpecular).coerceIn(0f, 0.50f)),
+                            Color.White.copy(alpha = ((if (isDarkTint) 0.22f else 0.46f) * safeSpecular).coerceIn(0f, 0.58f)),
                             Color.Transparent,
-                            Color.Black.copy(alpha = if (isDarkTint) 0.22f else 0.05f)
+                            Color(0xFF0F172A).copy(alpha = if (isDarkTint) 0.22f else 0.08f)
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width * 0.65f, size.height)

@@ -72,10 +72,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 
 @Composable
@@ -181,7 +180,7 @@ fun EditVisaCardDialog(
                                         "REDOTPAY" -> Color(0xFFE11D48).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
                                         "BYBIT" -> Color(0xFFF7A600).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
                                         "BINANCE" -> Color(0xFFF0B90B).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
-                                        else -> CyanNeon.copy(alpha = 0.20f).solidOver(colors.dialogBackground)
+                                        else -> colors.adaptiveCyan.copy(alpha = 0.20f).solidOver(colors.dialogBackground)
                                     }
                                 ),
                             contentAlignment = Alignment.Center
@@ -191,9 +190,9 @@ fun EditVisaCardDialog(
                                 contentDescription = null,
                                 tint = when (selectedProvider) {
                                     "REDOTPAY" -> Color(0xFFFB7185)
-                                    "BYBIT" -> Color(0xFFF7A600)
-                                    "BINANCE" -> Color(0xFFF0B90B)
-                                    else -> CyanNeon
+                                    "BYBIT" -> Color(0xFFD97706)
+                                    "BINANCE" -> Color(0xFFCA8A04)
+                                    else -> colors.adaptiveCyan
                                 },
                                 modifier = Modifier.size(20.dp)
                             )
@@ -232,7 +231,7 @@ fun EditVisaCardDialog(
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = if (isArabic) "حذف البطاقة الثالثة" else "Remove third card",
-                                tint = RoseNeon
+                                tint = colors.adaptiveRose
                             )
                         }
                     }
@@ -296,7 +295,7 @@ fun EditVisaCardDialog(
                         )
                         ProviderChoicePill(
                             title = if (isArabic) "افتراضي" else "Default",
-                            accent = CyanNeon,
+                            accent = colors.adaptiveCyan,
                             isSelected = selectedProvider == "DEFAULT",
                             onClick = { selectedProvider = "DEFAULT" },
                             modifier = Modifier
@@ -409,16 +408,17 @@ fun EditVisaCardDialog(
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
                     )
+                    val saveBg = when (selectedProvider) {
+                        "REDOTPAY" -> Color(0xFFE11D48)
+                        "BYBIT" -> Color(0xFFF7A600)
+                        "BINANCE" -> Color(0xFFF0B90B)
+                        else -> colors.adaptiveCyan
+                    }
                     GlassButton(
                         text = strings.save,
                         enabled = canSave,
-                        containerColor = when (selectedProvider) {
-                            "REDOTPAY" -> Color(0xFFE11D48)
-                            "BYBIT" -> Color(0xFFF7A600)
-                            "BINANCE" -> Color(0xFFF0B90B)
-                            else -> CyanNeon
-                        },
-                        contentColor = if (selectedProvider == "REDOTPAY") Color.White else Color(0xFF0B0E14),
+                        containerColor = saveBg,
+                        contentColor = saveBg.contrastInk(),
                         modifier = Modifier
                             .weight(1.25f)
                             .testTag("save_visa_card_button"),
@@ -757,7 +757,7 @@ private fun VisaDialogFieldBox(
     testTag: String
 ) {
     val colors = LiquidGlassTheme.colors
-    val borderColor = if (isError) RoseNeon else colors.glassBorderSubtle
+    val borderColor = if (isError) colors.adaptiveRose else colors.glassBorderSubtle
 
     Column(
         modifier = Modifier
@@ -771,13 +771,13 @@ private fun VisaDialogFieldBox(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isError) RoseNeon else CyanNeon,
+                tint = if (isError) colors.adaptiveRose else colors.adaptiveCyan,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = label,
-                color = if (isError) RoseNeon else colors.textSecondary,
+                color = if (isError) colors.adaptiveRose else colors.textSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -811,7 +811,7 @@ private fun VisaDialogFieldBox(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag(testTag),
-                    cursorBrush = SolidColor(CyanNeon)
+                    cursorBrush = SolidColor(colors.adaptiveCyan)
                 )
             }
         }
@@ -819,7 +819,7 @@ private fun VisaDialogFieldBox(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = helperText,
-                color = RoseNeon,
+                color = colors.adaptiveRose,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium
             )

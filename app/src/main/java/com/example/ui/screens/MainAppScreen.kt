@@ -155,17 +155,14 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.EnglishStrings
 import com.example.ui.i18n.LocalStrings
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalBreathingGlowEnabled
 import com.example.ui.theme.LocalModalBlurController
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
+import com.example.ui.theme.contrastInk
 import com.example.viewmodel.AuthTransitionState
 import com.example.viewmodel.VaultixViewModel
 import kotlinx.coroutines.launch
@@ -902,7 +899,7 @@ private fun AuthenticatedVaultContent(
                                                 frameless = true,
                                                 floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute,
                                                 solidOpaqueBackground = isInOpaqueSettingsRoute,
-                                                forceLightForeground = isDemoRoute
+                                                forceLightForeground = isDemoRoute && colors.isDark
                                             )
                                             }
                                         }
@@ -1916,7 +1913,7 @@ fun MainTopAppBar(
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(bounded = false, radius = 24.dp, color = CyanNeon),
+                                    indication = ripple(bounded = false, radius = 24.dp, color = colors.adaptiveCyan),
                                     role = Role.Button,
                                     onClickLabel = editDesc,
                                     onClick = onContextualEdit
@@ -1928,10 +1925,10 @@ fun MainTopAppBar(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(CyanNeon.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
+                                    .background(colors.adaptiveCyan.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
                                     .border(
                                         width = 1.dp,
-                                        color = CyanNeon.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                                        color = colors.adaptiveCyan.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
                                         shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -1939,7 +1936,7 @@ fun MainTopAppBar(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = editDesc,
-                                    tint = if (colors.isDark) CyanNeon else colors.primaryNeon,
+                                    tint = if (colors.isDark) colors.adaptiveCyan else colors.primaryNeon,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1952,7 +1949,7 @@ fun MainTopAppBar(
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(bounded = false, radius = 24.dp, color = RoseNeon),
+                                    indication = ripple(bounded = false, radius = 24.dp, color = colors.adaptiveRose),
                                     role = Role.Button,
                                     onClickLabel = deleteDesc,
                                     onClick = onContextualDelete
@@ -1964,10 +1961,10 @@ fun MainTopAppBar(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(RoseNeon.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
+                                    .background(colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.18f else 0.14f))
                                     .border(
                                         width = 1.dp,
-                                        color = RoseNeon.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                                        color = colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
                                         shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -1975,7 +1972,7 @@ fun MainTopAppBar(
                                 Icon(
                                     imageVector = Icons.Default.DeleteOutline,
                                     contentDescription = deleteDesc,
-                                    tint = RoseNeon,
+                                    tint = colors.adaptiveRose,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -2135,7 +2132,7 @@ fun MainTopAppBar(
                     .testTag("main_top_liquid_glass_bar"),
                 cornerRadius = barCorner,
                 blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
-                tintColor = colors.bgStart,
+                tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
                 tintAlpha = barTintAlpha,
                 specularStrength = if (optics.enabled) {
                     if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.78f)
@@ -2228,7 +2225,7 @@ private fun ContextualVaultItemDeleteDialog(
                         .testTag("contextual_vault_delete_dialog"),
                     shape = RoundedCornerShape(24.dp),
                     backgroundColor = colors.dialogBackground,
-                    borderColor = RoseNeon.copy(alpha = 0.55f)
+                    borderColor = colors.adaptiveRose.copy(alpha = 0.55f)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(
@@ -2286,8 +2283,8 @@ private fun ContextualVaultItemDeleteDialog(
                             )
                             GlassButton(
                                 text = if (isArabic) "تأكيد الحذف" else "Delete",
-                                containerColor = RoseNeon,
-                                contentColor = Color.White,
+                                containerColor = colors.adaptiveRose,
+                                contentColor = colors.adaptiveRose.contrastInk(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("contextual_delete_confirm_button"),
@@ -2350,7 +2347,7 @@ private fun ScreenshotShieldTopButton(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = false, radius = 24.dp, color = CyanNeon),
+                indication = ripple(bounded = false, radius = 24.dp, color = colors.adaptiveCyan),
                 onClick = onClick
             )
             .testTag("cards_hub_shield_top_button"),
@@ -2361,17 +2358,20 @@ private fun ScreenshotShieldTopButton(
             val h = size.height
             val cx = w / 2f
             val cy = h / 2f
+            val haloCyan = colors.adaptiveCyan
+            val haloEmerald = colors.adaptiveEmerald
+            val haloIndigo = colors.adaptiveIndigo
 
             // 1. Multi-layered glowing lights behind the shield (NO outer box or container)
             if (isProtected) {
-                val glowAlpha = if (colors.isDark) 1f else 0.78f
+                val glowAlpha = if (colors.isDark) 1f else 0.56f
                 // Wide soft cosmic halo radiating behind the shield
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            CyanNeon.copy(alpha = 0.58f * pulse * glowAlpha),
-                            EmeraldNeon.copy(alpha = 0.34f * pulse * glowAlpha),
-                            Color(0xFF6366F1).copy(alpha = 0.22f * pulse * glowAlpha),
+                            haloCyan.copy(alpha = 0.58f * pulse * glowAlpha),
+                            haloEmerald.copy(alpha = 0.34f * pulse * glowAlpha),
+                            haloIndigo.copy(alpha = 0.22f * pulse * glowAlpha),
                             Color.Transparent
                         ),
                         center = Offset(cx, cy),
@@ -2386,7 +2386,7 @@ private fun ScreenshotShieldTopButton(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                EmeraldNeon.copy(alpha = 0.62f * pulse * glowAlpha),
+                                haloEmerald.copy(alpha = 0.62f * pulse * glowAlpha),
                                 Color.Transparent
                             ),
                             center = Offset(cx - w * 0.24f, cy - h * 0.14f),
@@ -2398,7 +2398,7 @@ private fun ScreenshotShieldTopButton(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF818CF8).copy(alpha = 0.56f * pulse * glowAlpha),
+                                haloIndigo.copy(alpha = 0.56f * pulse * glowAlpha),
                                 Color.Transparent
                             ),
                             center = Offset(cx + w * 0.24f, cy + h * 0.16f),
@@ -2444,11 +2444,11 @@ private fun ScreenshotShieldTopButton(
                 drawPath(
                     path = shieldPath,
                     brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF34D399),
-                            CyanNeon,
-                            Color(0xFF6366F1)
-                        ),
+                        colors = if (colors.isDark) {
+                            listOf(Color(0xFF34D399), haloCyan, Color(0xFF6366F1))
+                        } else {
+                            listOf(haloEmerald, haloCyan, haloIndigo)
+                        },
                         start = Offset(w * 0.15f, h * 0.10f),
                         end = Offset(w * 0.85f, h * 0.92f)
                     )
@@ -2471,8 +2471,8 @@ private fun ScreenshotShieldTopButton(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.95f),
-                            CyanNeon,
-                            EmeraldNeon
+                            haloCyan,
+                            haloEmerald
                         )
                     ),
                     style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round)
@@ -2486,7 +2486,7 @@ private fun ScreenshotShieldTopButton(
                 }
                 drawPath(
                     path = checkPath,
-                    color = Color(0xFF04202C),
+                    color = Color(0xFF0A1628).copy(alpha = if (colors.isDark) 1f else 0.45f),
                     style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 drawPath(
@@ -2585,11 +2585,14 @@ private fun LuxuriousUpdateArrowButton(
         else -> if (isArabic) "تحديث جديد متاح" else "New update available"
     }
 
-    val goldAccent = Color(0xFFFBBF24)
+    val goldAccent = if (colors.isDark) Color(0xFFFBBF24) else colors.adaptiveAmber
+    val cyanAccent = colors.adaptiveCyan
+    val emeraldAccent = colors.adaptiveEmerald
+    val amberAccent = colors.adaptiveAmber
     val primaryGlow = when {
-        isReady -> EmeraldNeon
-        isRetrying -> AmberNeon
-        else -> CyanNeon
+        isReady -> emeraldAccent
+        isRetrying -> amberAccent
+        else -> cyanAccent
     }
 
     Box(
@@ -2673,7 +2676,7 @@ private fun LuxuriousUpdateArrowButton(
                 if (hasPct) {
                     drawArc(
                         brush = Brush.sweepGradient(
-                            colors = listOf(CyanNeon, EmeraldNeon, goldAccent, CyanNeon)
+                            colors = listOf(cyanAccent, emeraldAccent, goldAccent, cyanAccent)
                         ),
                         startAngle = -90f,
                         sweepAngle = (animatedProgress * 360f).coerceAtLeast(24f),
@@ -2686,7 +2689,7 @@ private fun LuxuriousUpdateArrowButton(
                     rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
                         drawArc(
                             brush = Brush.sweepGradient(
-                                colors = listOf(Color.Transparent, CyanNeon, goldAccent, Color.Transparent)
+                                colors = listOf(Color.Transparent, cyanAccent, goldAccent, Color.Transparent)
                             ),
                             startAngle = -90f,
                             sweepAngle = 210f,
@@ -2701,7 +2704,7 @@ private fun LuxuriousUpdateArrowButton(
                 rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
                     drawArc(
                         brush = Brush.sweepGradient(
-                            colors = listOf(EmeraldNeon, goldAccent, CyanNeon, EmeraldNeon)
+                            colors = listOf(emeraldAccent, goldAccent, cyanAccent, emeraldAccent)
                         ),
                         startAngle = 0f,
                         sweepAngle = 360f,
@@ -2715,7 +2718,7 @@ private fun LuxuriousUpdateArrowButton(
                 rotate(degrees = orbitAngle, pivot = Offset(cx, cy)) {
                     drawArc(
                         brush = Brush.sweepGradient(
-                            colors = listOf(Color.Transparent, AmberNeon, goldAccent, Color.Transparent)
+                            colors = listOf(Color.Transparent, amberAccent, goldAccent, Color.Transparent)
                         ),
                         startAngle = -90f,
                         sweepAngle = 190f,
@@ -2730,9 +2733,9 @@ private fun LuxuriousUpdateArrowButton(
             // 4. Crisp luxury downward arrow + glowing base dock tray
             val dy = arrowGlide * h * (if (isDownloading) 0.055f else 0.035f)
             val arrowColor = when {
-                isReady -> if (colors.isDark) EmeraldNeon else Color(0xFF059669)
-                isRetrying -> if (colors.isDark) AmberNeon else Color(0xFFD97706)
-                else -> if (colors.isDark) CyanNeon else Color(0xFF0284C7)
+                isReady -> emeraldAccent
+                isRetrying -> amberAccent
+                else -> cyanAccent
             }
             val arrowHighlight = if (colors.isDark) Color.White else arrowColor
 
@@ -2799,7 +2802,7 @@ private fun LuxuriousUpdateArrowButton(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White, goldAccent, EmeraldNeon),
+                        colors = listOf(Color.White, goldAccent, emeraldAccent),
                         center = dotCenter,
                         radius = 3.2.dp.toPx()
                     ),
@@ -2863,7 +2866,7 @@ fun LiquidGlassBottomBar(
                     .fillMaxWidth(),
                 cornerRadius = dockCorner,
                 blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
-                tintColor = colors.bgStart,
+                tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
                 tintAlpha = dockTintAlpha,
                 specularStrength = if (optics.enabled) {
                     if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
@@ -2889,10 +2892,10 @@ fun LiquidGlassBottomBar(
                     items.forEach { item ->
                         val isSelected = currentRoute == item.route
                         val activeColor = when (item.route) {
-                            "income" -> EmeraldNeon
-                            "expenses" -> RoseNeon
-                            "debts" -> AmberNeon
-                            "baridimob_sync" -> Color(0xFF818CF8)
+                            "income" -> colors.adaptiveEmerald
+                            "expenses" -> colors.adaptiveRose
+                            "debts" -> colors.adaptiveAmber
+                            "baridimob_sync" -> colors.adaptiveIndigo
                             else -> colors.primaryNeon
                         }
                         val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
@@ -2923,7 +2926,7 @@ fun LiquidGlassBottomBar(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(RoseNeon)
+                                            .background(colors.adaptiveRose)
                                     )
                                 }
                             }
@@ -2970,10 +2973,10 @@ fun LiquidGlassBottomBar(
                     items.forEach { item ->
                         val isSelected = currentRoute == item.route
                         val activeColor = when (item.route) {
-                            "income" -> EmeraldNeon
-                            "expenses" -> RoseNeon
-                            "debts" -> AmberNeon
-                            "baridimob_sync" -> Color(0xFF818CF8)
+                            "income" -> colors.adaptiveEmerald
+                            "expenses" -> colors.adaptiveRose
+                            "debts" -> colors.adaptiveAmber
+                            "baridimob_sync" -> colors.adaptiveIndigo
                             else -> colors.primaryNeon
                         }
                         val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
@@ -3004,7 +3007,7 @@ fun LiquidGlassBottomBar(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(RoseNeon)
+                                            .background(colors.adaptiveRose)
                                     )
                                 }
                             }
@@ -3071,10 +3074,10 @@ fun HubBottomBar(
             items.forEach { item ->
                 val isSelected = currentRoute == item.route
                 val activeColor = when (item.route) {
-                    "keys" -> AmberNeon
-                    "ccps" -> EmeraldNeon
-                    "square" -> AmberNeon
-                    else -> CyanNeon
+                    "keys" -> colors.adaptiveAmber
+                    "ccps" -> colors.adaptiveEmerald
+                    "square" -> colors.adaptiveAmber
+                    else -> colors.adaptiveCyan
                 }
                 val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
 
@@ -3128,7 +3131,7 @@ fun HubBottomBar(
                     .testTag("hub_bottom_banner"),
                 cornerRadius = dockCorner,
                 blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
-                tintColor = colors.bgStart,
+                tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
                 tintAlpha = dockTintAlpha,
                 specularStrength = if (optics.enabled) {
                     if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
@@ -3279,13 +3282,13 @@ fun LiquidGlassNavigationRail(
                 items.forEach { item ->
                     val isSelected = currentRoute == item.route
                     val activeColor = when (item.route) {
-                        "income" -> EmeraldNeon
-                        "expenses" -> RoseNeon
-                        "debts" -> AmberNeon
-                        "baridimob_sync" -> Color(0xFF818CF8)
-                        "keys" -> AmberNeon
-                        "ccps" -> EmeraldNeon
-                        "square" -> AmberNeon
+                        "income" -> colors.adaptiveEmerald
+                        "expenses" -> colors.adaptiveRose
+                        "debts" -> colors.adaptiveAmber
+                        "baridimob_sync" -> colors.adaptiveIndigo
+                        "keys" -> colors.adaptiveAmber
+                        "ccps" -> colors.adaptiveEmerald
+                        "square" -> colors.adaptiveAmber
                         else -> colors.primaryNeon
                     }
                     val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
@@ -3312,7 +3315,7 @@ fun LiquidGlassNavigationRail(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(RoseNeon)
+                                        .background(colors.adaptiveRose)
                                 )
                             }
                         }

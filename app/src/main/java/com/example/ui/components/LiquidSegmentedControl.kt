@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.AppStrings
+import com.example.ui.theme.CyanLight
+import com.example.ui.theme.EmeraldLight
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.solidOver
 
@@ -80,15 +82,15 @@ fun LiquidThemeSegmentedControl(
     )
 
     // Flat, clean track colors (no thick glass borders, 100% opaque)
-    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
-    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFE2E8F0)
+    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFE7EDF6)
+    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFCBD5E1)
 
     // Clean, modern floating pill (solid, refined, flat)
     val pillBgColor = if (isDark) Color(0xFF1E293B) else Color.White
     val pillBorderColor = if (isDark) {
         Color(0xFF475569).copy(alpha = 0.6f).solidOver(pillBgColor)
     } else {
-        Color(0xFFCBD5E1).copy(alpha = 0.5f).solidOver(pillBgColor)
+        Color(0xFF94A3B8).copy(alpha = 0.45f).solidOver(pillBgColor)
     }
 
     BoxWithConstraints(
@@ -164,9 +166,9 @@ private fun ThemeSegmentOption(
     onClick: () -> Unit
 ) {
     val selectedTextColor = if (isDarkTheme) Color.White else Color(0xFF0F172A)
-    val unselectedTextColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val selectedIconColor = if (isDarkTheme) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val unselectedIconColor = if (isDarkTheme) Color(0xFF64748B) else Color(0xFF94A3B8)
+    val unselectedTextColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
+    val selectedIconColor = if (isDarkTheme) Color(0xFF38BDF8) else CyanLight
+    val unselectedIconColor = if (isDarkTheme) Color(0xFF64748B) else Color(0xFF64748B)
 
     val textColor by animateColorAsState(
         targetValue = if (isSelected) selectedTextColor else unselectedTextColor,
@@ -236,15 +238,15 @@ fun LiquidLanguageSegmentedControl(
     )
 
     // Flat, clean track colors (no thick glass borders, 100% opaque)
-    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFF1F5F9)
-    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFE2E8F0)
+    val trackBgColor = if (isDark) Color(0xFF0F172A) else Color(0xFFE7EDF6)
+    val trackBorderColor = if (isDark) Color(0xFF334155).copy(alpha = 0.5f).solidOver(trackBgColor) else Color(0xFFCBD5E1)
 
     // Clean, modern floating pill (solid, refined, flat)
     val pillBgColor = if (isDark) Color(0xFF1E293B) else Color.White
     val pillBorderColor = if (isDark) {
         Color(0xFF475569).copy(alpha = 0.6f).solidOver(pillBgColor)
     } else {
-        Color(0xFFCBD5E1).copy(alpha = 0.5f).solidOver(pillBgColor)
+        Color(0xFF94A3B8).copy(alpha = 0.45f).solidOver(pillBgColor)
     }
 
     BoxWithConstraints(
@@ -307,7 +309,7 @@ private fun LanguageSegmentOption(
     onClick: () -> Unit
 ) {
     val selectedTextColor = if (isDarkTheme) Color.White else Color(0xFF0F172A)
-    val unselectedTextColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val unselectedTextColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
 
     val textColor by animateColorAsState(
         targetValue = if (isSelected) selectedTextColor else unselectedTextColor,
@@ -320,7 +322,7 @@ private fun LanguageSegmentOption(
             .clip(RoundedCornerShape(9.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color(0xFF10B981).copy(alpha = 0.2f)),
+                indication = ripple(color = (if (isDarkTheme) Color(0xFF10B981) else EmeraldLight).copy(alpha = 0.2f)),
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

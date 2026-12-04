@@ -45,16 +45,8 @@ fun VaultixTheme(
         )
     }
 
-    val onPrimaryColor = if (glassColors.primaryNeon.luminance() > 0.42f) {
-        Color(0xFF0A1220)
-    } else {
-        Color.White
-    }
-    val onSecondaryColor = if (glassColors.secondaryNeon.luminance() > 0.42f) {
-        Color(0xFF0A1220)
-    } else {
-        Color.White
-    }
+    val onPrimaryColor = glassColors.primaryNeon.contrastInk()
+    val onSecondaryColor = glassColors.secondaryNeon.contrastInk()
 
     val materialColors = if (darkTheme) {
         darkColorScheme(

@@ -85,11 +85,9 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import com.example.viewmodel.BackupRestoreOutcome
 import kotlinx.coroutines.Dispatchers
@@ -444,7 +442,7 @@ fun BackupRestoreDialog(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (lastBackupTimestamp > 0) EmeraldNeon else colors.textMuted)
+                            .background(if (lastBackupTimestamp > 0) colors.adaptiveEmerald else colors.textMuted)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -476,11 +474,11 @@ fun BackupRestoreDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(
-                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.08f).solidOver(innerBase) else colors.glassCard
+                            if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.08f).solidOver(innerBase) else colors.glassCard
                         )
                         .border(
                             1.dp,
-                            if (encryptBackupWithPassword) EmeraldNeon.copy(alpha = 0.45f).solidOver(innerBase) else colors.glassBorderSubtle,
+                            if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(innerBase) else colors.glassBorderSubtle,
                             RoundedCornerShape(16.dp)
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -494,7 +492,7 @@ fun BackupRestoreDialog(
                         Icon(
                             imageVector = Icons.Default.EnhancedEncryption,
                             contentDescription = null,
-                            tint = if (encryptBackupWithPassword) EmeraldNeon else colors.textMuted,
+                            tint = if (encryptBackupWithPassword) colors.adaptiveEmerald else colors.textMuted,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -520,10 +518,10 @@ fun BackupRestoreDialog(
                             onCheckedChange = { encryptBackupWithPassword = it },
                             modifier = Modifier.testTag("encrypt_backup_switch"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = EmeraldNeon,
-                                checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f),
+                                checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
                                 uncheckedThumbColor = colors.textMuted,
-                                uncheckedTrackColor = colors.glassCard
+                                uncheckedTrackColor = colors.glassSurface
                             )
                         )
                     }
@@ -557,7 +555,7 @@ fun BackupRestoreDialog(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = colors.textPrimary,
                                 unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = EmeraldNeon,
+                                focusedBorderColor = colors.adaptiveEmerald,
                                 unfocusedBorderColor = colors.glassBorderSubtle
                             )
                         )
@@ -571,7 +569,7 @@ fun BackupRestoreDialog(
                     text = strings.backupToDrive,
                     icon = Icons.Default.CloudUpload,
                     containerColor = colors.primaryNeon,
-                    contentColor = if (colors.isDark) Color(0xFF0F172A) else Color.White,
+                    contentColor = colors.primaryNeon.contrastInk(),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isLoading,
                     onClick = { executeVerifiedExport(shareMode = false) }
@@ -674,7 +672,7 @@ fun BackupRestoreDialog(
                                 text = if (isArabic) "رفع مشفّر" else "Upload E2EE",
                                 icon = Icons.Default.CloudUpload,
                                 containerColor = colors.primaryNeon,
-                                contentColor = if (colors.isDark) Color(0xFF0F172A) else Color.White,
+                                contentColor = colors.primaryNeon.contrastInk(),
                                 modifier = Modifier.weight(1f),
                                 enabled = !isLoading && cloudPassphrase.length >= 6,
                                 onClick = {
@@ -738,15 +736,15 @@ fun BackupRestoreDialog(
                             .fillMaxWidth()
                             .padding(top = 12.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(AmberNeon.copy(alpha = 0.09f).solidOver(innerBase))
-                            .border(1.dp, AmberNeon.copy(alpha = 0.45f).solidOver(innerBase), RoundedCornerShape(16.dp))
+                            .background(colors.adaptiveAmber.copy(alpha = 0.09f).solidOver(innerBase))
+                            .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.45f).solidOver(innerBase), RoundedCornerShape(16.dp))
                             .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Lock,
                                 contentDescription = null,
-                                tint = AmberNeon,
+                                tint = colors.adaptiveAmber,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -785,7 +783,7 @@ fun BackupRestoreDialog(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = colors.textPrimary,
                                 unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = AmberNeon,
+                                focusedBorderColor = colors.adaptiveAmber,
                                 unfocusedBorderColor = colors.glassBorderSubtle
                             )
                         )
@@ -793,8 +791,8 @@ fun BackupRestoreDialog(
                         GlassButton(
                             text = if (isArabic) "فك التشفير والاستعادة" else "Decrypt & Restore",
                             icon = Icons.Default.LockOpen,
-                            containerColor = AmberNeon,
-                            contentColor = Color(0xFF0F172A),
+                            containerColor = colors.adaptiveAmber,
+                            contentColor = colors.adaptiveAmber.contrastInk(),
                             enabled = restorePassphrase.isNotBlank() && !isLoading,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
@@ -863,13 +861,13 @@ fun BackupRestoreDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isErrorMessage) RoseNeon.copy(alpha = 0.12f).solidOver(innerBase)
-                                else EmeraldNeon.copy(alpha = 0.12f).solidOver(innerBase)
+                                if (isErrorMessage) colors.adaptiveRose.copy(alpha = 0.12f).solidOver(innerBase)
+                                else colors.adaptiveEmerald.copy(alpha = 0.12f).solidOver(innerBase)
                             )
                             .border(
                                 1.dp,
-                                if (isErrorMessage) RoseNeon.copy(alpha = 0.35f).solidOver(innerBase)
-                                else EmeraldNeon.copy(alpha = 0.35f).solidOver(innerBase),
+                                if (isErrorMessage) colors.adaptiveRose.copy(alpha = 0.35f).solidOver(innerBase)
+                                else colors.adaptiveEmerald.copy(alpha = 0.35f).solidOver(innerBase),
                                 RoundedCornerShape(12.dp)
                             )
                             .padding(12.dp),
@@ -878,13 +876,13 @@ fun BackupRestoreDialog(
                         Icon(
                             imageVector = if (isErrorMessage) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = if (isErrorMessage) RoseNeon else EmeraldNeon,
+                            tint = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = statusMessage!!,
-                            color = if (isErrorMessage) RoseNeon else EmeraldNeon,
+                            color = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -959,7 +957,7 @@ fun BackupRestoreDialog(
                             text = strings.restoreBackup,
                             icon = Icons.Default.FileDownload,
                             containerColor = colors.primaryNeon,
-                            contentColor = if (colors.isDark) Color(0xFF0F172A) else Color.White,
+                            contentColor = colors.primaryNeon.contrastInk(),
                             enabled = manualJsonText.isNotBlank() && !isLoading,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { handleRestoreInput(manualJsonText) }

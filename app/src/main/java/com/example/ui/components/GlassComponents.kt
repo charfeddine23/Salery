@@ -66,6 +66,7 @@ import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.NeuDarkHighlight
 import com.example.ui.theme.ThemeSurfaceEffect
 import com.example.ui.theme.breathingGlow
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.neumorphicDepth
 import com.example.ui.theme.resolveCornerRadiusOverride
 import com.example.ui.theme.solidOver
@@ -279,8 +280,8 @@ fun GlassBackground(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.25f else 0.20f) else 0.14f) * amoledFactor),
-                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) 0.08f else 0.05f) * amoledFactor),
+                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.25f else 0.20f) else 0.10f) * amoledFactor),
+                                    colors.primaryNeon.copy(alpha = (if (colors.isDark) 0.08f else 0.035f) * amoledFactor),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * (if (isRtl) 0.82f else 0.18f), size.height * 0.16f),
@@ -291,8 +292,8 @@ fun GlassBackground(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.22f else 0.16f) else 0.11f) * amoledFactor),
-                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) 0.06f else 0.03f) * amoledFactor),
+                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) (if (isHolo) 0.22f else 0.16f) else 0.08f) * amoledFactor),
+                                    colors.secondaryNeon.copy(alpha = (if (colors.isDark) 0.06f else 0.025f) * amoledFactor),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * (if (isRtl) 0.16f else 0.84f), size.height * 0.42f),
@@ -303,7 +304,7 @@ fun GlassBackground(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    colors.successColor.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
+                                    colors.successColor.copy(alpha = if (colors.isDark) 0.14f else 0.055f),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * (if (isRtl) 0.70f else 0.30f), size.height * 0.82f),
@@ -315,7 +316,7 @@ fun GlassBackground(
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        colors.primaryNeon.copy(alpha = if (colors.isDark) 0.10f else 0.05f),
+                                        colors.primaryNeon.copy(alpha = if (colors.isDark) 0.10f else 0.04f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * (if (isRtl) 0.22f else 0.78f), size.height * 0.88f),
@@ -532,21 +533,21 @@ fun GlassCard(
                             }
                             val directionalSpecularBrush = Brush.linearGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = (0.52f * specularBoost).coerceAtMost(0.95f)),
-                                    0.20f to resolvedBorderCol.copy(alpha = (0.82f * labSpecularRatio).coerceAtMost(0.95f)),
-                                    0.52f to resolvedBorderCol.copy(alpha = if (optics.enabled) 0.26f else 0.18f),
+                                    0.00f to Color.White.copy(alpha = ((if (colors.isDark) 0.52f else 0.86f) * specularBoost).coerceAtMost(0.95f)),
+                                    0.20f to resolvedBorderCol.copy(alpha = ((if (colors.isDark) 0.82f else 0.90f) * labSpecularRatio).coerceAtMost(0.95f)),
+                                    0.52f to resolvedBorderCol.copy(alpha = if (colors.isDark) (if (optics.enabled) 0.26f else 0.18f) else (if (optics.enabled) 0.52f else 0.44f)),
                                     0.80f to (if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) colors.secondaryNeon else resolvedBorderCol)
-                                        .copy(alpha = if (optics.enabled) 0.46f else 0.34f),
-                                    1.00f to resolvedBorderCol.copy(alpha = 0.60f)
+                                        .copy(alpha = if (colors.isDark) (if (optics.enabled) 0.46f else 0.34f) else (if (optics.enabled) 0.54f else 0.48f)),
+                                    1.00f to resolvedBorderCol.copy(alpha = if (colors.isDark) 0.60f else 0.76f)
                                 ),
                                 start = Offset.Zero,
                                 end = Offset(size.width, size.height)
                             )
                             val innerBevelBrush = Brush.linearGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = ((if (colors.isDark) 0.18f else 0.44f) * labSpecularRatio).coerceAtMost(0.58f)),
+                                    Color.White.copy(alpha = ((if (colors.isDark) 0.18f else 0.52f) * labSpecularRatio).coerceAtMost(0.62f)),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = if (colors.isDark) 0.18f else 0.04f)
+                                    Color(0xFF0F172A).copy(alpha = if (colors.isDark) 0.18f else 0.07f)
                                 ),
                                 start = Offset.Zero,
                                 end = Offset(size.width * 0.7f, size.height)
@@ -589,13 +590,15 @@ fun GlassCard(
                                     brush = Brush.linearGradient(
                                         colors = listOf(
                                             resolvedBorderCol,
-                                            resolvedBorderCol.copy(alpha = 0.25f),
+                                            resolvedBorderCol.copy(alpha = if (colors.isDark) 0.25f else 0.58f),
                                             if (colors.surfaceEffect == ThemeSurfaceEffect.HOLOGRAPHIC_PRISM || optics.enabled) {
                                                 colors.secondaryNeon.copy(alpha = 0.45f)
-                                            } else {
+                                            } else if (colors.isDark) {
                                                 Color.Transparent
+                                            } else {
+                                                resolvedBorderCol.copy(alpha = 0.45f)
                                             },
-                                            resolvedBorderCol.copy(alpha = 0.45f)
+                                            resolvedBorderCol.copy(alpha = if (colors.isDark) 0.45f else 0.72f)
                                         )
                                     )
                                 ),
@@ -617,7 +620,7 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     containerColor: Color = LiquidGlassTheme.colors.primaryNeon,
-    contentColor: Color = if (containerColor.luminance() > 0.42f) Color(0xFF0A1220) else Color.White,
+    contentColor: Color = containerColor.contrastInk(),
     shape: Shape = RoundedCornerShape(16.dp),
     enabled: Boolean = true
 ) {
