@@ -92,6 +92,8 @@ fun SquareScreen(
     val typo = LocalAdaptiveTypography.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
 
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
+
     var showSyncSettingsDialog by remember { mutableStateOf(false) }
 
     // Initial check & continuous configurable auto-refresh timer while viewing Square
@@ -99,8 +101,8 @@ fun SquareScreen(
         onRefresh(false)
     }
 
-    LaunchedEffect(lastSyncMillis, syncIntervalMinutes) {
-        if (syncIntervalMinutes <= 0) return@LaunchedEffect
+    LaunchedEffect(lastSyncMillis, syncIntervalMinutes, powerSaving) {
+        if (syncIntervalMinutes <= 0 || powerSaving) return@LaunchedEffect
         val intervalMillis = syncIntervalMinutes.toLong() * 60_000L
         while (isActive) {
             val now = System.currentTimeMillis()

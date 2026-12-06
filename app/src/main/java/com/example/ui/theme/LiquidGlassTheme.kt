@@ -189,6 +189,7 @@ data class AppearanceVisualConfig(
     val cornerStyle: String = "ROUNDED",
     val layoutDensity: String = "COMFORTABLE",
     val reduceMotionEnabled: Boolean = false,
+    val powerSavingModeEnabled: Boolean = false,
     val hapticFeedbackEnabled: Boolean = true,
     val tabularNumbersEnabled: Boolean = false,
     val fontStylePreference: String = "DEFAULT",
@@ -402,6 +403,7 @@ val LocalModalBlurController = staticCompositionLocalOf<ModalBlurController?> { 
 val LocalBreathingGlowEnabled = compositionLocalOf { true }
 val LocalScreenshotProtection = compositionLocalOf { false }
 val LocalReduceMotionEnabled = compositionLocalOf { false }
+val LocalPowerSavingMode = compositionLocalOf { false }
 val LocalAppearanceVisualConfig = compositionLocalOf { AppearanceVisualConfig() }
 
 @Composable

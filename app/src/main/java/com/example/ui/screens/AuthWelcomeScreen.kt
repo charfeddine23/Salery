@@ -406,17 +406,23 @@ fun AuthWelcomeScreen(
         label = "blobColorBottom"
     )
 
-    // Subtle continuous ambient motion
-    val infiniteTransition = rememberInfiniteTransition(label = "authAmbient")
-    val driftPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "driftPhase"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val driftPhase: Float = if (reduceOrPowerSaving) {
+        0.5f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "authAmbient")
+        val animDrift by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "driftPhase"
+        )
+        animDrift
+    }
 
     GlassBackground(
         modifier = modifier.fillMaxSize()

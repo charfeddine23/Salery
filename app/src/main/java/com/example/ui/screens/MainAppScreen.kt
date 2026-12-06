@@ -13,6 +13,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -136,6 +137,7 @@ import com.example.ui.components.BackupRestoreDialog
 import com.example.ui.components.DynamicMoneyBag
 import com.example.ui.components.GlassBackground
 import com.example.ui.components.LiquidGlassBackdropRecorder
+import com.example.ui.components.LiquidGlassEdgeFadeOverlay
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassSurface
@@ -266,7 +268,7 @@ fun MainAppScreen(
         LocalStrings provides activeStrings,
         LocalLayoutDirection provides layoutDirection,
         LocalStealthMode provides userSettings.stealthMode,
-        LocalBreathingGlowEnabled provides userSettings.breathingGlowEnabled,
+        LocalBreathingGlowEnabled provides (userSettings.breathingGlowEnabled && !userSettings.powerSavingModeEnabled),
         LocalScreenshotProtection provides isScreenshotProtected,
         LocalModalBlurController provides modalBlurController
     ) {
@@ -274,10 +276,11 @@ fun MainAppScreen(
             controller = modalBlurController,
             modifier = Modifier.fillMaxSize()
         ) {
+        val disableMotion = userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled
         AnimatedContent(
             targetState = rootStage,
             transitionSpec = {
-                if (userSettings.reduceMotionEnabled) {
+                if (disableMotion) {
                     fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
                 } else {
                     (fadeIn(tween(durationMillis = 300, easing = FastOutSlowInEasing)) +
@@ -579,7 +582,7 @@ private fun AuthenticatedVaultContent(
         kotlinx.coroutines.delay(350L)
         shakeDetectorReady = true
     }
-    RememberShakeDetector(enabled = shakeDetectorReady) {
+    RememberShakeDetector(enabled = shakeDetectorReady && !userSettings.powerSavingModeEnabled) {
         viewModel.toggleStealthMode()
     }
 
@@ -741,6 +744,9 @@ private fun AuthenticatedVaultContent(
                                 scope.launch { drawerState.close() }
                                 viewModel.checkForUpdates(manual = true)
                             },
+                            onTogglePowerSaving = { enabled ->
+                                viewModel.setPowerSavingModeEnabled(enabled)
+                            },
                             googleAuthState = googleAuthState
                         )
                     }
@@ -800,12 +806,15 @@ private fun AuthenticatedVaultContent(
                                     debts.size,
                                     pendingSmsSuggestions.size,
                                     parsedKeysForSelection.size,
-                                    parsedCcpsForSelection.size
+                                    parsedCcpsForSelection.size,
+                                    userSettings.powerSavingModeEnabled
                                 ) {
+                                    if (userSettings.powerSavingModeEnabled) return@LaunchedEffect
                                     dockBackdropState.invalidateBackdrop()
                                     kotlinx.coroutines.delay(250L)
                                     dockBackdropState.invalidateBackdrop()
                                 }
+                                val activeDockBackdrop = if (userSettings.powerSavingModeEnabled) null else dockBackdropState
                                 Scaffold(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
@@ -820,7 +829,7 @@ private fun AuthenticatedVaultContent(
                                             }
                                         }
                                         topBarWrapper {
-                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
+                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
                                                 MainTopAppBar(
                                                 title = when (currentRoute) {
                                                     "cards" -> activeStrings.cardsHubTitle
@@ -906,14 +915,14 @@ private fun AuthenticatedVaultContent(
                                     },
                                     bottomBar = {
                                         if (!showNavRail) {
-                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides dockBackdropState) {
+                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
                                                 Box(modifier = Modifier.fillMaxWidth()) {
-                                                    val dockEnter = if (userSettings.reduceMotionEnabled) {
+                                                    val dockEnter = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                                         EnterTransition.None
                                                     } else {
                                                         fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
                                                     }
-                                                    val dockExit = if (userSettings.reduceMotionEnabled) {
+                                                    val dockExit = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                                         ExitTransition.None
                                                     } else {
                                                         fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
@@ -967,6 +976,7 @@ private fun AuthenticatedVaultContent(
                                             else -> {
                                                 LiquidGlassBackdropRecorder(
                                                     backdropState = dockBackdropState,
+                                                    enabled = !userSettings.powerSavingModeEnabled,
                                                     modifier = Modifier.fillMaxSize()
                                                 ) {
                                                     GlassBackground(modifier = Modifier.fillMaxSize()) {
@@ -976,6 +986,7 @@ private fun AuthenticatedVaultContent(
                                             }
                                         }
                                     }
+                                    Box(modifier = Modifier.fillMaxSize()) {
                                     routeContainer {
                                         CompositionLocalProvider(LocalEdgeFadeOuterPadding provides innerPadding) {
                                             Box(
@@ -987,7 +998,7 @@ private fun AuthenticatedVaultContent(
                             AnimatedContent(
                                 targetState = currentRoute,
                                 transitionSpec = {
-                                    if (userSettings.reduceMotionEnabled) {
+                                    if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                         fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
                                     } else {
                                         (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
@@ -1243,6 +1254,9 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onToggleReduceMotion = { enabled ->
                                         viewModel.setReduceMotionEnabled(enabled)
+                                    },
+                                    onTogglePowerSaving = { enabled ->
+                                        viewModel.setPowerSavingModeEnabled(enabled)
                                     },
                                     onToggleHapticFeedback = { enabled ->
                                         viewModel.setHapticFeedbackEnabled(enabled)
@@ -1560,6 +1574,34 @@ private fun AuthenticatedVaultContent(
                         }
                     }
                 }
+            }
+            if (currentRoute != "liquid_glass_demo" && !isInOpaqueSettingsRoute) {
+                val hasFloatingBottomBar = !showNavRail && (isOnHubTabs || isInsideCard)
+                val topFadeHeight = (innerPadding.calculateTopPadding() + 26.dp).coerceAtLeast(64.dp)
+                val bottomFadeTarget = if (hasFloatingBottomBar) {
+                    (innerPadding.calculateBottomPadding() + 28.dp).coerceAtLeast(72.dp)
+                } else {
+                    0.dp
+                }
+                val animatedBottomFadeHeight by animateDpAsState(
+                    targetValue = bottomFadeTarget,
+                    animationSpec = tween(
+                        durationMillis = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) 0 else 220
+                    ),
+                    label = "edge_fade_bottom_height"
+                )
+                val subtleEdgeBlurRadius = if (userSettings.liquidGlassLabEnabled) {
+                    (userSettings.liquidGlassBlurRadiusDp * 0.45f).coerceIn(7f, 13f).dp
+                } else {
+                    10.dp
+                }
+                LiquidGlassEdgeFadeOverlay(
+                    topHeight = topFadeHeight,
+                    bottomHeight = animatedBottomFadeHeight,
+                    backdropState = dockBackdropState,
+                    blurRadius = subtleEdgeBlurRadius
+                )
+            }
             }
         }
     }

@@ -84,6 +84,7 @@ data class UserSettings(
     val tabularNumbersEnabled: Boolean = false,
     val layoutDensity: String = "COMFORTABLE", // "COMPACT", "COMFORTABLE", "LARGE"
     val reduceMotionEnabled: Boolean = false,
+    val powerSavingModeEnabled: Boolean = false,
     val hapticFeedbackEnabled: Boolean = true,
     val stealthOnLaunch: Boolean = false,
     val liquidGlassLabEnabled: Boolean = false,
@@ -250,6 +251,7 @@ object SessionMetaStore {
             .putBoolean("${cleanUid}_tabular_numbers", settings.tabularNumbersEnabled)
             .putString("${cleanUid}_layout_density", settings.layoutDensity)
             .putBoolean("${cleanUid}_reduce_motion", settings.reduceMotionEnabled)
+            .putBoolean("${cleanUid}_power_saving", settings.powerSavingModeEnabled)
             .putBoolean("${cleanUid}_haptic_feedback", settings.hapticFeedbackEnabled)
             .putBoolean("${cleanUid}_stealth_on_launch", settings.stealthOnLaunch)
             .putBoolean("${cleanUid}_breathing_glow", settings.breathingGlowEnabled)
@@ -298,6 +300,7 @@ object SessionMetaStore {
             layoutDensity = prefs.getString("${cleanUid}_layout_density", base.layoutDensity)
                 ?.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: base.layoutDensity,
             reduceMotionEnabled = prefs.getBoolean("${cleanUid}_reduce_motion", base.reduceMotionEnabled),
+            powerSavingModeEnabled = prefs.getBoolean("${cleanUid}_power_saving", base.powerSavingModeEnabled),
             hapticFeedbackEnabled = prefs.getBoolean("${cleanUid}_haptic_feedback", base.hapticFeedbackEnabled),
             stealthOnLaunch = prefs.getBoolean("${cleanUid}_stealth_on_launch", base.stealthOnLaunch),
             breathingGlowEnabled = prefs.getBoolean("${cleanUid}_breathing_glow", base.breathingGlowEnabled),
@@ -707,6 +710,7 @@ class PreferencesManager(context: Context) {
             layoutDensity = safeString(all, "layout_density", "COMFORTABLE")
                 .takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: "COMFORTABLE",
             reduceMotionEnabled = safeBoolean(all, "reduce_motion_enabled", false),
+            powerSavingModeEnabled = safeBoolean(all, "power_saving_mode_enabled", false),
             hapticFeedbackEnabled = safeBoolean(all, "haptic_feedback_enabled", true),
             stealthOnLaunch = safeBoolean(all, "stealth_on_launch", false),
             liquidGlassLabEnabled = safeBoolean(all, "liquid_glass_lab_enabled", false),
@@ -914,6 +918,7 @@ class PreferencesManager(context: Context) {
                 .putBoolean("tabular_numbers_enabled", finalUpdated.tabularNumbersEnabled)
                 .putString("layout_density", finalUpdated.layoutDensity)
                 .putBoolean("reduce_motion_enabled", finalUpdated.reduceMotionEnabled)
+                .putBoolean("power_saving_mode_enabled", finalUpdated.powerSavingModeEnabled)
                 .putBoolean("haptic_feedback_enabled", finalUpdated.hapticFeedbackEnabled)
                 .putBoolean("stealth_on_launch", finalUpdated.stealthOnLaunch)
                 .putBoolean("liquid_glass_lab_enabled", finalUpdated.liquidGlassLabEnabled)

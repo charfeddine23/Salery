@@ -275,34 +275,49 @@ fun SquareTopAnchoredPullToRefresh(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "square_top_blur_pulse")
-    val ambientWave by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "square_blur_wave"
-    )
-    val refreshSpin by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "square_refresh_spin"
-    )
-    val glidePhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "square_pull_hint_glide"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val isActivelyPullingOrRefreshing = isRefreshing || pullOffset.value > 1f
+    val ambientWave: Float
+    val refreshSpin: Float
+    val glidePhase: Float
+    if (!reduceOrPowerSaving && isActivelyPullingOrRefreshing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "square_top_blur_pulse")
+        val animWave by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "square_blur_wave"
+        )
+        val animSpin by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "square_refresh_spin"
+        )
+        val animGlide by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "square_pull_hint_glide"
+        )
+        ambientWave = animWave
+        refreshSpin = animSpin
+        glidePhase = animGlide
+    } else {
+        ambientWave = 0.5f
+        refreshSpin = 0f
+        glidePhase = 0f
+    }
 
     val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     val activeAccent by animateColorAsState(
@@ -364,7 +379,7 @@ fun SquareTopAnchoredPullToRefresh(
                 .testTag("square_top_blur_glow"),
             contentAlignment = Alignment.TopCenter
         ) {
-            val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val blurModifier = if (!reduceOrPowerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Modifier
                     .fillMaxSize()
                     .blur(

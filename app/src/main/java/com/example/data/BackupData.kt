@@ -49,6 +49,7 @@ data class BackupPayload(
     val tabularNumbersEnabled: Boolean? = null,
     val layoutDensity: String? = null,
     val reduceMotionEnabled: Boolean? = null,
+    val powerSavingModeEnabled: Boolean? = null,
     val hapticFeedbackEnabled: Boolean? = null,
     val stealthOnLaunch: Boolean? = null,
     val breathingGlowEnabled: Boolean? = null,
@@ -160,6 +161,7 @@ data class BackupPayload(
             tabularNumbersEnabled != null ||
             layoutDensity != null ||
             reduceMotionEnabled != null ||
+            powerSavingModeEnabled != null ||
             hapticFeedbackEnabled != null ||
             stealthOnLaunch != null ||
             breathingGlowEnabled != null ||
@@ -183,6 +185,7 @@ data class BackupPayload(
             if (tabularNumbersEnabled != null) appearanceObj.put("tabularNumbersEnabled", tabularNumbersEnabled)
             if (layoutDensity != null) appearanceObj.put("layoutDensity", layoutDensity)
             if (reduceMotionEnabled != null) appearanceObj.put("reduceMotionEnabled", reduceMotionEnabled)
+            if (powerSavingModeEnabled != null) appearanceObj.put("powerSavingModeEnabled", powerSavingModeEnabled)
             if (hapticFeedbackEnabled != null) appearanceObj.put("hapticFeedbackEnabled", hapticFeedbackEnabled)
             if (stealthOnLaunch != null) appearanceObj.put("stealthOnLaunch", stealthOnLaunch)
             if (breathingGlowEnabled != null) appearanceObj.put("breathingGlowEnabled", breathingGlowEnabled)
@@ -367,6 +370,9 @@ data class BackupPayload(
                 val reduceMotionEnabled = appearanceObj?.takeIf {
                     it.has("reduceMotionEnabled") && !it.isNull("reduceMotionEnabled")
                 }?.optBoolean("reduceMotionEnabled")
+                val powerSavingModeEnabled = appearanceObj?.takeIf {
+                    it.has("powerSavingModeEnabled") && !it.isNull("powerSavingModeEnabled")
+                }?.optBoolean("powerSavingModeEnabled")
                 val hapticFeedbackEnabled = appearanceObj?.takeIf {
                     it.has("hapticFeedbackEnabled") && !it.isNull("hapticFeedbackEnabled")
                 }?.optBoolean("hapticFeedbackEnabled")
@@ -543,6 +549,7 @@ data class BackupPayload(
                     tabularNumbersEnabled = tabularNumbersEnabled,
                     layoutDensity = layoutDensity,
                     reduceMotionEnabled = reduceMotionEnabled,
+                    powerSavingModeEnabled = powerSavingModeEnabled,
                     hapticFeedbackEnabled = hapticFeedbackEnabled,
                     stealthOnLaunch = stealthOnLaunch,
                     breathingGlowEnabled = breathingGlowEnabled,

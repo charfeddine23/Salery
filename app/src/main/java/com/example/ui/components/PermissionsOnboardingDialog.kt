@@ -170,25 +170,36 @@ fun PermissionsOnboardingDialog(
         label = "onboarding_card_scale"
     )
 
-    val infinite = rememberInfiniteTransition(label = "onboarding_security_anim")
-    val ambientPulse by infinite.animateFloat(
-        initialValue = 0.86f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "onboarding_ambient_pulse"
-    )
-    val sheenProgress by infinite.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "onboarding_btn_sheen"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val ambientPulse: Float
+    val sheenProgress: Float
+    if (reduceOrPowerSaving) {
+        ambientPulse = 1.0f
+        sheenProgress = -0.35f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "onboarding_security_anim")
+        val animPulse by infinite.animateFloat(
+            initialValue = 0.86f,
+            targetValue = 1.14f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "onboarding_ambient_pulse"
+        )
+        val animSheen by infinite.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "onboarding_btn_sheen"
+        )
+        ambientPulse = animPulse
+        sheenProgress = animSheen
+    }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
     Dialog(
@@ -545,43 +556,60 @@ private fun SecurityVaultHeroEmblem() {
     val emblemEmerald = colors.adaptiveEmerald
     val emblemCyan = colors.adaptiveCyan
     val emblemIndigo = colors.adaptiveIndigo
-    val infinite = rememberInfiniteTransition(label = "security_vault_hero")
-    val sonarExpand by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sonar_wave"
-    )
-    val orbitDeg by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbit_ring"
-    )
-    val scanPhase by infinite.animateFloat(
-        initialValue = 0.15f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "laser_scan"
-    )
-    val pulse by infinite.animateFloat(
-        initialValue = 0.80f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emblem_pulse"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val sonarExpand: Float
+    val orbitDeg: Float
+    val scanPhase: Float
+    val pulse: Float
+    if (reduceOrPowerSaving) {
+        sonarExpand = 0f
+        orbitDeg = 0f
+        scanPhase = 0.5f
+        pulse = 0.90f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "security_vault_hero")
+        val animSonar by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sonar_wave"
+        )
+        val animOrbit by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(6500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "orbit_ring"
+        )
+        val animScan by infinite.animateFloat(
+            initialValue = 0.15f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "laser_scan"
+        )
+        val animPulse by infinite.animateFloat(
+            initialValue = 0.80f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "emblem_pulse"
+        )
+        sonarExpand = animSonar
+        orbitDeg = animOrbit
+        scanPhase = animScan
+        pulse = animPulse
+    }
 
     Box(
         modifier = Modifier.size(126.dp),

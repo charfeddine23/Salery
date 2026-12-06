@@ -135,25 +135,36 @@ fun AppUpdateDialog(
         label = "update_dialog_scale"
     )
 
-    val ambientTransition = rememberInfiniteTransition(label = "update_ambient")
-    val ambientPulse by ambientTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ambient_pulse"
-    )
-    val sheenProgress by ambientTransition.animateFloat(
-        initialValue = -0.4f,
-        targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "button_sheen"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val ambientPulse: Float
+    val sheenProgress: Float
+    if (reduceOrPowerSaving) {
+        ambientPulse = 1.0f
+        sheenProgress = -0.4f
+    } else {
+        val ambientTransition = rememberInfiniteTransition(label = "update_ambient")
+        val animPulse by ambientTransition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ambient_pulse"
+        )
+        val animSheen by ambientTransition.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 1.4f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "button_sheen"
+        )
+        ambientPulse = animPulse
+        sheenProgress = animSheen
+    }
 
     val release = when (state) {
         is AppUpdateUiState.Available -> state.release
@@ -936,44 +947,61 @@ private fun UpdateRocketEmblem(
     isChecking: Boolean,
     isDark: Boolean
 ) {
-    val infinite = rememberInfiniteTransition(label = "rocket_emblem")
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val bobPhase: Float
+    val orbitAngle: Float
+    val flamePulse: Float
+    val rippleExpand: Float
+    if (reduceOrPowerSaving) {
+        bobPhase = 0f
+        orbitAngle = 0f
+        flamePulse = 0.9f
+        rippleExpand = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "rocket_emblem")
 
-    val bobPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isLaunching) 700 else 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rocket_bob"
-    )
-    val orbitAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isLaunching) 4500 else 11000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbit_ring"
-    )
-    val flamePulse by infinite.animateFloat(
-        initialValue = 0.78f,
-        targetValue = if (isLaunching) 1.38f else 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isLaunching) 160 else 380, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "flame_pulse"
-    )
-    val rippleExpand by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sonar_ring"
-    )
+        val animBob by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isLaunching) 700 else 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rocket_bob"
+        )
+        val animOrbit by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isLaunching) 4500 else 11000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "orbit_ring"
+        )
+        val animFlame by infinite.animateFloat(
+            initialValue = 0.78f,
+            targetValue = if (isLaunching) 1.38f else 1.12f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (isLaunching) 160 else 380, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "flame_pulse"
+        )
+        val animRipple by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sonar_ring"
+        )
+        bobPhase = animBob
+        orbitAngle = animOrbit
+        flamePulse = animFlame
+        rippleExpand = animRipple
+    }
 
     val colors = LiquidGlassTheme.colors
     val ringAccent = if (isUpToDate) colors.adaptiveEmerald else UpdateCrimsonStart

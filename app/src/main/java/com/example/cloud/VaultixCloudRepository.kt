@@ -521,6 +521,7 @@ class VaultixCloudRepository(
                 put("tabularNumbersEnabled", settings.tabularNumbersEnabled)
                 put("layoutDensity", settings.layoutDensity.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: "COMFORTABLE")
                 put("reduceMotionEnabled", settings.reduceMotionEnabled)
+                put("powerSavingModeEnabled", settings.powerSavingModeEnabled)
                 put("hapticFeedbackEnabled", settings.hapticFeedbackEnabled)
                 put("stealthOnLaunch", settings.stealthOnLaunch)
                 put("liquidGlassLabEnabled", settings.liquidGlassLabEnabled)

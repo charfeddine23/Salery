@@ -311,6 +311,7 @@ internal fun applyCloudVaultSettingsSafely(
         tabularNumbersEnabled = cloud.tabularNumbersEnabled,
         layoutDensity = cloud.layoutDensity.takeIf { it in setOf("COMPACT", "COMFORTABLE", "LARGE") } ?: current.layoutDensity,
         reduceMotionEnabled = cloud.reduceMotionEnabled,
+        powerSavingModeEnabled = cloud.powerSavingModeEnabled,
         hapticFeedbackEnabled = cloud.hapticFeedbackEnabled,
         stealthOnLaunch = cloud.stealthOnLaunch,
         liquidGlassLabEnabled = cloud.liquidGlassLabEnabled,
@@ -373,6 +374,7 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.tabularNumbersEnabled)
     mix(s.layoutDensity)
     mix(s.reduceMotionEnabled)
+    mix(s.powerSavingModeEnabled)
     mix(s.hapticFeedbackEnabled)
     mix(s.stealthOnLaunch)
     mix(s.liquidGlassLabEnabled)
@@ -451,6 +453,7 @@ internal fun computeCloudSyncedAppearanceFingerprint(s: UserSettings): Long {
     mix(s.tabularNumbersEnabled)
     mix(s.layoutDensity)
     mix(s.reduceMotionEnabled)
+    mix(s.powerSavingModeEnabled)
     mix(s.hapticFeedbackEnabled)
     mix(s.stealthOnLaunch)
     mix(s.liquidGlassLabEnabled)
@@ -1118,16 +1121,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
             delay(900L)
-            // Silent background check for newer release on GitHub
-            checkForUpdates(manual = false)
+            // Silent background check for newer release on GitHub (skipped in Power Saving Mode)
+            if (!settings.value.powerSavingModeEnabled) {
+                checkForUpdates(manual = false)
+            }
         }
 
         // Hourly market price synchronization loop for Binance Crypto Card
         viewModelScope.launch(Dispatchers.IO) {
             delay(800L)
             while (isActive) {
-                if (_storageRealm.value != StorageRealm.SIGNED_OUT) {
-                    val cfg = settings.value
+                val cfg = settings.value
+                if (_storageRealm.value != StorageRealm.SIGNED_OUT && !cfg.powerSavingModeEnabled) {
                     val hasGoldHoldings = GoldAssetCodec.parseHoldings(cfg.goldAssetHoldingsJson).isNotEmpty()
                     val usesBinance = cfg.visaCardProvider.equals("BINANCE", ignoreCase = true) ||
                         (cfg.thirdCardEnabled && cfg.thirdCardProvider.equals("BINANCE", ignoreCase = true)) ||
@@ -2060,6 +2065,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         prefsManager.updateSettings(commitSync = true) { it.copy(reduceMotionEnabled = enabled) }
     }
 
+    fun setPowerSavingModeEnabled(enabled: Boolean) {
+        prefsManager.updateSettings(commitSync = true) { it.copy(powerSavingModeEnabled = enabled) }
+    }
+
     fun setHapticFeedbackEnabled(enabled: Boolean) {
         prefsManager.updateSettings(commitSync = true) { it.copy(hapticFeedbackEnabled = enabled) }
     }
@@ -2128,6 +2137,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 tabularNumbersEnabled = false,
                 layoutDensity = "COMFORTABLE",
                 reduceMotionEnabled = false,
+                powerSavingModeEnabled = false,
                 hapticFeedbackEnabled = true,
                 stealthOnLaunch = false,
                 breathingGlowEnabled = true,
@@ -2597,6 +2607,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             tabularNumbersEnabled = userConfig.tabularNumbersEnabled,
             layoutDensity = userConfig.layoutDensity,
             reduceMotionEnabled = userConfig.reduceMotionEnabled,
+            powerSavingModeEnabled = userConfig.powerSavingModeEnabled,
             hapticFeedbackEnabled = userConfig.hapticFeedbackEnabled,
             stealthOnLaunch = userConfig.stealthOnLaunch,
             breathingGlowEnabled = userConfig.breathingGlowEnabled,
@@ -2698,6 +2709,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 tabularNumbersEnabled = payload.tabularNumbersEnabled ?: it.tabularNumbersEnabled,
                 layoutDensity = payload.layoutDensity ?: it.layoutDensity,
                 reduceMotionEnabled = payload.reduceMotionEnabled ?: it.reduceMotionEnabled,
+                powerSavingModeEnabled = payload.powerSavingModeEnabled ?: it.powerSavingModeEnabled,
                 hapticFeedbackEnabled = payload.hapticFeedbackEnabled ?: it.hapticFeedbackEnabled,
                 stealthOnLaunch = payload.stealthOnLaunch ?: it.stealthOnLaunch,
                 breathingGlowEnabled = payload.breathingGlowEnabled ?: it.breathingGlowEnabled,

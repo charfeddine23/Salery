@@ -202,6 +202,17 @@ fun LiquidGlassBackdropHost(
         }
     }
 
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
+    if (powerSaving) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize(), content = backdrop)
+            CompositionLocalProvider(LocalLiquidGlassBackdrop provides null) {
+                Box(modifier = Modifier.fillMaxSize(), content = overlay)
+            }
+        }
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -436,6 +447,9 @@ fun LiquidGlassSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
+    val activeBackdropState = if (powerSaving) null else backdropState
+    val activeShaderEnabled = enableRuntimeShader && !powerSaving
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val surfaceOriginInRoot = remember { mutableStateOf(Offset.Zero) }
     val effectHolder = remember { CachedRenderEffectHolder() }
@@ -517,7 +531,7 @@ fun LiquidGlassSurface(
             .then(clickModifier)
     ) {
         // Layer 2: Hardware Backdrop Blur + Android 13+ AGSL Refraction (or graceful fallback)
-        if (backdropState != null) {
+        if (activeBackdropState != null) {
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
@@ -535,15 +549,15 @@ fun LiquidGlassSurface(
                             refractionCurve = safeRefractionCurve,
                             dispersion = safeDispersion,
                             specular = safeSpecular,
-                            enableShader = enableRuntimeShader
+                            enableShader = activeShaderEnabled
                         )
                     }
             ) {
                 // Read Snapshot offsets & scroll revision inside Draw phase only
-                backdropState.revision.intValue
-                val layer = backdropState.layer
+                activeBackdropState.revision.intValue
+                val layer = activeBackdropState.layer
                 if (layer.size.width > 0 && layer.size.height > 0) {
-                    val hostOrigin = backdropState.originInRoot.value
+                    val hostOrigin = activeBackdropState.originInRoot.value
                     val myOrigin = surfaceOriginInRoot.value
                     val dx = myOrigin.x - hostOrigin.x
                     val dy = myOrigin.y - hostOrigin.y
@@ -563,8 +577,8 @@ fun LiquidGlassSurface(
                     val strokePx = borderWidth.toPx().coerceAtLeast(1f)
                     val innerStrokePx = (strokePx * 0.72f).coerceAtLeast(0.8f)
 
-                    // On API < 31 without hardware RenderEffect blur, boost scrim subtly for readability
-                    val effectiveTintAlpha = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || backdropState == null) {
+                    // On API < 31 without hardware RenderEffect blur (or Power Saving), boost scrim cleanly for readability
+                    val effectiveTintAlpha = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || activeBackdropState == null) {
                         (safeTintAlpha + 0.24f).coerceAtMost(0.86f)
                     } else {
                         safeTintAlpha

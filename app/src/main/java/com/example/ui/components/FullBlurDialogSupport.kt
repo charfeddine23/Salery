@@ -49,10 +49,11 @@ fun ModalBlurBackdropHost(
     content: @Composable BoxScope.() -> Unit
 ) {
     val reduceMotion = LocalReduceMotionEnabled.current
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
     val isDark = LiquidGlassTheme.colors.isDark
     val isBlurred = controller.isBlurred
     val animatedBlurDp by animateFloatAsState(
-        targetValue = if (isBlurred) 44f else 0f,
+        targetValue = if (isBlurred && !powerSaving) 44f else 0f,
         animationSpec = tween(
             durationMillis = if (reduceMotion) 0 else 210,
             easing = FastOutSlowInEasing
@@ -61,7 +62,7 @@ fun ModalBlurBackdropHost(
     )
     val animatedFallbackScrim by animateFloatAsState(
         targetValue = if (isBlurred) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (isDark) 0.22f else 0.14f
             } else {
                 if (isDark) 0.56f else 0.42f
@@ -76,7 +77,7 @@ fun ModalBlurBackdropHost(
         label = "modal_host_scrim"
     )
 
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animatedBlurDp > 0.5f) {
+    val blurModifier = if (!powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && animatedBlurDp > 0.5f) {
         Modifier.blur(
             radius = animatedBlurDp.dp,
             edgeTreatment = BlurredEdgeTreatment.Rectangle
@@ -129,7 +130,8 @@ fun ProvideFullBlurDialogSurface(
 
     val baseThemeColors = LocalBaseThemeColors.current
     val visualConfig = LocalAppearanceVisualConfig.current
-    val hardwareBlurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
+    val hardwareBlurSupported = !powerSaving && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val dialogColors = remember(baseThemeColors, visualConfig.amoledBlackEnabled, hardwareBlurSupported) {
         baseThemeColors.resolveFullBlurDialogColors(
@@ -151,7 +153,7 @@ fun ProvideFullBlurDialogSurface(
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             runCatching {
                 dialogWindow.setFormat(PixelFormat.TRANSLUCENT)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (hardwareBlurSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                     val params = dialogWindow.attributes
                     if (params.blurBehindRadius != 110) {
@@ -161,6 +163,10 @@ fun ProvideFullBlurDialogSurface(
                     dialogWindow.setBackgroundBlurRadius(110)
                     dialogWindow.setDimAmount(if (isDark) 0.26f else 0.16f)
                 } else {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        dialogWindow.setBackgroundBlurRadius(0)
+                    }
                     dialogWindow.setDimAmount(if (isDark) 0.56f else 0.42f)
                 }
             }

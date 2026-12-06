@@ -71,6 +71,7 @@ class MainActivity : FragmentActivity() {
                 tabularNumbersEnabled = userSettings.tabularNumbersEnabled,
                 layoutDensity = userSettings.layoutDensity,
                 reduceMotionEnabled = userSettings.reduceMotionEnabled,
+                powerSavingModeEnabled = userSettings.powerSavingModeEnabled,
                 hapticFeedbackEnabled = userSettings.hapticFeedbackEnabled,
                 liquidGlassOptics = LiquidGlassOpticsConfig(
                     enabled = userSettings.liquidGlassLabEnabled,

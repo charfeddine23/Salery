@@ -318,6 +318,7 @@ object CloudPendingSyncCache {
             tabularNumbersEnabled = pickBool(cloud.tabularNumbersEnabled, localPending.tabularNumbersEnabled, defaultPrefs.tabularNumbersEnabled),
             layoutDensity = pickString(cloud.layoutDensity, localPending.layoutDensity, defaultPrefs.layoutDensity),
             reduceMotionEnabled = pickBool(cloud.reduceMotionEnabled, localPending.reduceMotionEnabled, defaultPrefs.reduceMotionEnabled),
+            powerSavingModeEnabled = pickBool(cloud.powerSavingModeEnabled, localPending.powerSavingModeEnabled, defaultPrefs.powerSavingModeEnabled),
             hapticFeedbackEnabled = pickBool(cloud.hapticFeedbackEnabled, localPending.hapticFeedbackEnabled, defaultPrefs.hapticFeedbackEnabled),
             stealthOnLaunch = pickBool(cloud.stealthOnLaunch, localPending.stealthOnLaunch, defaultPrefs.stealthOnLaunch),
             liquidGlassLabEnabled = pickBool(cloud.liquidGlassLabEnabled, localPending.liquidGlassLabEnabled, defaultPrefs.liquidGlassLabEnabled),

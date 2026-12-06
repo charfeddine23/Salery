@@ -86,26 +86,36 @@ fun VisaComingSoonScreen(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
 
-    // Breathing glow animation
-    val infiniteTransition = rememberInfiniteTransition(label = "VisaComingSoonGlow")
-    val glowScale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "haloScale"
-    )
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "haloAlpha"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val glowScale: Float
+    val glowAlpha: Float
+    if (reduceOrPowerSaving) {
+        glowScale = 1.0f
+        glowAlpha = 0.55f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "VisaComingSoonGlow")
+        val animScale by infiniteTransition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "haloScale"
+        )
+        val animAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "haloAlpha"
+        )
+        glowScale = animScale
+        glowAlpha = animAlpha
+    }
 
     val visaHeroCard: @Composable () -> Unit = {
         Box(

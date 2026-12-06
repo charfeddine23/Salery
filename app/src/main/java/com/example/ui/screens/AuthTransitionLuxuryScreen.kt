@@ -127,17 +127,23 @@ fun AuthTransitionLuxuryScreen(
         }
     }
 
-    // Subtle ambient drift matching AuthWelcomeScreen
-    val infiniteTransition = rememberInfiniteTransition(label = "authTransitionAmbient")
-    val driftPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "driftPhase"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val driftPhase: Float = if (reduceOrPowerSaving) {
+        0.5f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "authTransitionAmbient")
+        val animDrift by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "driftPhase"
+        )
+        animDrift
+    }
 
     val activeAccent by animateColorAsState(
         targetValue = if (isCompleted) appColors.successColor else appColors.primaryNeon,

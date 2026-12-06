@@ -104,16 +104,23 @@ fun ScreenshotProtectionDialog(
         label = "shield_dialog_scale"
     )
 
-    val ambientTransition = rememberInfiniteTransition(label = "shield_dialog_ambient")
-    val ambientPulse by ambientTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shield_ambient_pulse"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val ambientPulse: Float = if (reduceOrPowerSaving) {
+        1.0f
+    } else {
+        val ambientTransition = rememberInfiniteTransition(label = "shield_dialog_ambient")
+        val animPulse by ambientTransition.animateFloat(
+            initialValue = 0.88f,
+            targetValue = 1.14f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "shield_ambient_pulse"
+        )
+        animPulse
+    }
 
     val accentTint by animateColorAsState(
         targetValue = if (isProtected) colors.adaptiveEmerald else colors.textMuted,
@@ -412,34 +419,48 @@ private fun ShieldHeroMedallion(
     isProtected: Boolean,
     isDark: Boolean
 ) {
-    val infinite = rememberInfiniteTransition(label = "shield_medallion")
-    val orbitAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shield_orbit"
-    )
-    val bobPhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shield_bob"
-    )
-    val sonarExpand by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shield_sonar"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val orbitAngle: Float
+    val bobPhase: Float
+    val sonarExpand: Float
+    if (reduceOrPowerSaving) {
+        orbitAngle = 0f
+        bobPhase = 0f
+        sonarExpand = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "shield_medallion")
+        val animOrbit by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shield_orbit"
+        )
+        val animBob by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shield_bob"
+        )
+        val animSonar by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shield_sonar"
+        )
+        orbitAngle = animOrbit
+        bobPhase = animBob
+        sonarExpand = animSonar
+    }
 
     val colors = LiquidGlassTheme.colors
     val glowCyan = Color(0xFF38BDF8)

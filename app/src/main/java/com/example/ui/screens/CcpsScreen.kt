@@ -1380,25 +1380,36 @@ private fun AddOrEditCcpAccountDialog(
     val isArabic = strings is ArabicStrings
     val context = LocalContext.current
 
-    val ccpTransition = rememberInfiniteTransition(label = "ccps_dialog_shimmer")
-    val shimmerPhase by ccpTransition.animateFloat(
-        initialValue = -0.25f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ccp_shimmer_phase"
-    )
-    val pulsePhase by ccpTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "ccp_pulse_phase"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val shimmerPhase: Float
+    val pulsePhase: Float
+    if (reduceOrPowerSaving) {
+        shimmerPhase = 0.5f
+        pulsePhase = 0.45f
+    } else {
+        val ccpTransition = rememberInfiniteTransition(label = "ccps_dialog_shimmer")
+        val animShimmer by ccpTransition.animateFloat(
+            initialValue = -0.25f,
+            targetValue = 1.25f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ccp_shimmer_phase"
+        )
+        val animPulse by ccpTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ccp_pulse_phase"
+        )
+        shimmerPhase = animShimmer
+        pulsePhase = animPulse
+    }
 
     val initialPreset = remember(existing) {
         if (existing != null) VaultAppPresets.resolveForCcpEntry(existing).id else "algerie_poste"

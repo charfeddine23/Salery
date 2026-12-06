@@ -85,37 +85,51 @@ fun DynamicMoneyBag(
         label = "MoneyBagPress"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "MoneyBagPhysics")
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val floatY: Float
+    val rotationAngle: Float
+    val glowPulse: Float
+    if (reduceOrPowerSaving) {
+        floatY = 0f
+        rotationAngle = 0f
+        glowPulse = 0.82f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "MoneyBagPhysics")
 
-    val floatY by infiniteTransition.animateFloat(
-        initialValue = -1.8f,
-        targetValue = 1.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "FloatY"
-    )
+        val animFloatY by infiniteTransition.animateFloat(
+            initialValue = -1.8f,
+            targetValue = 1.8f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "FloatY"
+        )
 
-    val rotationAngle by infiniteTransition.animateFloat(
-        initialValue = -2.2f,
-        targetValue = 2.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "RotationSway"
-    )
+        val animRotation by infiniteTransition.animateFloat(
+            initialValue = -2.2f,
+            targetValue = 2.2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2100, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "RotationSway"
+        )
 
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1350, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "GlowPulse"
-    )
+        val animGlow by infiniteTransition.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1350, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "GlowPulse"
+        )
+        floatY = animFloatY
+        rotationAngle = animRotation
+        glowPulse = animGlow
+    }
 
     val dynamicBaseScale = 0.93f + (animatedFullness * 0.08f)
     val effectiveScale = dynamicBaseScale * pressScale

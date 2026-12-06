@@ -39,6 +39,7 @@ class AppearancePreferencesUnitTest {
         assertFalse(defaults.tabularNumbersEnabled)
         assertEquals("COMFORTABLE", defaults.layoutDensity)
         assertFalse(defaults.reduceMotionEnabled)
+        assertFalse(defaults.powerSavingModeEnabled)
         assertTrue(defaults.hapticFeedbackEnabled)
         assertFalse(defaults.stealthOnLaunch)
         assertFalse(defaults.liquidGlassLabEnabled)
@@ -188,6 +189,7 @@ class AppearancePreferencesUnitTest {
             tabularNumbersEnabled = true,
             layoutDensity = "COMPACT",
             reduceMotionEnabled = true,
+            powerSavingModeEnabled = true,
             hapticFeedbackEnabled = false,
             stealthOnLaunch = true,
             breathingGlowEnabled = false
@@ -199,6 +201,7 @@ class AppearancePreferencesUnitTest {
         assertEquals(true, payload.tabularNumbersEnabled)
         assertEquals("COMPACT", payload.layoutDensity)
         assertEquals(true, payload.reduceMotionEnabled)
+        assertEquals(true, payload.powerSavingModeEnabled)
         assertEquals(false, payload.hapticFeedbackEnabled)
         assertEquals(true, payload.stealthOnLaunch)
         assertEquals(false, payload.breathingGlowEnabled)
@@ -215,6 +218,7 @@ class AppearancePreferencesUnitTest {
         )
         assertNull(legacyPayload.glassIntensity)
         assertNull(legacyPayload.liquidGlassLabEnabled)
+        assertNull(legacyPayload.powerSavingModeEnabled)
     }
 
     @Test

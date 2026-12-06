@@ -114,16 +114,23 @@ fun TotalBalanceVaultCard(
         else -> colors.adaptiveIndigo
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "cashflow_glow")
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.70f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val glowPulse: Float = if (reduceOrPowerSaving) {
+        0.52f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "cashflow_glow")
+        val animPulse by infiniteTransition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.70f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "glow_pulse"
+        )
+        animPulse
+    }
 
     // Unified 0.5s hold interaction (~100ms TapTimeout + 400ms progress animation)
     val interactionSource = remember { MutableInteractionSource() }

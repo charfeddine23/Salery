@@ -29,19 +29,28 @@ fun VaultixTheme(
     tabularNumbersEnabled: Boolean = false,
     layoutDensity: String = "COMFORTABLE",
     reduceMotionEnabled: Boolean = false,
+    powerSavingModeEnabled: Boolean = false,
     hapticFeedbackEnabled: Boolean = true,
     liquidGlassOptics: LiquidGlassOpticsConfig = LiquidGlassOpticsConfig(),
     content: @Composable () -> Unit
 ) {
+    val effectiveReduceMotion = reduceMotionEnabled || powerSavingModeEnabled
+    val effectiveGlassIntensity = if (powerSavingModeEnabled) "SOLID" else glassIntensity
+    val effectiveOptics = if (powerSavingModeEnabled) {
+        liquidGlassOptics.copy(enabled = false)
+    } else {
+        liquidGlassOptics
+    }
+
     val baseGlassColors = ThemeEngineCatalog.resolveColors(
         designStyle = designStyle,
         isDark = darkTheme
     )
-    val glassColors = remember(baseGlassColors, amoledBlackEnabled, glassIntensity, liquidGlassOptics) {
+    val glassColors = remember(baseGlassColors, amoledBlackEnabled, effectiveGlassIntensity, effectiveOptics) {
         baseGlassColors.applyAppearanceOverrides(
             amoledBlack = amoledBlackEnabled,
-            glassIntensity = glassIntensity,
-            liquidGlassOptics = liquidGlassOptics
+            glassIntensity = effectiveGlassIntensity,
+            liquidGlassOptics = effectiveOptics
         )
     }
 
@@ -100,25 +109,27 @@ fun VaultixTheme(
 
     val visualConfig = remember(
         amoledBlackEnabled,
-        glassIntensity,
+        effectiveGlassIntensity,
         cornerStyle,
         layoutDensity,
-        reduceMotionEnabled,
+        effectiveReduceMotion,
+        powerSavingModeEnabled,
         hapticFeedbackEnabled,
         tabularNumbersEnabled,
         fontStylePreference,
-        liquidGlassOptics
+        effectiveOptics
     ) {
         AppearanceVisualConfig(
             amoledBlackEnabled = amoledBlackEnabled,
-            glassIntensity = glassIntensity,
+            glassIntensity = effectiveGlassIntensity,
             cornerStyle = cornerStyle,
             layoutDensity = layoutDensity,
-            reduceMotionEnabled = reduceMotionEnabled,
+            reduceMotionEnabled = effectiveReduceMotion,
+            powerSavingModeEnabled = powerSavingModeEnabled,
             hapticFeedbackEnabled = hapticFeedbackEnabled,
             tabularNumbersEnabled = tabularNumbersEnabled,
             fontStylePreference = fontStylePreference,
-            liquidGlassOptics = liquidGlassOptics
+            liquidGlassOptics = effectiveOptics
         )
     }
 
@@ -132,7 +143,8 @@ fun VaultixTheme(
         CompositionLocalProvider(
             LocalBaseThemeColors provides baseGlassColors,
             LocalLiquidGlass provides glassColors,
-            LocalReduceMotionEnabled provides reduceMotionEnabled,
+            LocalReduceMotionEnabled provides effectiveReduceMotion,
+            LocalPowerSavingMode provides powerSavingModeEnabled,
             LocalAppearanceVisualConfig provides visualConfig,
             LocalHapticFeedback provides effectiveHaptic
         ) {

@@ -122,6 +122,7 @@ data class CloudVaultSettings(
     val tabularNumbersEnabled: Boolean = false,
     val layoutDensity: String = "COMFORTABLE",
     val reduceMotionEnabled: Boolean = false,
+    val powerSavingModeEnabled: Boolean = false,
     val hapticFeedbackEnabled: Boolean = true,
     val stealthOnLaunch: Boolean = false,
     val liquidGlassLabEnabled: Boolean = false,

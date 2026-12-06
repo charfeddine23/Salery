@@ -848,16 +848,23 @@ private fun CloudCardShimmerPlaceholder(
     index: Int
 ) {
     val colors = LiquidGlassTheme.colors
-    val infinite = rememberInfiniteTransition(label = "card_shimmer_$index")
-    val shimmerProgress by infinite.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "card_shimmer_sweep_$index"
-    )
+    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
+        com.example.ui.theme.LocalPowerSavingMode.current
+    val shimmerProgress: Float = if (reduceOrPowerSaving) {
+        0.5f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "card_shimmer_$index")
+        val animated by infinite.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.35f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "card_shimmer_sweep_$index"
+        )
+        animated
+    }
     val baseColor = if (isDark) colors.glassCard.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.85f)
     val highlightColor = if (isDark) colors.adaptiveCyan.copy(alpha = 0.14f) else Color(0xFFE0F2FE).copy(alpha = 0.85f)
     val shimmerBrush = Brush.linearGradient(

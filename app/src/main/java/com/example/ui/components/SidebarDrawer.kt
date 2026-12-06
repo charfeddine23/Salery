@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyExchange
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -84,6 +87,7 @@ fun SidebarDrawer(
     pendingSmsCount: Int = 0,
     updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
     onCheckForUpdates: () -> Unit = {},
+    onTogglePowerSaving: (Boolean) -> Unit = {},
     googleAuthState: GoogleAuthUiState = GoogleAuthUiState.SignedOut,
     modifier: Modifier = Modifier
 ) {
@@ -286,7 +290,85 @@ fun SidebarDrawer(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Quick Power Saving Toggle Card
+            val powerSavingOn = userSettings.powerSavingModeEnabled
+            val powerAccent = if (powerSavingOn) colors.adaptiveEmerald else colors.adaptiveAmber
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("drawer_power_saving_card"),
+                backgroundColor = if (powerSavingOn) {
+                    powerAccent.copy(alpha = 0.13f).solidOver(colors.glassCard)
+                } else {
+                    colors.glassCard
+                },
+                borderColor = if (powerSavingOn) {
+                    powerAccent.copy(alpha = 0.58f).solidOver(colors.glassCard)
+                } else {
+                    colors.glassBorderSubtle
+                },
+                shape = RoundedCornerShape(18.dp),
+                onClick = { onTogglePowerSaving(!powerSavingOn) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(powerAccent.copy(alpha = 0.16f).solidOver(colors.glassCard)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BatterySaver,
+                            contentDescription = if (isArabic) "توفير الطاقة" else "Power Saving",
+                            tint = powerAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabic) "وضع توفير الطاقة" else "Power Saving",
+                            color = colors.textPrimary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                if (powerSavingOn) "مفعل • إيقاف الحركة والتمويه والحساس" else "إلغاء الحركة والبلور والحساس والتحديث التلقائي"
+                            } else {
+                                if (powerSavingOn) "Active • Animations, blur & sensors off" else "Disable animations, blur, sensors & polling"
+                            },
+                            color = if (powerSavingOn) powerAccent else colors.textMuted,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Switch(
+                        checked = powerSavingOn,
+                        onCheckedChange = onTogglePowerSaving,
+                        modifier = Modifier.testTag("drawer_power_saving_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = if (colors.isDark) powerAccent else Color.White,
+                            checkedTrackColor = if (colors.isDark) powerAccent.copy(alpha = 0.35f) else powerAccent,
+                            uncheckedThumbColor = colors.textMuted,
+                            uncheckedTrackColor = colors.glassSurface
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // 4. Check for Updates (kept as-is below settings buttons)
             val hasPendingUpdate = updateUiState is AppUpdateUiState.Available ||

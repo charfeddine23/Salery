@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
@@ -1637,6 +1638,7 @@ fun AppearanceSettingsScreen(
     onToggleTabularNumbers: (Boolean) -> Unit = {},
     onSelectLayoutDensity: (String) -> Unit = {},
     onToggleReduceMotion: (Boolean) -> Unit = {},
+    onTogglePowerSaving: (Boolean) -> Unit = {},
     onToggleHapticFeedback: (Boolean) -> Unit = {},
     onToggleStealthOnLaunch: (Boolean) -> Unit = {},
     onResetAppearanceDefaults: () -> Unit = {},
@@ -1832,6 +1834,103 @@ fun AppearanceSettingsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+            }
+        }
+
+        // 1b. Power Saving Mode Card
+        item(key = "appearance_power_saving_mode") {
+            val powerOn = userSettings.powerSavingModeEnabled
+            val powerAccent = if (powerOn) colors.adaptiveEmerald else colors.adaptiveAmber
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("power_saving_setting_row"),
+                backgroundColor = if (powerOn) {
+                    powerAccent.copy(alpha = 0.11f).solidOver(colors.glassCard)
+                } else {
+                    colors.glassCard
+                },
+                borderColor = if (powerOn) powerAccent.copy(alpha = 0.68f) else colors.glassBorderSubtle,
+                shape = RoundedCornerShape(22.dp),
+                onClick = { onTogglePowerSaving(!powerOn) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(powerAccent.copy(alpha = 0.18f).solidOver(colors.glassCard)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BatterySaver,
+                            contentDescription = if (isArabic) "وضع توفير الطاقة" else "Power Saving Mode",
+                            tint = powerAccent,
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isArabic) "توفير الطاقة" else "Power Saving Mode",
+                                color = colors.textPrimary,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(powerAccent.copy(alpha = 0.18f).solidOver(colors.glassCard))
+                                    .border(1.dp, powerAccent.copy(alpha = 0.55f).solidOver(colors.glassCard), CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (powerOn) {
+                                        if (isArabic) "مفعّل" else "ON"
+                                    } else {
+                                        if (isArabic) "بطارية" else "ECO"
+                                    },
+                                    color = powerAccent,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = if (isArabic) {
+                                "يلغي جميع الرسوميات اللانهائية، والتمويه والزجاج السائل، وحساس الهز، ومؤقتات تحديث الأسعار التلقائية"
+                            } else {
+                                "Disables all continuous animations, backdrop blur & shaders, shake sensor, and automatic price polling"
+                            },
+                            color = if (powerOn) powerAccent else colors.textMuted,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = powerOn,
+                        onCheckedChange = onTogglePowerSaving,
+                        modifier = Modifier.testTag("power_saving_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = if (colors.isDark) powerAccent else Color.White,
+                            checkedTrackColor = if (colors.isDark) powerAccent.copy(alpha = 0.35f) else powerAccent,
+                            uncheckedThumbColor = colors.textMuted,
+                            uncheckedTrackColor = colors.glassSurface
+                        )
+                    )
                 }
             }
         }
