@@ -45,12 +45,8 @@ import com.example.market.SquareMarketCatalog
 import com.example.market.SquareMarketSourceSpec
 import com.example.market.SquareSourceCategory
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassColors
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.solidOver
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,6 +60,7 @@ fun SquarePriceWebsitesSelectorPanel(
     modifier: Modifier = Modifier
 ) {
     val colors = LiquidGlassTheme.colors
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     val allSources = SquareMarketCatalog.availableSources
     val allIds = SquareMarketCatalog.ALL_SOURCE_IDS
 
@@ -119,13 +116,13 @@ fun SquarePriceWebsitesSelectorPanel(
                     .defaultMinSize(minHeight = 40.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (allSelected) EmeraldNeon.copy(alpha = 0.16f).solidOver(colors.glassSurface)
-                        else CyanNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface)
+                        if (allSelected) colors.adaptiveEmerald.copy(alpha = 0.16f).solidOver(colors.glassSurface)
+                        else colors.adaptiveCyan.copy(alpha = 0.14f).solidOver(colors.glassSurface)
                     )
                     .border(
                         0.9.dp,
-                        if (allSelected) EmeraldNeon.copy(alpha = 0.45f)
-                        else CyanNeon.copy(alpha = 0.42f),
+                        if (allSelected) colors.adaptiveEmerald.copy(alpha = 0.45f)
+                        else colors.adaptiveCyan.copy(alpha = 0.42f),
                         RoundedCornerShape(50)
                     )
                     .clickable(onClick = onSelectAll)
@@ -137,12 +134,12 @@ fun SquarePriceWebsitesSelectorPanel(
                 Icon(
                     imageVector = Icons.Default.DoneAll,
                     contentDescription = null,
-                    tint = if (allSelected) EmeraldNeon else CyanNeon,
+                    tint = if (allSelected) colors.adaptiveEmerald else colors.adaptiveCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = if (isArabic) "تحديد الكل" else "Select All",
-                    color = if (allSelected) EmeraldNeon else CyanNeon,
+                    color = if (allSelected) colors.adaptiveEmerald else colors.adaptiveCyan,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -153,7 +150,7 @@ fun SquarePriceWebsitesSelectorPanel(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (isArabic) "يجب إبقاء موقع واحد على الأقل مفعّلاً" else "At least 1 website must stay enabled",
-                color = RoseNeon,
+                color = colors.adaptiveRose,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -167,17 +164,17 @@ fun SquarePriceWebsitesSelectorPanel(
             Triple(
                 SquareSourceCategory.PARALLEL,
                 if (isArabic) "مواقع السكوار والسوق الموازي" else "Parallel & Square Market",
-                EmeraldNeon
+                colors.adaptiveEmerald
             ),
             Triple(
                 SquareSourceCategory.GOLD,
                 if (isArabic) "مواقع أسعار الذهب العالمية" else "Global Gold Spot",
-                SquareGoldAccent
+                goldAccent
             ),
             Triple(
                 SquareSourceCategory.BANK,
                 if (isArabic) "مواقع البنوك والعملات الرسمية" else "Official Bank & FX",
-                CyanNeon
+                colors.adaptiveCyan
             )
         )
 
@@ -294,13 +291,13 @@ private fun SquareSourceToggleRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(AmberNeon.copy(alpha = 0.20f).solidOver(colors.glassCard))
-                            .border(0.7.dp, AmberNeon.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                            .background(colors.adaptiveAmber.copy(alpha = 0.20f).solidOver(colors.glassCard))
+                            .border(0.7.dp, colors.adaptiveAmber.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (isArabic) "جديد" else "NEW",
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
@@ -344,7 +341,7 @@ private fun SquareSourceToggleRow(
             checked = isSelected,
             onCheckedChange = { onToggle() },
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF0A1220),
+                checkedThumbColor = if (colors.isDark) Color(0xFF0A1220) else Color.White,
                 checkedTrackColor = accentColor,
                 uncheckedThumbColor = colors.textMuted,
                 uncheckedTrackColor = colors.glassSurface

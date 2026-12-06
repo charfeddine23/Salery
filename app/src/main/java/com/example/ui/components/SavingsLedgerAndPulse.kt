@@ -53,7 +53,6 @@ import com.example.data.UserSettings
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
@@ -242,13 +241,13 @@ fun SavingsActivityLedgerCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(AmberNeon.copy(alpha = 0.16f)),
+                            .background(colors.adaptiveAmber.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(18.dp)
                         )
                     }

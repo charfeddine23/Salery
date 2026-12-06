@@ -60,8 +60,6 @@ import com.example.ui.components.sortSquareTickerRows
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
@@ -213,12 +211,12 @@ fun SquareScreen(
                 Icon(
                     imageVector = Icons.Default.WarningAmber,
                     contentDescription = null,
-                    tint = AmberNeon,
+                    tint = colors.adaptiveAmber,
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = errorMessage,
-                    color = AmberNeon,
+                    color = colors.adaptiveAmber,
                     fontSize = typo.bodyXs
                 )
             }
@@ -377,7 +375,7 @@ fun SquareScreen(
                                 Icon(
                                     imageVector = if (isRefreshing) Icons.Default.AutoGraph else Icons.Default.WarningAmber,
                                     contentDescription = null,
-                                    tint = if (isRefreshing) SquareGoldAccent else AmberNeon,
+                                    tint = if (isRefreshing && colors.isDark) SquareGoldAccent else colors.adaptiveAmber,
                                     modifier = Modifier.size(dimens.iconSizeXl)
                                 )
                                 Spacer(modifier = Modifier.height(dimens.spacingSm))

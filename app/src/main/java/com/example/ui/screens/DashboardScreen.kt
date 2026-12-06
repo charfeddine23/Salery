@@ -80,10 +80,7 @@ import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.formatDzdAmount
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.DebtBtnGradient
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.ExpenseBtnGradient
 import com.example.ui.theme.IncomeBtnGradient
 import com.example.ui.theme.LiquidGlassColors
@@ -91,7 +88,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
 import com.example.viewmodel.FinancialSummary
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -241,7 +237,7 @@ fun DashboardScreen(
                                 title = strings.emptyTransactionsTitle,
                                 description = strings.emptyTransactionsDesc,
                                 icon = Icons.Default.Receipt,
-                                iconColor = CyanNeon,
+                                iconColor = colors.adaptiveCyan,
                                 actionText = strings.addFirstTransaction,
                                 onActionClick = onAddTransactionClick
                             )
@@ -338,7 +334,7 @@ fun DashboardScreen(
                             title = strings.emptyTransactionsTitle,
                             description = strings.emptyTransactionsDesc,
                             icon = Icons.Default.Receipt,
-                            iconColor = CyanNeon,
+                            iconColor = colors.adaptiveCyan,
                             actionText = strings.addFirstTransaction,
                             onActionClick = onAddTransactionClick
                         )
@@ -440,7 +436,7 @@ private fun ActiveDebtsBanner(
                 Icon(
                     imageVector = Icons.Default.CreditCard,
                     contentDescription = null,
-                    tint = AmberNeon,
+                    tint = colors.adaptiveAmber,
                     modifier = Modifier.size(dimens.iconSizeMd)
                 )
                 Spacer(modifier = Modifier.width(dimens.spacingSm))
@@ -460,7 +456,7 @@ private fun ActiveDebtsBanner(
             Text(
                 text = (if (isArabic) "ديون عليّ: " else "I Owe: ") +
                     com.example.ui.i18n.isolateLtr(formatDzd(summary.pendingDebtsOwedByMe, strings.currencyCode)),
-                color = AmberNeon,
+                color = colors.adaptiveAmber,
                 fontSize = typo.bodySm,
                 fontWeight = FontWeight.Bold,
                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -526,7 +522,7 @@ fun TransactionRowItem(
     val typo = LocalAdaptiveTypography.current
 
     val isIncome = transaction.type == TransactionType.INCOME
-    val amountColor = if (isIncome) EmeraldNeon else RoseNeon
+    val amountColor = if (isIncome) colors.adaptiveEmerald else colors.adaptiveRose
     val prefix = if (isIncome) "+" else "-"
 
     val icon: ImageVector = ExpenseCategories.getIcon(transaction.category)
@@ -615,19 +611,19 @@ fun TransactionRowItem(
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .clip(RoundedCornerShape(dimens.cornerRadiusXs))
-                            .background(AmberNeon.copy(alpha = 0.16f))
+                            .background(colors.adaptiveAmber.copy(alpha = 0.16f))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Savings,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(10.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = strings.paidFromSavingsBadge,
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -686,9 +682,9 @@ private fun BaridiMobSmsSuggestionBanner(
     var customReasonText by remember(latest.id, selectedType) { mutableStateOf("") }
 
     val isExpense = selectedType == TransactionType.EXPENSE
-    val accent = if (isExpense) RoseNeon else EmeraldNeon
+    val accent = if (isExpense) colors.adaptiveRose else colors.adaptiveEmerald
     val oppositeType = if (isExpense) TransactionType.INCOME else TransactionType.EXPENSE
-    val oppositeAccent = if (isExpense) EmeraldNeon else RoseNeon
+    val oppositeAccent = if (isExpense) colors.adaptiveEmerald else colors.adaptiveRose
 
     GlassCard(
         modifier = Modifier
@@ -790,7 +786,7 @@ private fun BaridiMobSmsSuggestionBanner(
                 ) {
                     Text(
                         text = if (isArabic) "عرض الكل" else "All",
-                        color = Color(0xFF818CF8),
+                        color = colors.adaptiveIndigo,
                         fontSize = typo.caption,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -822,7 +818,7 @@ private fun BaridiMobSmsSuggestionBanner(
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Text(
                                 text = "${formatDzd(latest.previousBalance, strings.currencyCode)} → ${formatDzd(latest.extractedBalance, strings.currencyCode)}",
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = typo.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -975,10 +971,11 @@ private fun CcpBalanceCard(
 
     val hasBalance = userSettings.latestSmsBalanceUpdatedAt > 0L || userSettings.latestSmsBalanceAmount >= 0.0
     val isNegativeBalance = hasBalance && userSettings.latestSmsBalanceAmount < 0.0
+    val waitingGold = if (colors.isDark) Color(0xFFFACC15) else colors.adaptiveAmber
     val balanceAccentColor = when {
-        isNegativeBalance -> RoseNeon
-        hasBalance -> EmeraldNeon
-        else -> Color(0xFFFACC15)
+        isNegativeBalance -> colors.adaptiveRose
+        hasBalance -> colors.adaptiveEmerald
+        else -> waitingGold
     }
     val hasBaseline = userSettings.smsSyncBaselineTimestampMillis > 0L
 
@@ -997,7 +994,7 @@ private fun CcpBalanceCard(
             .fillMaxWidth()
             .testTag("dashboard_ccp_balance_card"),
         backgroundColor = colors.glassCard,
-        borderColor = posteGold.copy(alpha = 0.45f),
+        borderColor = if (colors.isDark) posteGold.copy(alpha = 0.45f) else colors.adaptiveAmber.copy(alpha = 0.42f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg,
         onClick = onOpenBaridiMobSync
@@ -1130,7 +1127,7 @@ private fun CcpBalanceCard(
                     } else {
                         Text(
                             text = if (isArabic) "--- ${strings.currencyCode} • في انتظار رسالة أو اضغط للفتح" else "--- ${strings.currencyCode} • Waiting for SMS",
-                            color = posteGold,
+                            color = waitingGold,
                             fontSize = typo.body,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -1160,12 +1157,12 @@ private fun CcpBalanceCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFF818CF8).copy(alpha = 0.18f))
+                                .background(colors.adaptiveIndigo.copy(alpha = 0.16f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = if (isArabic) "$pendingCount رسائل جديدة" else "$pendingCount new SMS",
-                                color = Color(0xFF818CF8),
+                                color = colors.adaptiveIndigo,
                                 fontSize = typo.caption,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -1177,20 +1174,20 @@ private fun CcpBalanceCard(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(CyanNeon.copy(alpha = 0.12f))
+                                .background(colors.adaptiveCyan.copy(alpha = 0.12f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.HistoryToggleOff,
                                 contentDescription = null,
-                                tint = CyanNeon,
+                                tint = colors.adaptiveCyan,
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isArabic) "عدّ من الصفر" else "From 0",
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = typo.caption,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -1209,7 +1206,7 @@ private fun CcpBalanceCard(
                 ) {
                     Text(
                         text = com.example.ui.i18n.isolateLtr(updatedText),
-                        color = CyanNeon,
+                        color = colors.adaptiveCyan,
                         fontSize = typo.caption,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1

@@ -65,8 +65,6 @@ import com.example.market.SquareMarketCatalog
 import com.example.market.SquareMarketSnapshot
 import com.example.market.TROY_OUNCE_IN_GRAMS
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassColors
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
@@ -163,8 +161,10 @@ private val TickerGreenPill = Color(0xFF2EBD85)
 private val TickerRedPill = Color(0xFFF6465D)
 private val TickerNeutralPill = Color(0xFF475569)
 private val PinHighlightColor = Color(0xFFF97316)
+private val PinHighlightLight = Color(0xFFC2410C)
 
 private val UsedGoldAccent = Color(0xFFE08E26)
+private val UsedGoldLight = Color(0xFF9A3412)
 
 @Composable
 fun SquareCategoryTabStrip(
@@ -188,6 +188,7 @@ fun SquareCategoryTabStrip(
     )
 
     val typo = LocalAdaptiveTypography.current
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -205,7 +206,7 @@ fun SquareCategoryTabStrip(
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = SquareGoldAccent),
+                            indication = ripple(color = goldAccent),
                             onClick = { onSelectTab(tab) }
                         )
                         .padding(horizontal = 4.dp, vertical = 8.dp)
@@ -224,7 +225,7 @@ fun SquareCategoryTabStrip(
                             .width(24.dp)
                             .height(3.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) SquareGoldAccent else Color.Transparent)
+                            .background(if (isSelected) goldAccent else Color.Transparent)
                     )
                 }
             }
@@ -254,6 +255,7 @@ fun SquareVenueSubFilterStrip(
         SquareVenueFilter.USD to if (isArabic) "دولار $" else "USD"
     )
 
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -302,7 +304,7 @@ fun SquareVenueSubFilterStrip(
                 Icon(
                     imageVector = if (searchExpanded) Icons.Default.Close else Icons.Default.Search,
                     contentDescription = if (isArabic) "بحث" else "Search",
-                    tint = if (searchExpanded || searchQuery.isNotBlank()) SquareGoldAccent else colors.textSecondary,
+                    tint = if (searchExpanded || searchQuery.isNotBlank()) goldAccent else colors.textSecondary,
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -351,7 +353,7 @@ fun SquareVenueSubFilterStrip(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             ),
-                            cursorBrush = SolidColor(SquareGoldAccent),
+                            cursorBrush = SolidColor(goldAccent),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -436,6 +438,7 @@ private fun SortableHeaderCell(
     onClick: () -> Unit
 ) {
     val typo = LocalAdaptiveTypography.current
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 36.dp)
@@ -450,7 +453,7 @@ private fun SortableHeaderCell(
         ) {
             Text(
                 text = text,
-                color = if (active) SquareGoldAccent else colors.textMuted,
+                color = if (active) goldAccent else colors.textMuted,
                 fontSize = typo.bodyXs,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -458,7 +461,7 @@ private fun SortableHeaderCell(
             )
             SortTrianglesGlyph(
                 activeDirection = if (active) direction else SquareSortDirection.NONE,
-                activeColor = SquareGoldAccent,
+                activeColor = goldAccent,
                 idleColor = colors.textMuted.copy(alpha = 0.65f)
             )
         }
@@ -510,13 +513,16 @@ fun SquareExchangeTickerRow(
     val typo = LocalAdaptiveTypography.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
     val tnumStyle = TextStyle(fontFeatureSettings = "tnum")
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
+    val usedGoldAccent = if (colors.isDark) UsedGoldAccent else UsedGoldLight
+    val pinAccent = if (colors.isDark) PinHighlightColor else PinHighlightLight
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = SquareGoldAccent),
+                indication = ripple(color = goldAccent),
                 onClick = onRowClick
             )
             .padding(horizontal = if (layoutInfo.isCompactPhone) 10.dp else 12.dp, vertical = 11.dp)
@@ -604,19 +610,19 @@ fun SquareExchangeTickerRow(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(
-                                    if (isUsedGoldRow) UsedGoldAccent.copy(alpha = 0.20f)
+                                    if (isUsedGoldRow) usedGoldAccent.copy(alpha = 0.16f)
                                     else colors.glassSurface.copy(alpha = 0.9f)
                                 )
                                 .border(
                                     0.6.dp,
-                                    if (isUsedGoldRow) UsedGoldAccent.copy(alpha = 0.6f) else colors.glassBorderSubtle,
+                                    if (isUsedGoldRow) usedGoldAccent.copy(alpha = 0.55f) else colors.glassBorderSubtle,
                                     RoundedCornerShape(4.dp)
                                 )
                                 .padding(horizontal = 5.dp, vertical = 1.5.dp)
                         ) {
                             Text(
                                 text = tagText,
-                                color = if (isUsedGoldRow) UsedGoldAccent else colors.textSecondary,
+                                color = if (isUsedGoldRow) usedGoldAccent else colors.textSecondary,
                                 fontSize = typo.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
@@ -631,7 +637,7 @@ fun SquareExchangeTickerRow(
                             Icon(
                                 imageVector = Icons.Default.PushPin,
                                 contentDescription = if (isArabic) "مثبت" else "Pinned",
-                                tint = PinHighlightColor,
+                                tint = pinAccent,
                                 modifier = Modifier
                                     .size(11.dp)
                                     .rotate(35f)
@@ -863,7 +869,11 @@ private fun TickerLeadingEmblem(
         }
         is SquareTickerRowModel.GoldKarat -> {
             val isPrime = row.item.karat == 24 || row.item.karat == 18
-            val accentTint = if (row.item.isUsed) UsedGoldAccent else SquareGoldAccent
+            val accentTint = if (row.item.isUsed) {
+                if (colors.isDark) UsedGoldAccent else UsedGoldLight
+            } else {
+                if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
+            }
             val deepTint = if (row.item.isUsed) Color(0xFF9A3412) else SquareGoldDeep
             Box(
                 modifier = Modifier
@@ -872,8 +882,8 @@ private fun TickerLeadingEmblem(
                     .background(
                         Brush.linearGradient(
                             listOf(
-                                accentTint.copy(alpha = if (isPrime) 0.28f else 0.16f),
-                                deepTint.copy(alpha = 0.20f)
+                                accentTint.copy(alpha = if (isPrime) 0.24f else 0.14f),
+                                deepTint.copy(alpha = if (colors.isDark) 0.20f else 0.12f)
                             )
                         )
                     )
@@ -920,6 +930,9 @@ private fun TickerExpandedTray(
     onOpenInCalculator: () -> Unit
 ) {
     val unitDzd = if (isArabic) "دج" else "DZD"
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
+    val usedGoldAccent = if (colors.isDark) UsedGoldAccent else UsedGoldLight
+    val pinAccent = if (colors.isDark) PinHighlightColor else PinHighlightLight
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -938,21 +951,21 @@ private fun TickerExpandedTray(
                     TrayMetricBox(
                         label = if (isArabic) "أونصة (31.1غ)" else "1 Troy Oz",
                         value = "$${formatTickerPrice(row.goldOzUsd)}",
-                        valueColor = SquareGoldAccent,
+                        valueColor = goldAccent,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
                     TrayMetricBox(
                         label = if (isArabic) "إغلاق الأمس $" else "Prev Close $",
                         value = if (row.previousGoldOzUsd > 0.0) "$${formatTickerPrice(row.previousGoldOzUsd)}" else "---",
-                        valueColor = CyanNeon,
+                        valueColor = colors.adaptiveCyan,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
                     TrayMetricBox(
                         label = if (isArabic) "عيار 24 سكوار/غ" else "24K Square/g",
                         value = "${formatTickerCompact(row.dzdPerGram24KParallel)} $unitDzd",
-                        valueColor = EmeraldNeon,
+                        valueColor = colors.adaptiveEmerald,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
@@ -970,14 +983,14 @@ private fun TickerExpandedTray(
                             if (isArabic) "غرام (سكوار)" else "1g Square"
                         },
                         value = "${formatTickerCompact(row.item.pricePerGramDzdParallel)} $unitDzd",
-                        valueColor = if (row.item.isUsed) UsedGoldAccent else SquareGoldAccent,
+                        valueColor = if (row.item.isUsed) usedGoldAccent else goldAccent,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
                     TrayMetricBox(
                         label = if (isArabic) "إغلاق الأمس" else "Prev Close",
                         value = if (row.previousPrice > 0.0) "${formatTickerCompact(row.previousPrice)} $unitDzd" else "---",
-                        valueColor = CyanNeon,
+                        valueColor = colors.adaptiveCyan,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
@@ -1001,7 +1014,7 @@ private fun TickerExpandedTray(
                         } else {
                             "Estimated used/scrap dealer buyback price (-5% vs raw melt spot)"
                         },
-                        color = UsedGoldAccent,
+                        color = usedGoldAccent,
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1016,14 +1029,14 @@ private fun TickerExpandedTray(
                     TrayMetricBox(
                         label = if (isArabic) "شراء سكوار" else "Square Buy",
                         value = if (row.rate.parallelBuyDzd > 0.0) "${formatTickerPrice(row.rate.parallelBuyDzd)} $unitDzd" else "---",
-                        valueColor = EmeraldNeon,
+                        valueColor = colors.adaptiveEmerald,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
                     TrayMetricBox(
                         label = if (isArabic) "إغلاق الأمس" else "Prev Close",
                         value = if (row.previousPriceDzd > 0.0) "${formatTickerPrice(row.previousPriceDzd)} $unitDzd" else "---",
-                        valueColor = CyanNeon,
+                        valueColor = colors.adaptiveCyan,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )
@@ -1069,10 +1082,10 @@ private fun TickerExpandedTray(
                     .weight(1f)
                     .defaultMinSize(minHeight = 40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (isPinned) PinHighlightColor.copy(alpha = 0.16f) else colors.glassCard)
+                    .background(if (isPinned) pinAccent.copy(alpha = 0.14f) else colors.glassCard)
                     .border(
                         0.8.dp,
-                        if (isPinned) PinHighlightColor.copy(alpha = 0.55f) else colors.glassBorderSubtle,
+                        if (isPinned) pinAccent.copy(alpha = 0.50f) else colors.glassBorderSubtle,
                         RoundedCornerShape(10.dp)
                     )
                     .clickable(onClick = onTogglePin)
@@ -1083,7 +1096,7 @@ private fun TickerExpandedTray(
                     Icon(
                         imageVector = Icons.Default.PushPin,
                         contentDescription = null,
-                        tint = if (isPinned) PinHighlightColor else colors.textSecondary,
+                        tint = if (isPinned) pinAccent else colors.textSecondary,
                         modifier = Modifier
                             .size(14.dp)
                             .rotate(35f)
@@ -1095,7 +1108,7 @@ private fun TickerExpandedTray(
                         } else {
                             if (isArabic) "تثبيت في المفضلة" else "Pin to Favorites"
                         },
-                        color = if (isPinned) PinHighlightColor else colors.textPrimary,
+                        color = if (isPinned) pinAccent else colors.textPrimary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1107,8 +1120,8 @@ private fun TickerExpandedTray(
                     .weight(1f)
                     .defaultMinSize(minHeight = 40.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(SquareGoldAccent.copy(alpha = 0.18f))
-                    .border(0.8.dp, SquareGoldAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .background(goldAccent.copy(alpha = 0.16f))
+                    .border(0.8.dp, goldAccent.copy(alpha = 0.48f), RoundedCornerShape(10.dp))
                     .clickable(onClick = onOpenInCalculator)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
@@ -1117,13 +1130,13 @@ private fun TickerExpandedTray(
                     Icon(
                         imageVector = Icons.Default.Calculate,
                         contentDescription = null,
-                        tint = SquareGoldAccent,
+                        tint = goldAccent,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isArabic) "احسب في الحاسبة" else "Convert",
-                        color = SquareGoldAccent,
+                        color = goldAccent,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1185,7 +1198,9 @@ fun SquareQuickConverterCard(
 ) {
     val qty = amountInput.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
     val unitDzd = if (isArabic) "دج" else "DZD"
-    val parallelAccent = CyanNeon
+    val parallelAccent = colors.adaptiveCyan
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
+    val usedGoldAccent = if (colors.isDark) UsedGoldAccent else UsedGoldLight
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val activeGoldKarats = remember(snapshot, isUsedGold) {
@@ -1201,7 +1216,7 @@ fun SquareQuickConverterCard(
             .fillMaxWidth()
             .testTag("square_quick_converter"),
         backgroundColor = colors.glassCard,
-        borderColor = (if (isGoldMode && isUsedGold) UsedGoldAccent else SquareGoldAccent).copy(alpha = 0.35f),
+        borderColor = (if (isGoldMode && isUsedGold) usedGoldAccent else goldAccent).copy(alpha = 0.35f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg
     ) {
@@ -1218,7 +1233,7 @@ fun SquareQuickConverterCard(
                     Icon(
                         imageVector = Icons.Default.Calculate,
                         contentDescription = null,
-                        tint = if (isGoldMode && isUsedGold) UsedGoldAccent else SquareGoldAccent,
+                        tint = if (isGoldMode && isUsedGold) usedGoldAccent else goldAccent,
                         modifier = Modifier.size(dimens.iconSizeSm)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1238,14 +1253,14 @@ fun SquareQuickConverterCard(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isGoldMode) SquareGoldAccent.copy(alpha = 0.22f) else colors.glassSurface)
+                            .background(if (isGoldMode) goldAccent.copy(alpha = 0.22f) else colors.glassSurface)
                             .clickable { onModeChange(true) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = if (isArabic) "ذهب" else "Gold",
-                            color = if (isGoldMode) SquareGoldAccent else colors.textMuted,
+                            color = if (isGoldMode) goldAccent else colors.textMuted,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1280,10 +1295,10 @@ fun SquareQuickConverterCard(
                             .weight(1f)
                             .defaultMinSize(minHeight = 36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (!isUsedGold) SquareGoldAccent.copy(alpha = 0.20f) else colors.glassSurface)
+                            .background(if (!isUsedGold) goldAccent.copy(alpha = 0.20f) else colors.glassSurface)
                             .border(
                                 0.8.dp,
-                                if (!isUsedGold) SquareGoldAccent.copy(alpha = 0.55f) else colors.glassBorderSubtle,
+                                if (!isUsedGold) goldAccent.copy(alpha = 0.55f) else colors.glassBorderSubtle,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { onUsedGoldChange(false) }
@@ -1293,7 +1308,7 @@ fun SquareQuickConverterCard(
                     ) {
                         Text(
                             text = if (isArabic) "ذهب خام / جديد" else "Raw / New Gold",
-                            color = if (!isUsedGold) SquareGoldAccent else colors.textSecondary,
+                            color = if (!isUsedGold) goldAccent else colors.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -1304,10 +1319,10 @@ fun SquareQuickConverterCard(
                             .weight(1f)
                             .defaultMinSize(minHeight = 36.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isUsedGold) UsedGoldAccent.copy(alpha = 0.22f) else colors.glassSurface)
+                            .background(if (isUsedGold) usedGoldAccent.copy(alpha = 0.20f) else colors.glassSurface)
                             .border(
                                 0.8.dp,
-                                if (isUsedGold) UsedGoldAccent.copy(alpha = 0.65f) else colors.glassBorderSubtle,
+                                if (isUsedGold) usedGoldAccent.copy(alpha = 0.65f) else colors.glassBorderSubtle,
                                 RoundedCornerShape(10.dp)
                             )
                             .clickable { onUsedGoldChange(true) }
@@ -1317,7 +1332,7 @@ fun SquareQuickConverterCard(
                     ) {
                         Text(
                             text = if (isArabic) "ذهب مستعمل (كاسر)" else "Used Gold (Scrap)",
-                            color = if (isUsedGold) UsedGoldAccent else colors.textSecondary,
+                            color = if (isUsedGold) usedGoldAccent else colors.textSecondary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -1338,7 +1353,7 @@ fun SquareQuickConverterCard(
                 if (isGoldMode) {
                     activeGoldKarats.forEach { k ->
                         val active = k.karat == selectedKarat
-                        val chipAccent = if (isUsedGold) UsedGoldAccent else SquareGoldAccent
+                        val chipAccent = if (isUsedGold) usedGoldAccent else goldAccent
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 36.dp)
@@ -1449,7 +1464,7 @@ fun SquareQuickConverterCard(
                             fontFeatureSettings = "tnum",
                             textDirection = TextDirection.Ltr
                         ),
-                        cursorBrush = SolidColor(SquareGoldAccent),
+                        cursorBrush = SolidColor(goldAccent),
                         modifier = Modifier.weight(1f)
                     )
                     val selectedCurrencyLabel = if (isArabic) {
@@ -1483,7 +1498,7 @@ fun SquareQuickConverterCard(
                     TrayMetricBox(
                         label = if (isArabic) "القيمة (سكوار)" else "Square Value",
                         value = if (totalSquare > 0.0) "${formatTickerCompact(totalSquare)} $unitDzd" else "---",
-                        valueColor = if (isUsedGold) UsedGoldAccent else SquareGoldAccent,
+                        valueColor = if (isUsedGold) usedGoldAccent else goldAccent,
                         modifier = Modifier.weight(1.1f),
                         colors = colors
                     )
@@ -1497,7 +1512,7 @@ fun SquareQuickConverterCard(
                     TrayMetricBox(
                         label = if (isArabic) "بالدولار $" else "USD Spot",
                         value = "$${formatTickerPrice(totalUsd)}",
-                        valueColor = EmeraldNeon,
+                        valueColor = colors.adaptiveEmerald,
                         modifier = Modifier.weight(0.95f),
                         colors = colors
                     )
@@ -1523,7 +1538,7 @@ fun SquareQuickConverterCard(
                     TrayMetricBox(
                         label = if (isArabic) "شراء سكوار" else "Square Buy",
                         value = if (totalBuy > 0.0) "${formatTickerCompact(totalBuy)} $unitDzd" else "---",
-                        valueColor = EmeraldNeon,
+                        valueColor = colors.adaptiveEmerald,
                         modifier = Modifier.weight(1f),
                         colors = colors
                     )

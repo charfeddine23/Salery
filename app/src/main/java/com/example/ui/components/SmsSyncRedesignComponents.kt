@@ -92,14 +92,11 @@ import com.example.sms.SmsTaxAnomalyEntry
 import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.formatDzdAmount
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassColors
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalBreathingGlowEnabled
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -139,7 +136,7 @@ fun SmsHeroBalanceCard(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
     val tnum = TextStyle(fontFeatureSettings = "tnum")
-    val heroAccent = if (isNegativeBalance) RoseNeon else CyanNeon
+    val heroAccent = if (isNegativeBalance) colors.adaptiveRose else colors.adaptiveCyan
 
     GlassCard(
         modifier = Modifier
@@ -160,7 +157,7 @@ fun SmsHeroBalanceCard(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 heroAccent.copy(alpha = if (colors.isDark) 0.16f else 0.09f),
-                                EmeraldNeon.copy(alpha = if (colors.isDark) 0.07f else 0.04f),
+                                colors.adaptiveEmerald.copy(alpha = if (colors.isDark) 0.07f else 0.04f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * (if (isRtl) 0.15f else 0.85f), size.height * 0.12f),
@@ -194,18 +191,18 @@ fun SmsHeroBalanceCard(
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
-                                            CyanNeon.copy(alpha = 0.24f),
-                                            EmeraldNeon.copy(alpha = 0.18f)
+                                            colors.adaptiveCyan.copy(alpha = 0.24f),
+                                            colors.adaptiveEmerald.copy(alpha = 0.18f)
                                         )
                                     )
                                 )
-                                .border(1.dp, CyanNeon.copy(alpha = 0.40f), RoundedCornerShape(12.dp)),
+                                .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.40f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AccountBalanceWallet,
                                 contentDescription = null,
-                                tint = CyanNeon,
+                                tint = colors.adaptiveCyan,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -230,9 +227,9 @@ fun SmsHeroBalanceCard(
                                         .clip(CircleShape)
                                         .background(
                                             when {
-                                                !hasSmsPerm -> RoseNeon
-                                                autoSyncEnabled -> EmeraldNeon
-                                                else -> AmberNeon
+                                                !hasSmsPerm -> colors.adaptiveRose
+                                                autoSyncEnabled -> colors.adaptiveEmerald
+                                                else -> colors.adaptiveAmber
                                             }
                                         )
                                 )
@@ -243,7 +240,7 @@ fun SmsHeroBalanceCard(
                                 }
                                 Text(
                                     text = statusText,
-                                    color = if (hasSmsPerm && autoSyncEnabled) EmeraldNeon else colors.textMuted,
+                                    color = if (hasSmsPerm && autoSyncEnabled) colors.adaptiveEmerald else colors.textMuted,
                                     fontSize = typo.bodyXs,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -259,10 +256,10 @@ fun SmsHeroBalanceCard(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (controlsExpanded) CyanNeon.copy(alpha = 0.20f) else colors.glassSurface)
+                            .background(if (controlsExpanded) colors.adaptiveCyan.copy(alpha = 0.20f) else colors.glassSurface)
                             .border(
                                 0.9.dp,
-                                if (controlsExpanded) CyanNeon.copy(alpha = 0.55f) else colors.glassBorderSubtle,
+                                if (controlsExpanded) colors.adaptiveCyan.copy(alpha = 0.55f) else colors.glassBorderSubtle,
                                 RoundedCornerShape(14.dp)
                             )
                             .clickable(onClick = onToggleControls)
@@ -272,7 +269,7 @@ fun SmsHeroBalanceCard(
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = if (isArabic) "إعدادات المزامنة" else "Sync controls",
-                            tint = if (controlsExpanded) CyanNeon else colors.textSecondary,
+                            tint = if (controlsExpanded) colors.adaptiveCyan else colors.textSecondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -305,7 +302,7 @@ fun SmsHeroBalanceCard(
                         },
                         color = when {
                             !hasBalance -> colors.textMuted
-                            isNegativeBalance -> RoseNeon
+                            isNegativeBalance -> colors.adaptiveRose
                             else -> colors.textPrimary
                         },
                         fontSize = typo.display,
@@ -334,7 +331,7 @@ fun SmsHeroBalanceCard(
 
                         if (latestDelta != null && abs(latestDelta) > 0.01 && !isStealth) {
                             val isUp = latestDelta > 0
-                            val dColor = if (isUp) EmeraldNeon else RoseNeon
+                            val dColor = if (isUp) colors.adaptiveEmerald else colors.adaptiveRose
                             val sign = if (isUp) "+" else "-"
                             Box(
                                 modifier = Modifier
@@ -378,8 +375,8 @@ fun SmsHeroBalanceCard(
                                 if (isArabic) "تفعيل قراءة رسائل بريد الجزائر" else "Enable ALG Poste SMS Sync"
                             },
                             icon = Icons.Default.Refresh,
-                            containerColor = EmeraldNeon,
-                            contentColor = Color(0xFF042419),
+                            containerColor = colors.adaptiveEmerald,
+                            contentColor = colors.adaptiveEmerald.contrastInk(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("scan_alg_poste_sms_button"),
@@ -409,8 +406,10 @@ fun SmsHeroBalanceCard(
                                 checked = autoSyncEnabled && hasSmsPerm,
                                 onCheckedChange = onToggleAutoSync,
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = EmeraldNeon,
-                                    checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f)
+                                    checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                                    checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                                    uncheckedThumbColor = colors.textMuted,
+                                    uncheckedTrackColor = colors.glassSurface
                                 )
                             )
                         }
@@ -426,7 +425,7 @@ fun SmsHeroBalanceCard(
                                 Icon(
                                     imageVector = Icons.Default.HistoryToggleOff,
                                     contentDescription = null,
-                                    tint = if (hasFreshBaseline) CyanNeon else colors.textMuted,
+                                    tint = if (hasFreshBaseline) colors.adaptiveCyan else colors.textMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -450,7 +449,7 @@ fun SmsHeroBalanceCard(
                                         }
                                         Text(
                                             text = if (isArabic) "تجاهل ما قبل $dateFmt" else "Ignoring before $dateFmt",
-                                            color = CyanNeon,
+                                            color = colors.adaptiveCyan,
                                             fontSize = typo.bodyXs
                                         )
                                     }
@@ -462,8 +461,8 @@ fun SmsHeroBalanceCard(
                                     modifier = Modifier
                                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(CyanNeon.copy(alpha = 0.16f))
-                                        .border(0.8.dp, CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                        .background(colors.adaptiveCyan.copy(alpha = 0.16f))
+                                        .border(0.8.dp, colors.adaptiveCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                                         .clickable(onClick = onSkipOldSms)
                                         .padding(horizontal = 12.dp, vertical = 8.dp)
                                         .testTag("skip_old_sms_button"),
@@ -473,13 +472,13 @@ fun SmsHeroBalanceCard(
                                         Icon(
                                             imageVector = Icons.Default.RestartAlt,
                                             contentDescription = null,
-                                            tint = CyanNeon,
+                                            tint = colors.adaptiveCyan,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = if (isArabic) "من الصفر" else "Start 0",
-                                            color = CyanNeon,
+                                            color = colors.adaptiveCyan,
                                             fontSize = typo.bodyXs,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1
@@ -545,7 +544,7 @@ fun SmsWorkspaceSegmentedTabs(
             label = if (isArabic) "الضرائب" else "Taxes",
             count = taxesCount,
             icon = Icons.Default.Policy,
-            accent = AmberNeon,
+            accent = colors.adaptiveAmber,
             tag = "sms_tab_taxes"
         ),
         TabSpec(
@@ -553,7 +552,7 @@ fun SmsWorkspaceSegmentedTabs(
             label = if (isArabic) "المعاملات" else "Activity",
             count = transactionsCount,
             icon = Icons.Default.SwapHoriz,
-            accent = EmeraldNeon,
+            accent = colors.adaptiveEmerald,
             tag = "sms_tab_transactions"
         ),
         TabSpec(
@@ -561,7 +560,7 @@ fun SmsWorkspaceSegmentedTabs(
             label = if (isArabic) "الفاشلة" else "Failed",
             count = failedCount,
             icon = Icons.Default.Replay,
-            accent = RoseNeon,
+            accent = colors.adaptiveRose,
             tag = "sms_tab_failed"
         ),
         TabSpec(
@@ -569,7 +568,7 @@ fun SmsWorkspaceSegmentedTabs(
             label = if (isArabic) "الأرشيف" else "Archive",
             count = archiveCount,
             icon = Icons.Default.VerifiedUser,
-            accent = CyanNeon,
+            accent = colors.adaptiveCyan,
             tag = "sms_tab_archive"
         )
     )
@@ -677,7 +676,7 @@ fun SmsAnnualTaxSummaryCard(
             .fillMaxWidth()
             .testTag("sms_annual_taxes_summary_card"),
         backgroundColor = colors.glassCard,
-        borderColor = AmberNeon.copy(alpha = 0.52f),
+        borderColor = colors.adaptiveAmber.copy(alpha = 0.52f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg,
         breathingGlow = false
@@ -690,8 +689,8 @@ fun SmsAnnualTaxSummaryCard(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                AmberNeon.copy(alpha = if (colors.isDark) 0.20f else 0.12f),
-                                RoseNeon.copy(alpha = if (colors.isDark) 0.08f else 0.04f),
+                                colors.adaptiveAmber.copy(alpha = if (colors.isDark) 0.20f else 0.12f),
+                                colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.08f else 0.04f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * (if (isRtl) 0.85f else 0.15f), size.height * 0.2f),
@@ -712,14 +711,14 @@ fun SmsAnnualTaxSummaryCard(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AmberNeon.copy(alpha = 0.18f))
-                                .border(0.9.dp, AmberNeon.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                                .background(colors.adaptiveAmber.copy(alpha = 0.18f))
+                                .border(0.9.dp, colors.adaptiveAmber.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ReceiptLong,
                                 contentDescription = null,
-                                tint = AmberNeon,
+                                tint = colors.adaptiveAmber,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -744,8 +743,8 @@ fun SmsAnnualTaxSummaryCard(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(CyanNeon.copy(alpha = 0.14f))
-                            .border(0.9.dp, CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(50))
+                            .background(colors.adaptiveCyan.copy(alpha = 0.14f))
+                            .border(0.9.dp, colors.adaptiveCyan.copy(alpha = 0.42f), RoundedCornerShape(50))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                             .testTag("sms_annual_taxes_reference_badge"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -754,7 +753,7 @@ fun SmsAnnualTaxSummaryCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
-                            tint = CyanNeon,
+                            tint = colors.adaptiveCyan,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
@@ -763,7 +762,7 @@ fun SmsAnnualTaxSummaryCard(
                             } else {
                                 "Since ${summary.referenceStartDateLabel}"
                             },
-                            color = CyanNeon,
+                            color = colors.adaptiveCyan,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
@@ -775,7 +774,7 @@ fun SmsAnnualTaxSummaryCard(
 
                 Text(
                     text = isolateLtr(formatDzdAmount(summary.totalYearTaxesDzd, currencyCode, isStealth)),
-                    color = AmberNeon,
+                    color = colors.adaptiveAmber,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
                     style = tnum,
@@ -806,8 +805,8 @@ fun SmsAnnualTaxSummaryCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.12f))
-                            .border(0.7.dp, EmeraldNeon.copy(alpha = 0.30f), RoundedCornerShape(10.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.12f))
+                            .border(0.7.dp, colors.adaptiveEmerald.copy(alpha = 0.30f), RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -816,7 +815,7 @@ fun SmsAnnualTaxSummaryCard(
                             } else {
                                 "Logged: ${formatDzdAmount(summary.recordedYearTaxesDzd, currencyCode, isStealth)}"
                             },
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = typo.bodyXs,
                             fontWeight = FontWeight.Bold,
                             style = tnum,
@@ -849,7 +848,7 @@ fun SmsTaxFeeCompactCard(
             .fillMaxWidth()
             .testTag("tax_discrepancy_hunter_card"),
         backgroundColor = colors.glassCard,
-        borderColor = AmberNeon.copy(alpha = 0.42f),
+        borderColor = colors.adaptiveAmber.copy(alpha = 0.42f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg
     ) {
@@ -864,7 +863,7 @@ fun SmsTaxFeeCompactCard(
                     .width(4.dp)
                     .fillMaxHeight()
                     .background(
-                        Brush.verticalGradient(listOf(AmberNeon, RoseNeon))
+                        Brush.verticalGradient(listOf(colors.adaptiveAmber, colors.adaptiveRose))
                     )
             )
             Column(modifier = Modifier.weight(1f).padding(dimens.cardPaddingSmall)) {
@@ -878,13 +877,13 @@ fun SmsTaxFeeCompactCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(11.dp))
-                            .background(AmberNeon.copy(alpha = 0.16f)),
+                            .background(colors.adaptiveAmber.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Policy,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(dimens.iconSizeSm)
                         )
                     }
@@ -910,12 +909,12 @@ fun SmsTaxFeeCompactCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(9.dp))
-                            .background(RoseNeon.copy(alpha = 0.14f))
+                            .background(colors.adaptiveRose.copy(alpha = 0.14f))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = if (isStealth) "••••" else isolateLtr("-" + formatDzdAmount(anomaly.taxAmount, currency, false)),
-                            color = RoseNeon,
+                            color = colors.adaptiveRose,
                             fontSize = typo.body,
                             fontWeight = FontWeight.ExtraBold,
                             style = TextStyle(fontFeatureSettings = "tnum"),
@@ -960,19 +959,19 @@ fun SmsTaxFeeCompactCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.14f))
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "تم تسجيل الاقتطاع في المصاريف" else "Fee logged to Expenses",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = typo.bodySm,
                             fontWeight = FontWeight.Bold
                         )
@@ -983,8 +982,8 @@ fun SmsTaxFeeCompactCard(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = dimens.buttonHeight)
                             .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                            .background(AmberNeon.copy(alpha = 0.18f))
-                            .border(0.8.dp, AmberNeon.copy(alpha = 0.5f), RoundedCornerShape(dimens.cornerRadiusSm))
+                            .background(colors.adaptiveAmber.copy(alpha = 0.18f))
+                            .border(0.8.dp, colors.adaptiveAmber.copy(alpha = 0.5f), RoundedCornerShape(dimens.cornerRadiusSm))
                             .clickable(onClick = onRecordAsExpense)
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                             .testTag("record_tax_expense_button"),
@@ -994,13 +993,13 @@ fun SmsTaxFeeCompactCard(
                         Icon(
                             imageVector = Icons.Default.AddCircle,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "تسجيل كرسوم في المصاريف" else "Record Fee as Expense",
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             fontSize = typo.bodySm,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -1022,7 +1021,7 @@ fun SmsCleanBalanceTimelineRow(
     currency: String,
     colors: LiquidGlassColors,
     failedStatusLabel: String? = null,
-    failedStatusColor: Color = RoseNeon
+    failedStatusColor: Color = colors.adaptiveRose
 ) {
     var peekRaw by remember { mutableStateOf(false) }
     val typo = LocalAdaptiveTypography.current
@@ -1036,8 +1035,8 @@ fun SmsCleanBalanceTimelineRow(
     }
     val deltaColor = when {
         effectiveDelta == null -> colors.textMuted
-        effectiveDelta > 0.005 -> EmeraldNeon
-        effectiveDelta < -0.005 -> RoseNeon
+        effectiveDelta > 0.005 -> colors.adaptiveEmerald
+        effectiveDelta < -0.005 -> colors.adaptiveRose
         else -> colors.textMuted
     }
     val deltaLabel = when {
@@ -1149,7 +1148,7 @@ fun SmsCleanBalanceTimelineRow(
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "${if (isArabic) "الرصيد:" else "Solde:"} ${isolateLtr(formatDzdAmount(snapshot.balance, currency, isStealth))}",
-                    color = if (snapshot.balance < 0.0) RoseNeon else colors.textMuted,
+                    color = if (snapshot.balance < 0.0) colors.adaptiveRose else colors.textMuted,
                     fontSize = typo.caption,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
@@ -1196,7 +1195,7 @@ fun SmsFailedTransactionsSummaryCard(
             .fillMaxWidth()
             .testTag("sms_failed_transactions_summary_card"),
         backgroundColor = colors.glassCard,
-        borderColor = RoseNeon.copy(alpha = 0.48f),
+        borderColor = colors.adaptiveRose.copy(alpha = 0.48f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg,
         breathingGlow = false
@@ -1209,8 +1208,8 @@ fun SmsFailedTransactionsSummaryCard(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                RoseNeon.copy(alpha = if (colors.isDark) 0.18f else 0.10f),
-                                EmeraldNeon.copy(alpha = if (colors.isDark) 0.08f else 0.04f),
+                                colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.18f else 0.10f),
+                                colors.adaptiveEmerald.copy(alpha = if (colors.isDark) 0.08f else 0.04f),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * (if (isRtl) 0.85f else 0.15f), size.height * 0.2f),
@@ -1231,14 +1230,14 @@ fun SmsFailedTransactionsSummaryCard(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(RoseNeon.copy(alpha = 0.16f))
-                                .border(0.9.dp, RoseNeon.copy(alpha = 0.45f), RoundedCornerShape(11.dp)),
+                                .background(colors.adaptiveRose.copy(alpha = 0.16f))
+                                .border(0.9.dp, colors.adaptiveRose.copy(alpha = 0.45f), RoundedCornerShape(11.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Replay,
                                 contentDescription = null,
-                                tint = RoseNeon,
+                                tint = colors.adaptiveRose,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -1265,10 +1264,10 @@ fun SmsFailedTransactionsSummaryCard(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background((if (conflictingCount > 0) AmberNeon else EmeraldNeon).copy(alpha = 0.14f))
+                            .background((if (conflictingCount > 0) colors.adaptiveAmber else colors.adaptiveEmerald).copy(alpha = 0.14f))
                             .border(
                                 0.9.dp,
-                                (if (conflictingCount > 0) AmberNeon else EmeraldNeon).copy(alpha = 0.42f),
+                                (if (conflictingCount > 0) colors.adaptiveAmber else colors.adaptiveEmerald).copy(alpha = 0.42f),
                                 RoundedCornerShape(50)
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1278,7 +1277,7 @@ fun SmsFailedTransactionsSummaryCard(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = if (conflictingCount > 0) AmberNeon else EmeraldNeon,
+                            tint = if (conflictingCount > 0) colors.adaptiveAmber else colors.adaptiveEmerald,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
@@ -1287,7 +1286,7 @@ fun SmsFailedTransactionsSummaryCard(
                             } else {
                                 if (isArabic) "الحساب محمي ✓" else "Ledger Protected ✓"
                             },
-                            color = if (conflictingCount > 0) AmberNeon else EmeraldNeon,
+                            color = if (conflictingCount > 0) colors.adaptiveAmber else colors.adaptiveEmerald,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1
@@ -1299,7 +1298,7 @@ fun SmsFailedTransactionsSummaryCard(
 
                 Text(
                     text = isolateLtr(formatDzdAmount(totalRecovered, currencyCode, isStealth)),
-                    color = EmeraldNeon,
+                    color = colors.adaptiveEmerald,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.ExtraBold,
                     style = tnum,
@@ -1336,8 +1335,8 @@ fun SmsFailedTransactionsSummaryCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(AmberNeon.copy(alpha = 0.14f))
-                                .border(0.7.dp, AmberNeon.copy(alpha = 0.32f), RoundedCornerShape(10.dp))
+                                .background(colors.adaptiveAmber.copy(alpha = 0.14f))
+                                .border(0.7.dp, colors.adaptiveAmber.copy(alpha = 0.32f), RoundedCornerShape(10.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
@@ -1346,7 +1345,7 @@ fun SmsFailedTransactionsSummaryCard(
                                 } else {
                                     "Unrefunded fees: ${formatDzdAmount(totalUnrefundedFees, currencyCode, isStealth)}"
                                 },
-                                color = AmberNeon,
+                                color = colors.adaptiveAmber,
                                 fontSize = typo.bodyXs,
                                 fontWeight = FontWeight.Bold,
                                 style = tnum
@@ -1385,9 +1384,9 @@ fun SmsFailedTransactionCard(
         else -> if (isArabic) "رصد صامت بالرسالة القادمة" else "Silent Next-SMS Catch"
     }
     val kindAccent = when (entry.detectionKind) {
-        "FAILED_WITH_FEE_KEPT" -> AmberNeon
-        "EXPLICIT_REFUND_REVERSAL", "SILENT_BALANCE_JUMP", "MULTI_DEBIT_RECOVERY" -> EmeraldNeon
-        else -> RoseNeon
+        "FAILED_WITH_FEE_KEPT" -> colors.adaptiveAmber
+        "EXPLICIT_REFUND_REVERSAL", "SILENT_BALANCE_JUMP", "MULTI_DEBIT_RECOVERY" -> colors.adaptiveEmerald
+        else -> colors.adaptiveRose
     }
 
     GlassCard(
@@ -1395,7 +1394,7 @@ fun SmsFailedTransactionCard(
             .fillMaxWidth()
             .testTag("sms_failed_transaction_card"),
         backgroundColor = colors.glassCard,
-        borderColor = RoseNeon.copy(alpha = 0.42f),
+        borderColor = colors.adaptiveRose.copy(alpha = 0.42f),
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg
     ) {
@@ -1409,7 +1408,7 @@ fun SmsFailedTransactionCard(
                     .width(4.dp)
                     .fillMaxHeight()
                     .background(
-                        Brush.verticalGradient(listOf(RoseNeon, AmberNeon, EmeraldNeon))
+                        Brush.verticalGradient(listOf(colors.adaptiveRose, colors.adaptiveAmber, colors.adaptiveEmerald))
                     )
             )
             Column(modifier = Modifier.weight(1f).padding(dimens.cardPaddingSmall)) {
@@ -1421,13 +1420,13 @@ fun SmsFailedTransactionCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(11.dp))
-                            .background(RoseNeon.copy(alpha = 0.16f)),
+                            .background(colors.adaptiveRose.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Replay,
                             contentDescription = null,
-                            tint = RoseNeon,
+                            tint = colors.adaptiveRose,
                             modifier = Modifier.size(dimens.iconSizeSm)
                         )
                     }
@@ -1473,12 +1472,12 @@ fun SmsFailedTransactionCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.15f))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.15f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = if (isStealth) "••••" else isolateLtr("+" + formatDzdAmount(entry.recoveredAmount, currency, false)),
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = typo.bodySm,
                                 fontWeight = FontWeight.ExtraBold,
                                 style = tnum,
@@ -1525,7 +1524,7 @@ fun SmsFailedTransactionCard(
                         FailedProofCell(
                             label = if (isArabic) "بعد الخصم الوهمي" else "After Ghost Debit",
                             value = isolateLtr(formatDzdAmount(entry.balanceAfterDebit, currency, isStealth)),
-                            valueColor = RoseNeon,
+                            valueColor = colors.adaptiveRose,
                             mutedColor = colors.textMuted,
                             modifier = Modifier.weight(1f)
                         )
@@ -1545,7 +1544,7 @@ fun SmsFailedTransactionCard(
                         FailedProofCell(
                             label = if (isArabic) "الفعلي عند الرجوع" else "Actual Returned",
                             value = isolateLtr(formatDzdAmount(entry.actualBalanceAtRecovery, currency, isStealth)),
-                            valueColor = EmeraldNeon,
+                            valueColor = colors.adaptiveEmerald,
                             mutedColor = colors.textMuted,
                             modifier = Modifier.weight(1f)
                         )
@@ -1569,7 +1568,7 @@ fun SmsFailedTransactionCard(
                         } else {
                             if (isArabic) "عرض نصوص رسالتي الخصم والاسترجاع ▼" else "Show debit & recovery SMS ▼"
                         },
-                        color = CyanNeon,
+                        color = colors.adaptiveCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
@@ -1589,13 +1588,13 @@ fun SmsFailedTransactionCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(RoseNeon.copy(alpha = 0.08f))
-                                        .border(0.6.dp, RoseNeon.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                                        .background(colors.adaptiveRose.copy(alpha = 0.08f))
+                                        .border(0.6.dp, colors.adaptiveRose.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
                                         .padding(8.dp)
                                 ) {
                                     Text(
                                         text = if (isArabic) "1) رسالة الخصم الفاشلة:" else "1) Failed Debit SMS:",
-                                        color = RoseNeon,
+                                        color = colors.adaptiveRose,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1611,13 +1610,13 @@ fun SmsFailedTransactionCard(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.08f))
-                                        .border(0.6.dp, EmeraldNeon.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                                        .background(colors.adaptiveEmerald.copy(alpha = 0.08f))
+                                        .border(0.6.dp, colors.adaptiveEmerald.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
                                         .padding(8.dp)
                                 ) {
                                     Text(
                                         text = if (isArabic) "2) الرسالة الكاشفة للاسترجاع:" else "2) Recovery Reveal SMS:",
-                                        color = EmeraldNeon,
+                                        color = colors.adaptiveEmerald,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1640,8 +1639,8 @@ fun SmsFailedTransactionCard(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = dimens.buttonHeight)
                             .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                            .background(RoseNeon.copy(alpha = 0.18f))
-                            .border(0.8.dp, RoseNeon.copy(alpha = 0.55f), RoundedCornerShape(dimens.cornerRadiusSm))
+                            .background(colors.adaptiveRose.copy(alpha = 0.18f))
+                            .border(0.8.dp, colors.adaptiveRose.copy(alpha = 0.55f), RoundedCornerShape(dimens.cornerRadiusSm))
                             .clickable(onClick = onResolveConflicting)
                             .padding(horizontal = 12.dp, vertical = 9.dp)
                             .testTag("resolve_failed_tx_button"),
@@ -1651,7 +1650,7 @@ fun SmsFailedTransactionCard(
                         Icon(
                             imageVector = Icons.Default.DeleteSweep,
                             contentDescription = null,
-                            tint = RoseNeon,
+                            tint = colors.adaptiveRose,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1661,7 +1660,7 @@ fun SmsFailedTransactionCard(
                             } else {
                                 "Delete Ghost Ledger Entry to Fix Balance ($conflictingLedgerCount)"
                             },
-                            color = RoseNeon,
+                            color = colors.adaptiveRose,
                             fontSize = typo.bodySm,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -1673,13 +1672,13 @@ fun SmsFailedTransactionCard(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.13f))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.13f))
                             .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1689,7 +1688,7 @@ fun SmsFailedTransactionCard(
                             } else {
                                 "Auto-excluded from Expenses & Income ✓"
                             },
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = typo.bodyXs,
                             fontWeight = FontWeight.Bold
                         )
@@ -1742,7 +1741,7 @@ fun SmsCleanArchiveRow(
     val amountText = item.extractedTxAmount?.let { amt ->
         val isExp = item.extractedIsExpense ?: true
         val prefix = if (isExp) "-" else "+"
-        val color = if (isExp) RoseNeon else EmeraldNeon
+        val color = if (isExp) colors.adaptiveRose else colors.adaptiveEmerald
         (if (isStealth) "••••" else isolateLtr("$prefix${formatDzdAmount(amt, currency)}")) to color
     }
 
@@ -1764,7 +1763,7 @@ fun SmsCleanArchiveRow(
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = CyanNeon,
+                    tint = colors.adaptiveCyan,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1802,7 +1801,7 @@ fun SmsCleanArchiveRow(
                 item.extractedBalance?.let { bal ->
                     Text(
                         text = if (isStealth) "••••" else "${if (isArabic) "رصيد:" else "Solde:"} ${isolateLtr(formatDzdAmount(bal, currency))}",
-                        color = if (bal < 0.0) RoseNeon else colors.textMuted,
+                        color = if (bal < 0.0) colors.adaptiveRose else colors.textMuted,
                         fontSize = typo.bodyXs,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1
@@ -1854,7 +1853,7 @@ fun SmsManualTestAccordion(
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = CyanNeon,
+                        tint = colors.adaptiveCyan,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1901,7 +1900,7 @@ fun SmsManualTestAccordion(
                                 fontFamily = FontFamily.Monospace,
                                 textDirection = TextDirection.Ltr
                             ),
-                            cursorBrush = SolidColor(CyanNeon),
+                            cursorBrush = SolidColor(colors.adaptiveCyan),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("manual_sms_input")
@@ -1919,7 +1918,7 @@ fun SmsManualTestAccordion(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(RoseNeon.copy(alpha = 0.14f))
+                                .background(colors.adaptiveRose.copy(alpha = 0.14f))
                                 .clickable {
                                     onManualSmsTextChange("ALG Poste: Retrait GAB -300.00 DA le 15/11/2026. Nouveau solde: 24500.00 DA")
                                 }
@@ -1928,7 +1927,7 @@ fun SmsManualTestAccordion(
                         ) {
                             Text(
                                 text = if (isArabic) "نموذج سحب" else "Sample Withdraw",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1938,7 +1937,7 @@ fun SmsManualTestAccordion(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.14f))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.14f))
                                 .clickable {
                                     val base = if (latestBalance >= 1000.0) latestBalance else 24500.0
                                     val nextFmt = String.format(Locale.US, "%.2f", base + 15000.0)
@@ -1949,7 +1948,7 @@ fun SmsManualTestAccordion(
                         ) {
                             Text(
                                 text = if (isArabic) "نموذج دخل" else "Sample Income",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1961,8 +1960,8 @@ fun SmsManualTestAccordion(
                     GlassButton(
                         text = if (isArabic) "تحليل الرسالة" else "Analyze SMS",
                         enabled = manualSmsText.isNotBlank(),
-                        containerColor = CyanNeon,
-                        contentColor = Color(0xFF04202C),
+                        containerColor = colors.adaptiveCyan,
+                        contentColor = colors.adaptiveCyan.contrastInk(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("analyze_manual_sms_button"),

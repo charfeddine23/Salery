@@ -49,13 +49,9 @@ import com.example.market.SquareMarketSnapshot
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,7 +100,7 @@ fun AssetsLauncherCard(
         shape = RoundedCornerShape(dimens.cornerRadiusXl),
         backgroundColor = colors.glassCard,
         cornerRadius = dimens.cornerRadiusXl,
-        borderColor = AmberNeon.copy(alpha = 0.36f),
+        borderColor = colors.adaptiveAmber.copy(alpha = 0.36f),
         onClick = onOpenAssetsScreen
     ) {
         Row(
@@ -119,16 +115,16 @@ fun AssetsLauncherCard(
                     .clip(RoundedCornerShape(14.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(AmberNeon.copy(alpha = 0.24f), CyanNeon.copy(alpha = 0.20f))
+                            listOf(colors.adaptiveAmber.copy(alpha = 0.24f), colors.adaptiveCyan.copy(alpha = 0.20f))
                         )
                     )
-                    .border(1.dp, AmberNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp)),
+                    .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.42f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.WorkspacePremium,
                     contentDescription = null,
-                    tint = AmberNeon,
+                    tint = colors.adaptiveAmber,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -171,7 +167,7 @@ fun AssetsLauncherCard(
                 if (combinedAssetsDzd > 0.0) {
                     Text(
                         text = isolateLtr(formatDzd(combinedAssetsDzd, strings.currencyCode, isStealth)),
-                        color = EmeraldNeon,
+                        color = colors.adaptiveEmerald,
                         fontSize = typo.bodySm,
                         fontWeight = FontWeight.ExtraBold,
                         style = tnumStyle,
@@ -185,7 +181,7 @@ fun AssetsLauncherCard(
                 } else {
                     Text(
                         text = if (isArabic) "إضافة" else "Open",
-                        color = AmberNeon,
+                        color = colors.adaptiveAmber,
                         fontSize = typo.bodyXs,
                         fontWeight = FontWeight.Bold
                     )
@@ -197,7 +193,7 @@ fun AssetsLauncherCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = if (isArabic) "فتح الأصول" else "Open Assets",
-                tint = AmberNeon,
+                tint = colors.adaptiveAmber,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -225,7 +221,7 @@ fun CryptoReadOnlySummaryCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(dimens.cornerRadiusLg))
             .background(colors.glassSurface.copy(alpha = 0.78f))
-            .border(1.dp, CyanNeon.copy(alpha = 0.32f), RoundedCornerShape(dimens.cornerRadiusLg))
+            .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.32f), RoundedCornerShape(dimens.cornerRadiusLg))
             .padding(dimens.cardPadding)
             .testTag("assets_crypto_readonly_card")
     ) {
@@ -239,13 +235,13 @@ fun CryptoReadOnlySummaryCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(CyanNeon.copy(alpha = 0.16f)),
+                        .background(colors.adaptiveCyan.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.CurrencyBitcoin,
                         contentDescription = null,
-                        tint = CyanNeon,
+                        tint = colors.adaptiveCyan,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -272,20 +268,20 @@ fun CryptoReadOnlySummaryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(CyanNeon.copy(alpha = 0.14f))
-                    .border(1.dp, CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .background(colors.adaptiveCyan.copy(alpha = 0.14f))
+                    .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Visibility,
                     contentDescription = null,
-                    tint = CyanNeon,
+                    tint = colors.adaptiveCyan,
                     modifier = Modifier.size(12.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = if (isArabic) "للعرض فقط" else "Display Only",
-                    color = CyanNeon,
+                    color = colors.adaptiveCyan,
                     fontSize = typo.caption,
                     fontWeight = FontWeight.Bold
                 )
@@ -307,7 +303,7 @@ fun CryptoReadOnlySummaryCard(
                 }
                 Text(
                     text = formattedUsd,
-                    color = CyanNeon,
+                    color = colors.adaptiveCyan,
                     fontSize = typo.titleLg,
                     fontWeight = FontWeight.ExtraBold,
                     style = tnumStyle
@@ -315,7 +311,7 @@ fun CryptoReadOnlySummaryCard(
                 if (approxDzd != null && approxDzd > 0.0) {
                     Text(
                         text = "≈ ${isolateLtr(formatDzd(approxDzd, strings.currencyCode, isStealth))}",
-                        color = EmeraldNeon,
+                        color = colors.adaptiveEmerald,
                         fontSize = typo.bodySm,
                         fontWeight = FontWeight.Bold,
                         style = tnumStyle
@@ -368,13 +364,13 @@ fun GoldHoldingRowItem(
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(AmberNeon.copy(alpha = 0.16f))
-                .border(1.dp, AmberNeon.copy(alpha = 0.42f), CircleShape),
+                .background(colors.adaptiveAmber.copy(alpha = 0.16f))
+                .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.42f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (isArabic) "ع${h.karat}" else "${h.karat}K",
-                color = AmberNeon,
+                color = colors.adaptiveAmber,
                 fontSize = typo.bodySm,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -410,7 +406,7 @@ fun GoldHoldingRowItem(
                     } else {
                         "${formatDzd(item.totalValueDzdParallel, strings.currencyCode, isStealth)}  (1g ≈ ${formatDzd(item.pricePerGramDzdParallel, strings.currencyCode, isStealth)})"
                     },
-                    color = EmeraldNeon,
+                    color = colors.adaptiveEmerald,
                     fontSize = typo.bodyXs,
                     fontWeight = FontWeight.Bold,
                     style = tnumStyle,
@@ -448,7 +444,7 @@ fun GoldHoldingRowItem(
             Icon(
                 imageVector = Icons.Default.DeleteOutline,
                 contentDescription = if (isArabic) "حذف" else "Delete Gold",
-                tint = RoseNeon,
+                tint = colors.adaptiveRose,
                 modifier = Modifier.size(18.dp)
             )
         }

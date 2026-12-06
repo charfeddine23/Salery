@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale as drawScale
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -91,6 +92,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 fun VaultAppPreset.primaryColor(): Color = Color(primaryColorHex)
+fun VaultAppPreset.adaptivePrimary(isDark: Boolean): Color {
+    val raw = primaryColor()
+    if (isDark || raw.luminance() <= 0.36f) return raw
+    return Color(
+        red = (raw.red * 0.60f).coerceIn(0f, 1f),
+        green = (raw.green * 0.60f).coerceIn(0f, 1f),
+        blue = (raw.blue * 0.60f).coerceIn(0f, 1f),
+        alpha = raw.alpha
+    )
+}
 fun VaultAppPreset.secondaryColor(): Color = Color(secondaryColorHex)
 fun VaultAppPreset.accentColor(): Color = Color(accentColorHex)
 fun VaultAppPreset.surfaceTint(isDark: Boolean): Color =
@@ -784,7 +795,6 @@ fun VaultHoldActionDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val primary = preset.primaryColor()
     var confirmingDelete by remember { mutableStateOf(false) }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
@@ -796,6 +806,7 @@ fun VaultHoldActionDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val primary = preset.adaptivePrimary(colors.isDark)
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -1114,7 +1125,7 @@ fun AppPresetPickerDialog(
                 ) {
                     items(filtered, key = { it.id }) { preset ->
                         val isSelected = preset.id == selectedPresetId
-                        val primary = preset.primaryColor()
+                        val primary = preset.adaptivePrimary(colors.isDark)
                         val secondary = preset.secondaryColor()
                         Row(
                             modifier = Modifier

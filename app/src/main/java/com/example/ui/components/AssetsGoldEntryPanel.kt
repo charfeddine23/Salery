@@ -55,9 +55,6 @@ import com.example.market.SquareMarketSnapshot
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
@@ -109,7 +106,7 @@ fun AssetsGoldEntryPanel(
             .fillMaxWidth()
             .clip(RoundedCornerShape(dimens.cornerRadiusLg))
             .background(colors.glassSurface.copy(alpha = 0.85f))
-            .border(1.dp, AmberNeon.copy(alpha = 0.35f), RoundedCornerShape(dimens.cornerRadiusLg))
+            .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.35f), RoundedCornerShape(dimens.cornerRadiusLg))
             .padding(dimens.cardPaddingSmall)
             .testTag("gold_input_panel")
     ) {
@@ -122,7 +119,7 @@ fun AssetsGoldEntryPanel(
                 Icon(
                     imageVector = Icons.Default.WorkspacePremium,
                     contentDescription = null,
-                    tint = AmberNeon,
+                    tint = colors.adaptiveAmber,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -173,7 +170,7 @@ fun AssetsGoldEntryPanel(
             suffix = {
                 Text(
                     text = if (isArabic) "غ" else "g",
-                    color = AmberNeon,
+                    color = colors.adaptiveAmber,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -181,11 +178,11 @@ fun AssetsGoldEntryPanel(
             textStyle = TextStyle(textDirection = TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = AmberNeon,
+                focusedBorderColor = colors.adaptiveAmber,
                 unfocusedBorderColor = colors.glassBorderSubtle,
                 focusedTextColor = colors.textPrimary,
                 unfocusedTextColor = colors.textPrimary,
-                focusedLabelColor = AmberNeon,
+                focusedLabelColor = colors.adaptiveAmber,
                 unfocusedLabelColor = colors.textMuted
             ),
             modifier = Modifier
@@ -222,12 +219,12 @@ fun AssetsGoldEntryPanel(
                         .defaultMinSize(minHeight = 40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
-                            if (selected) AmberNeon.copy(alpha = 0.22f)
+                            if (selected) colors.adaptiveAmber.copy(alpha = 0.22f)
                             else colors.glassCard
                         )
                         .border(
                             width = if (selected) 1.4.dp else 1.dp,
-                            color = if (selected) AmberNeon else colors.glassBorderSubtle,
+                            color = if (selected) colors.adaptiveAmber else colors.glassBorderSubtle,
                             shape = RoundedCornerShape(12.dp)
                         )
                         .clickable { selectedKarat = karat }
@@ -238,7 +235,7 @@ fun AssetsGoldEntryPanel(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = chipTitle,
-                            color = if (selected) AmberNeon else colors.textPrimary,
+                            color = if (selected) colors.adaptiveAmber else colors.textPrimary,
                             fontSize = typo.bodyXs,
                             fontWeight = FontWeight.Bold
                         )
@@ -287,12 +284,12 @@ fun AssetsGoldEntryPanel(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            AmberNeon.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
-                            EmeraldNeon.copy(alpha = if (colors.isDark) 0.10f else 0.06f)
+                            colors.adaptiveAmber.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
+                            colors.adaptiveEmerald.copy(alpha = if (colors.isDark) 0.10f else 0.06f)
                         )
                     )
                 )
-                .border(1.dp, AmberNeon.copy(alpha = 0.32f), RoundedCornerShape(dimens.cornerRadiusMd))
+                .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.32f), RoundedCornerShape(dimens.cornerRadiusMd))
                 .padding(dimens.cardPaddingSmall)
                 .testTag("gold_live_preview_box")
         ) {
@@ -306,7 +303,7 @@ fun AssetsGoldEntryPanel(
                 ) {
                     Text(
                         text = if (isArabic) "التقييم الفوري حسب سكوار" else "Live Square Valuation",
-                        color = AmberNeon,
+                        color = colors.adaptiveAmber,
                         fontSize = typo.caption,
                         fontWeight = FontWeight.Bold
                     )
@@ -348,7 +345,7 @@ fun AssetsGoldEntryPanel(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 36.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(AmberNeon.copy(alpha = 0.2f))
+                                    .background(colors.adaptiveAmber.copy(alpha = 0.2f))
                                     .clickable(enabled = !isRefreshingSquare, onClick = onRequestSyncSquare)
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
@@ -357,13 +354,13 @@ fun AssetsGoldEntryPanel(
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = null,
-                                        tint = AmberNeon,
+                                        tint = colors.adaptiveAmber,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (isArabic) "مزامنة" else "Sync",
-                                        color = AmberNeon,
+                                        color = colors.adaptiveAmber,
                                         fontSize = typo.caption,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -393,7 +390,7 @@ fun AssetsGoldEntryPanel(
                                 )
                                 Text(
                                     text = isolateLtr(formatDzd(previewValuation.totalValueDzdParallel, strings.currencyCode, isStealth)),
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = typo.titleSm,
                                     fontWeight = FontWeight.ExtraBold,
                                     style = tnumStyle
@@ -407,7 +404,7 @@ fun AssetsGoldEntryPanel(
                                 }
                                 Text(
                                     text = "≈ $usdStr",
-                                    color = CyanNeon,
+                                    color = colors.adaptiveCyan,
                                     fontSize = typo.bodySm,
                                     fontWeight = FontWeight.Bold,
                                     style = tnumStyle
@@ -430,7 +427,7 @@ fun AssetsGoldEntryPanel(
                 .clip(RoundedCornerShape(14.dp))
                 .background(
                     if (canSave) {
-                        Brush.horizontalGradient(listOf(AmberNeon, EmeraldNeon))
+                        Brush.horizontalGradient(listOf(colors.adaptiveAmber, colors.adaptiveEmerald))
                     } else {
                         Brush.horizontalGradient(listOf(colors.glassCard, colors.glassCard))
                     }
@@ -446,11 +443,12 @@ fun AssetsGoldEntryPanel(
                 .testTag("gold_save_button"),
             contentAlignment = Alignment.Center
         ) {
+            val saveInk = if (colors.isDark) Color(0xFF0A0F1A) else Color.White
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = if (canSave) Color(0xFF0A0F1A) else colors.textMuted,
+                    tint = if (canSave) saveInk else colors.textMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -460,7 +458,7 @@ fun AssetsGoldEntryPanel(
                     } else {
                         if (isArabic) "حفظ الذهب في الأصول" else "Save Gold Asset"
                     },
-                    color = if (canSave) Color(0xFF0A0F1A) else colors.textMuted,
+                    color = if (canSave) saveInk else colors.textMuted,
                     fontSize = typo.body,
                     fontWeight = FontWeight.ExtraBold
                 )

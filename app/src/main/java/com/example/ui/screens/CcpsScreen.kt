@@ -124,21 +124,17 @@ import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.openAppContactsPermissionSettings
-import com.example.ui.components.primaryColor
+import com.example.ui.components.adaptivePrimary
 import com.example.ui.components.rememberContactPickerFlow
-import com.example.ui.components.secondaryColor
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.formatPercent
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 
 private enum class CcpFilter {
     ALL,
@@ -308,8 +304,8 @@ fun CcpsScreen(
             GlassButton(
                 text = if (isArabic) "إضافة حساب" else "Add Profile",
                 icon = Icons.Default.Add,
-                containerColor = CyanNeon,
-                contentColor = Color(0xFF04202C),
+                containerColor = colors.adaptiveCyan,
+                contentColor = colors.adaptiveCyan.contrastInk(),
                 enabled = accounts.size < HubVaultCodec.MAX_CCP_PROFILES,
                 onClick = {
                     onSelectCcpForActions(null)
@@ -327,10 +323,10 @@ fun CcpsScreen(
         val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
         val ripPercent = (ripRatio * 100).toInt()
         val dirAccent = when {
-            accounts.isEmpty() -> CyanNeon
-            ripPercent >= 80 -> EmeraldNeon
-            ripPercent > 0 -> CyanNeon
-            else -> AmberNeon
+            accounts.isEmpty() -> colors.adaptiveCyan
+            ripPercent >= 80 -> colors.adaptiveEmerald
+            ripPercent > 0 -> colors.adaptiveCyan
+            else -> colors.adaptiveAmber
         }
 
         GlassCard(
@@ -416,17 +412,17 @@ fun CcpsScreen(
                     ) {
                         CcpSummaryChip(
                             label = if (isArabic) "مثبتة: $pinnedCount" else "Pinned: $pinnedCount",
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             modifier = Modifier.weight(1f)
                         )
                         CcpSummaryChip(
                             label = if (isArabic) "جهات اتصال: $linkedCount" else "Contacts: $linkedCount",
-                            color = CyanNeon,
+                            color = colors.adaptiveCyan,
                             modifier = Modifier.weight(1f)
                         )
                         CcpSummaryChip(
                             label = if (isArabic) "هوية بريدية: $withRipCount" else "RIP: $withRipCount",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -453,7 +449,7 @@ fun CcpsScreen(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = CyanNeon,
+                        tint = colors.adaptiveCyan,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -477,7 +473,7 @@ fun CcpsScreen(
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Medium
                             ),
-                            cursorBrush = SolidColor(CyanNeon),
+                            cursorBrush = SolidColor(colors.adaptiveCyan),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("ccp_search_input")
@@ -585,7 +581,7 @@ fun CcpsScreen(
                                 else "Adjust your filter or search terms."
                             },
                             icon = Icons.Default.AccountBalance,
-                            iconColor = CyanNeon
+                            iconColor = colors.adaptiveCyan
                         )
                     }
                 } else {
@@ -707,7 +703,7 @@ fun CcpsScreen(
                             else "Adjust your filter or search terms."
                         },
                         icon = Icons.Default.AccountBalance,
-                        iconColor = CyanNeon
+                        iconColor = colors.adaptiveCyan
                     )
                 }
             } else {
@@ -852,7 +848,7 @@ private fun CcpAccountCard(
     val preset = remember(account.appPresetId, account.displayFullName, account.agencyNote) {
         VaultAppPresets.resolveForCcpEntry(account)
     }
-    val brandPrimary by animateColorAsState(preset.primaryColor(), tween(320), label = "ccp_bp")
+    val brandPrimary by animateColorAsState(preset.adaptivePrimary(colors.isDark), tween(320), label = "ccp_bp")
 
     var copiedCcpRecently by remember { mutableStateOf(false) }
     var copiedRipRecently by remember { mutableStateOf(false) }
@@ -908,7 +904,7 @@ private fun CcpAccountCard(
         targetValue = when {
             isSelected -> brandPrimary
             holdAnim.value > 0.05f -> brandPrimary
-            account.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
+            account.isPinned -> colors.adaptiveAmber.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
             else -> colors.glassBorder
         },
         animationSpec = tween(220),
@@ -1003,7 +999,7 @@ private fun CcpAccountCard(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     val hasRip = account.ripFull.isNotBlank()
-                    val statusBadgeColor = if (hasRip) EmeraldNeon else CyanNeon
+                    val statusBadgeColor = if (hasRip) colors.adaptiveEmerald else colors.adaptiveCyan
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -1033,7 +1029,7 @@ private fun CcpAccountCard(
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    if (account.isPinned) AmberNeon.copy(alpha = 0.16f)
+                                    if (account.isPinned) colors.adaptiveAmber.copy(alpha = 0.16f)
                                     else Color.Transparent
                                 ),
                             contentAlignment = Alignment.Center
@@ -1041,7 +1037,7 @@ private fun CcpAccountCard(
                             Icon(
                                 imageVector = if (account.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
                                 contentDescription = if (isArabic) "تثبيت في الأعلى" else "Pin to top",
-                                tint = if (account.isPinned) AmberNeon else colors.textMuted,
+                                tint = if (account.isPinned) colors.adaptiveAmber else colors.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1094,7 +1090,7 @@ private fun CcpAccountCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(EmeraldNeon.copy(alpha = 0.10f))
+                                    .background(colors.adaptiveEmerald.copy(alpha = 0.10f))
                                     .then(
                                         if (account.contactPhone.isNotBlank()) {
                                             Modifier.clickable { onCopyPhone() }
@@ -1105,13 +1101,13 @@ private fun CcpAccountCard(
                                 Icon(
                                     imageVector = Icons.Default.ContactPhone,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = contactMeta,
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
@@ -1129,7 +1125,7 @@ private fun CcpAccountCard(
                                     .background(colors.glassSurface)
                                     .border(
                                         width = 0.9.dp,
-                                        color = if (copiedCcpRecently) EmeraldNeon.copy(alpha = 0.80f)
+                                        color = if (copiedCcpRecently) colors.adaptiveEmerald.copy(alpha = 0.80f)
                                         else colors.glassBorderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
@@ -1191,7 +1187,7 @@ private fun CcpAccountCard(
                                         Icon(
                                             imageVector = if (copiedCcpRecently) Icons.Default.Check else Icons.Default.ContentCopy,
                                             contentDescription = if (isArabic) "نسخ رقم الحساب" else "Copy CCP",
-                                            tint = if (copiedCcpRecently) EmeraldNeon else brandPrimary,
+                                            tint = if (copiedCcpRecently) colors.adaptiveEmerald else brandPrimary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1208,7 +1204,7 @@ private fun CcpAccountCard(
                                     .background(colors.glassSurface)
                                     .border(
                                         width = 0.9.dp,
-                                        color = if (copiedRipRecently) EmeraldNeon.copy(alpha = 0.85f)
+                                        color = if (copiedRipRecently) colors.adaptiveEmerald.copy(alpha = 0.85f)
                                         else colors.glassBorderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
@@ -1223,7 +1219,7 @@ private fun CcpAccountCard(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (isArabic) "الهوية البريدية (بريد الجزائر)" else "RIP (ALGÉRIE POSTE)",
-                                        color = EmeraldNeon,
+                                        color = colors.adaptiveEmerald,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = if (isArabic) 0.sp else 0.5.sp
@@ -1260,7 +1256,7 @@ private fun CcpAccountCard(
                                     Icon(
                                         imageVector = if (copiedRipRecently) Icons.Default.Check else Icons.Default.ContentCopy,
                                         contentDescription = if (isArabic) "نسخ الهوية البريدية" else "Copy RIP",
-                                        tint = EmeraldNeon,
+                                        tint = colors.adaptiveEmerald,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1318,12 +1314,12 @@ private fun CcpAccountCard(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
-                                        if (copiedAllRecently) EmeraldNeon.copy(alpha = 0.20f)
+                                        if (copiedAllRecently) colors.adaptiveEmerald.copy(alpha = 0.20f)
                                         else brandPrimary.copy(alpha = 0.14f)
                                     )
                                     .border(
                                         0.8.dp,
-                                        if (copiedAllRecently) EmeraldNeon.copy(alpha = 0.55f)
+                                        if (copiedAllRecently) colors.adaptiveEmerald.copy(alpha = 0.55f)
                                         else brandPrimary.copy(alpha = 0.38f),
                                         RoundedCornerShape(12.dp)
                                     )
@@ -1337,7 +1333,7 @@ private fun CcpAccountCard(
                                 Icon(
                                     imageVector = if (copiedAllRecently) Icons.Default.Check else Icons.Default.ContentCopy,
                                     contentDescription = null,
-                                    tint = if (copiedAllRecently) EmeraldNeon else brandPrimary,
+                                    tint = if (copiedAllRecently) colors.adaptiveEmerald else brandPrimary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -1347,7 +1343,7 @@ private fun CcpAccountCard(
                                     } else {
                                         if (isArabic) "نسخ الكل" else "Copy All"
                                     },
-                                    color = if (copiedAllRecently) EmeraldNeon else brandPrimary,
+                                    color = if (copiedAllRecently) colors.adaptiveEmerald else brandPrimary,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1411,7 +1407,6 @@ private fun AddOrEditCcpAccountDialog(
     var showAppPickerModal by remember { mutableStateOf(false) }
 
     val activePreset = remember(selectedPresetId) { VaultAppPresets.findById(selectedPresetId) }
-    val presetAccent = activePreset.primaryColor()
 
     var firstName by remember(existing) { mutableStateOf(existing?.firstName ?: "") }
     var lastName by remember(existing) { mutableStateOf(existing?.lastName ?: "") }
@@ -1475,6 +1470,7 @@ private fun AddOrEditCcpAccountDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val presetAccent = activePreset.adaptivePrimary(colors.isDark)
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -1598,7 +1594,7 @@ private fun AddOrEditCcpAccountDialog(
                     val quickIds = listOf("algerie_poste", "baridimob", "redotpay", "whatsapp", "bybit", "binance", "custom")
                     quickIds.forEach { qId ->
                         val p = VaultAppPresets.findById(qId)
-                        val pColor = p.primaryColor()
+                        val pColor = p.adaptivePrimary(colors.isDark)
                         val selected = selectedPresetId == p.id
                         Row(
                             modifier = Modifier
@@ -1636,17 +1632,17 @@ private fun AddOrEditCcpAccountDialog(
                         .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (contactName.isNotBlank() || contactUri.isNotBlank()) {
-                                EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface)
+                                colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassSurface)
                             } else {
-                                CyanNeon.copy(alpha = 0.12f).solidOver(colors.glassSurface)
+                                colors.adaptiveCyan.copy(alpha = 0.12f).solidOver(colors.glassSurface)
                             }
                         )
                         .border(
                             1.dp,
                             if (contactName.isNotBlank() || contactUri.isNotBlank()) {
-                                EmeraldNeon.copy(alpha = 0.45f)
+                                colors.adaptiveEmerald.copy(alpha = 0.45f)
                             } else {
-                                CyanNeon.copy(alpha = 0.35f)
+                                colors.adaptiveCyan.copy(alpha = 0.35f)
                             },
                             RoundedCornerShape(14.dp)
                         )
@@ -1662,7 +1658,7 @@ private fun AddOrEditCcpAccountDialog(
                         Icon(
                             imageVector = Icons.Default.ContactPhone,
                             contentDescription = null,
-                            tint = if (contactName.isNotBlank()) EmeraldNeon else CyanNeon,
+                            tint = if (contactName.isNotBlank()) colors.adaptiveEmerald else colors.adaptiveCyan,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
@@ -1702,7 +1698,7 @@ private fun AddOrEditCcpAccountDialog(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = if (isArabic) "إلغاء الربط" else "Unlink",
-                                    tint = RoseNeon,
+                                    tint = colors.adaptiveRose,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -1713,7 +1709,7 @@ private fun AddOrEditCcpAccountDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(RoseNeon.copy(alpha = 0.10f).solidOver(colors.glassSurface))
+                                .background(colors.adaptiveRose.copy(alpha = 0.10f).solidOver(colors.glassSurface))
                                 .clickable { openAppContactsPermissionSettings(context) }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1722,7 +1718,7 @@ private fun AddOrEditCcpAccountDialog(
                             Text(
                                 text = if (isArabic) "إذن جهات الاتصال مرفوض — اضغط لفتح الإعدادات وتفعيله"
                                 else "Contacts permission denied — tap to enable in Settings",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
@@ -1730,7 +1726,7 @@ private fun AddOrEditCcpAccountDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isArabic) "الإعدادات" else "Settings",
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1828,7 +1824,7 @@ private fun AddOrEditCcpAccountDialog(
                         Icon(
                             imageVector = Icons.Default.PushPin,
                             contentDescription = null,
-                            tint = if (isPinned) AmberNeon else colors.textMuted,
+                            tint = if (isPinned) colors.adaptiveAmber else colors.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1843,8 +1839,8 @@ private fun AddOrEditCcpAccountDialog(
                         checked = isPinned,
                         onCheckedChange = { isPinned = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = AmberNeon,
-                            checkedTrackColor = AmberNeon.copy(alpha = 0.35f),
+                            checkedThumbColor = colors.adaptiveAmber,
+                            checkedTrackColor = colors.adaptiveAmber.copy(alpha = 0.35f),
                             uncheckedThumbColor = colors.textMuted,
                             uncheckedTrackColor = colors.glassSurface
                         )
@@ -1872,7 +1868,7 @@ private fun AddOrEditCcpAccountDialog(
                         text = strings.save,
                         enabled = canSave,
                         containerColor = presetAccent,
-                        contentColor = Color(0xFF04202C),
+                        contentColor = presetAccent.contrastInk(),
                         modifier = Modifier.weight(1.2f),
                         onClick = {
                             onSave(
@@ -1945,7 +1941,7 @@ private fun CcpFieldBox(
                         fontWeight = FontWeight.Bold,
                         fontFamily = if (isNumeric) FontFamily.Monospace else FontFamily.Default
                     ),
-                    cursorBrush = SolidColor(CyanNeon),
+                    cursorBrush = SolidColor(colors.adaptiveCyan),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

@@ -145,8 +145,6 @@ import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
@@ -322,7 +320,7 @@ fun CardsHubScreen(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = strings.currentAccount,
-                    color = CyanNeon,
+                    color = colors.adaptiveCyan,
                     fontSize = typo.caption,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
@@ -352,10 +350,10 @@ fun CardsHubScreen(
             else -> strings.visaCardTitle
         }
         val visaBadgeColor = when (visaProvider) {
-            "REDOTPAY" -> Color(0xFFFB7185)
-            "BYBIT" -> Color(0xFFF7A600)
-            "BINANCE" -> Color(0xFFF0B90B)
-            else -> CyanNeon
+            "REDOTPAY" -> if (isDark) Color(0xFFFB7185) else colors.adaptiveRose
+            "BYBIT" -> if (isDark) Color(0xFFF7A600) else colors.adaptiveAmber
+            "BINANCE" -> if (isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
+            else -> colors.adaptiveCyan
         }
         val visaBadgeText = when (visaProvider) {
             "REDOTPAY", "BYBIT", "BINANCE" -> if (isArabic) "مفعّلة" else "ACTIVE"
@@ -429,10 +427,10 @@ fun CardsHubScreen(
                 else -> if (isArabic) "البطاقة الثالثة • فيزا" else "Third Card • Visa"
             }
             val thirdBadgeColor = when (thirdProvider) {
-                "REDOTPAY" -> Color(0xFFFB7185)
-                "BYBIT" -> Color(0xFFF7A600)
-                "BINANCE" -> Color(0xFFF0B90B)
-                else -> CyanNeon
+                "REDOTPAY" -> if (isDark) Color(0xFFFB7185) else colors.adaptiveRose
+                "BYBIT" -> if (isDark) Color(0xFFF7A600) else colors.adaptiveAmber
+                "BINANCE" -> if (isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
+                else -> colors.adaptiveCyan
             }
 
             Column(modifier = sectionMod) {
@@ -566,25 +564,25 @@ fun CardsHubScreen(
                 )
                 val toggleBgColor by animateColorAsState(
                     targetValue = if (isReorderMode) {
-                        CyanNeon.copy(alpha = if (isDark) 0.24f else 0.16f)
+                        colors.adaptiveCyan.copy(alpha = if (isDark) 0.24f else 0.14f)
                     } else {
-                        if (isDark) colors.glassCard else Color.White.copy(alpha = 0.9f)
+                        if (isDark) colors.glassCard else colors.glassCard
                     },
                     animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_bg"
                 )
                 val toggleBorderColor by animateColorAsState(
-                    targetValue = if (isReorderMode) CyanNeon.copy(alpha = 0.72f) else colors.glassBorderSubtle,
+                    targetValue = if (isReorderMode) colors.adaptiveCyan.copy(alpha = 0.72f) else colors.glassBorderSubtle,
                     animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_border"
                 )
                 val toggleTintColor by animateColorAsState(
-                    targetValue = if (isReorderMode) CyanNeon else colors.textPrimary,
+                    targetValue = if (isReorderMode) colors.adaptiveCyan else colors.textPrimary,
                     animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_tint"
                 )
                 val toggleDividerColor by animateColorAsState(
-                    targetValue = if (isReorderMode) CyanNeon.copy(alpha = 0.45f) else colors.glassBorderSubtle,
+                    targetValue = if (isReorderMode) colors.adaptiveCyan.copy(alpha = 0.45f) else colors.glassBorderSubtle,
                     animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     label = "reorder_toggle_divider"
                 )
@@ -610,7 +608,7 @@ fun CardsHubScreen(
                         )
                         .clickable(
                             interactionSource = toggleInteraction,
-                            indication = ripple(bounded = true, color = CyanNeon)
+                            indication = ripple(bounded = true, color = colors.adaptiveCyan)
                         ) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             draggedSlot = null
@@ -663,7 +661,7 @@ fun CardsHubScreen(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(EmeraldNeon)
+                                    .background(colors.adaptiveEmerald)
                             )
                             Text(
                                 text = if (userSettings.thirdCardEnabled) {
@@ -861,7 +859,7 @@ private fun CloudCardShimmerPlaceholder(
         label = "card_shimmer_sweep_$index"
     )
     val baseColor = if (isDark) colors.glassCard.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.85f)
-    val highlightColor = if (isDark) CyanNeon.copy(alpha = 0.14f) else Color(0xFFE0F2FE).copy(alpha = 0.85f)
+    val highlightColor = if (isDark) colors.adaptiveCyan.copy(alpha = 0.14f) else Color(0xFFE0F2FE).copy(alpha = 0.85f)
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(baseColor, highlightColor, baseColor),
         start = Offset((shimmerProgress - 0.35f) * 900f, 0f),
@@ -971,7 +969,7 @@ private fun AddThirdCardSlotCard(
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
-    val goldAccent = Color(0xFFF0B90B)
+    val goldAccent = if (colors.isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
 
     GlassCard(
         modifier = Modifier
@@ -1001,7 +999,7 @@ private fun AddThirdCardSlotCard(
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(goldAccent.copy(alpha = 0.25f), CyanNeon.copy(alpha = 0.22f))
+                                colors = listOf(goldAccent.copy(alpha = 0.25f), colors.adaptiveCyan.copy(alpha = 0.22f))
                             )
                         )
                         .border(1.2.dp, goldAccent.copy(alpha = 0.65f), CircleShape),
@@ -1169,8 +1167,8 @@ private fun EdahabiaCardRealistic(
                     brush = if (holdAnim.value > 0.05f) {
                         Brush.linearGradient(
                             colors = listOf(
-                                CyanNeon,
-                                EmeraldNeon,
+                                Color(0xFF22D3EE),
+                                Color(0xFF10B981),
                                 Color.White
                             )
                         )
@@ -1606,7 +1604,7 @@ private fun EdahabiaCardRealistic(
                         .padding(top = 10.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF0F172A).copy(alpha = 0.88f))
-                        .border(1.dp, CyanNeon, RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(20.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1614,7 +1612,7 @@ private fun EdahabiaCardRealistic(
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = null,
-                                tint = CyanNeon,
+                                tint = Color(0xFF22D3EE),
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1632,7 +1630,7 @@ private fun EdahabiaCardRealistic(
                                 .width(130.dp)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(2.dp)),
-                            color = CyanNeon,
+                            color = Color(0xFF22D3EE),
                             trackColor = Color.White.copy(alpha = 0.2f)
                         )
                     }
@@ -2430,6 +2428,13 @@ private fun VisaCardRealistic(
     }
 
     // Hold-to-customize RedotPay / Bybit / Binance hint below card
+    val colors = LiquidGlassTheme.colors
+    val hintColor = when (provider) {
+        "REDOTPAY" -> if (isDark) Color(0xFFFB7185) else colors.adaptiveRose
+        "BYBIT" -> if (isDark) Color(0xFFF7A600) else colors.adaptiveAmber
+        "BINANCE" -> if (isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
+        else -> colors.adaptiveCyan
+    }
     Spacer(modifier = Modifier.height(6.dp))
     Row(
         modifier = Modifier
@@ -2442,12 +2447,7 @@ private fun VisaCardRealistic(
         Text(
             text = if (isArabic) "اضغط مطولاً نصف ثانية على البطاقة لاختيار ريدوت باي أو بايبت أو بينانس"
             else "Hold card 0.5s to choose RedotPay, Bybit or Binance",
-            color = when (provider) {
-                "REDOTPAY" -> Color(0xFFFB7185)
-                "BYBIT" -> Color(0xFFF7A600)
-                "BINANCE" -> Color(0xFFF0B90B)
-                else -> CyanNeon
-            },
+            color = hintColor,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -2455,12 +2455,7 @@ private fun VisaCardRealistic(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = when (provider) {
-                "REDOTPAY" -> Color(0xFFFB7185)
-                "BYBIT" -> Color(0xFFF7A600)
-                "BINANCE" -> Color(0xFFF0B90B)
-                else -> CyanNeon
-            },
+            tint = hintColor,
             modifier = Modifier.size(13.dp)
         )
     }
@@ -2955,7 +2950,7 @@ private fun DrawScope.drawClassicEdahabiaArtwork(holdProgress: Float) {
     // 4. 1-second Hold Progress Rim Accent at bottom of card
     if (holdProgress > 0.02f) {
         drawRoundRect(
-            color = CyanNeon.copy(alpha = 0.9f),
+            color = Color(0xFF22D3EE).copy(alpha = 0.9f),
             topLeft = Offset(0f, size.height - 6f),
             size = Size(size.width * holdProgress, 6f),
             cornerRadius = CornerRadius(4f, 4f)
@@ -3141,12 +3136,12 @@ private fun ReorderableCardSlotFrame(
     )
 
     val dragBorderColor by animateColorAsState(
-        targetValue = if (isDragging) EmeraldNeon else CyanNeon.copy(alpha = if (isDark) 0.50f else 0.44f),
+        targetValue = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan.copy(alpha = if (isDark) 0.50f else 0.44f),
         animationSpec = tween(durationMillis = 180),
         label = "reorder_drag_border_color"
     )
 
-    val frameBaseBg = if (isDark) Color(0xFF0B1324).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.78f)
+    val frameBaseBg = if (isDark) Color(0xFF0B1324).copy(alpha = 0.72f) else colors.glassCard.copy(alpha = 0.85f)
     val frameCornerShape = remember { RoundedCornerShape(24.dp) }
 
     Column(
@@ -3156,7 +3151,7 @@ private fun ReorderableCardSlotFrame(
                     Modifier.shadow(
                         elevation = 18.dp,
                         shape = frameCornerShape,
-                        spotColor = EmeraldNeon.copy(alpha = 0.45f)
+                        spotColor = colors.adaptiveEmerald.copy(alpha = 0.45f)
                     )
                 } else {
                     Modifier
@@ -3232,13 +3227,13 @@ private fun ReorderableCardSlotFrame(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(CyanNeon.copy(alpha = 0.18f))
-                            .border(1.dp, CyanNeon.copy(alpha = 0.50f), RoundedCornerShape(10.dp))
+                            .background(colors.adaptiveCyan.copy(alpha = 0.18f))
+                            .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.50f), RoundedCornerShape(10.dp))
                             .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "#${index + 1}",
-                            color = CyanNeon,
+                            color = colors.adaptiveCyan,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -3293,12 +3288,12 @@ private fun ReorderableCardSlotFrame(
                             .size(48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (isDragging) EmeraldNeon.copy(alpha = 0.24f)
-                                else CyanNeon.copy(alpha = 0.14f)
+                                if (isDragging) colors.adaptiveEmerald.copy(alpha = 0.24f)
+                                else colors.adaptiveCyan.copy(alpha = 0.14f)
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isDragging) EmeraldNeon else CyanNeon.copy(alpha = 0.42f),
+                                color = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan.copy(alpha = 0.42f),
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .testTag("card_drag_handle_${slot.id}"),
@@ -3307,7 +3302,7 @@ private fun ReorderableCardSlotFrame(
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = if (isArabic) "اسحب لإعادة الترتيب" else "Drag to reorder",
-                            tint = if (isDragging) EmeraldNeon else CyanNeon,
+                            tint = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan,
                             modifier = Modifier.size(22.dp)
                         )
                     }

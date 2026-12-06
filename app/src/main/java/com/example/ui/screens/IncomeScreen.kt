@@ -50,11 +50,11 @@ import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.StringsBundle
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.contrastInk
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -179,7 +179,7 @@ fun IncomeScreen(
                                 title = strings.emptyIncomeTitle,
                                 description = strings.emptyIncomeDesc,
                                 icon = Icons.Default.TrendingUp,
-                                iconColor = EmeraldNeon,
+                                iconColor = colors.adaptiveEmerald,
                                 actionText = strings.addFirstIncome,
                                 onActionClick = onAddIncomeClick
                             )
@@ -256,7 +256,7 @@ fun IncomeScreen(
                             title = strings.emptyIncomeTitle,
                             description = strings.emptyIncomeDesc,
                             icon = Icons.Default.TrendingUp,
-                            iconColor = EmeraldNeon,
+                            iconColor = colors.adaptiveEmerald,
                             actionText = strings.addFirstIncome,
                             onActionClick = onAddIncomeClick
                         )
@@ -316,7 +316,7 @@ private fun TotalIncomeHeroCard(
             Spacer(modifier = Modifier.height(dimens.spacingXs))
             Text(
                 text = isolateLtr(formatDzd(totalIncome, strings.currencyCode)),
-                color = EmeraldNeon,
+                color = colors.adaptiveEmerald,
                 fontSize = typo.display,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -326,7 +326,8 @@ private fun TotalIncomeHeroCard(
             GlassButton(
                 text = strings.addIncome,
                 icon = Icons.Default.Add,
-                containerColor = EmeraldNeon,
+                containerColor = colors.adaptiveEmerald,
+                contentColor = colors.adaptiveEmerald.contrastInk(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onAddIncomeClick
             )

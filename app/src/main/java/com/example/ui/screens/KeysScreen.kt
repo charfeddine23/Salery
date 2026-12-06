@@ -129,21 +129,18 @@ import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
-import com.example.ui.components.primaryColor
-import com.example.ui.components.secondaryColor
+import com.example.ui.components.adaptivePrimary
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.formatPercent
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
+import com.example.ui.theme.LiquidGlassColors
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import kotlinx.coroutines.delay
 
 private enum class KeysFilter {
@@ -341,8 +338,8 @@ fun KeysScreen(
             GlassButton(
                 text = if (isArabic) "إضافة حساب" else "Add Account",
                 icon = Icons.Default.Add,
-                containerColor = CyanNeon,
-                contentColor = Color(0xFF04202C),
+                containerColor = colors.adaptiveCyan,
+                contentColor = colors.adaptiveCyan.contrastInk(),
                 onClick = {
                     onSelectKeyForActions(null)
                     editingKey = null
@@ -357,10 +354,10 @@ fun KeysScreen(
 
     val auditSummaryCard: @Composable () -> Unit = {
         val auditAccent = when {
-            keys.isEmpty() -> CyanNeon
-            averageScore >= 80 && weakCount == 0 -> EmeraldNeon
-            averageScore >= 55 -> AmberNeon
-            else -> RoseNeon
+            keys.isEmpty() -> colors.adaptiveCyan
+            averageScore >= 80 && weakCount == 0 -> colors.adaptiveEmerald
+            averageScore >= 55 -> colors.adaptiveAmber
+            else -> colors.adaptiveRose
         }
 
         GlassCard(
@@ -446,17 +443,17 @@ fun KeysScreen(
                     ) {
                         AuditStatChip(
                             label = if (isArabic) "قوية: $strongCount" else "Strong: $strongCount",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             modifier = Modifier.weight(1f)
                         )
                         AuditStatChip(
                             label = if (isArabic) "ضعيفة: $weakCount" else "Weak: $weakCount",
-                            color = RoseNeon,
+                            color = colors.adaptiveRose,
                             modifier = Modifier.weight(1f)
                         )
                         AuditStatChip(
                             label = if (isArabic) "مكررة: $reusedCount" else "Reused: $reusedCount",
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -483,7 +480,7 @@ fun KeysScreen(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = CyanNeon,
+                        tint = colors.adaptiveCyan,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -507,7 +504,7 @@ fun KeysScreen(
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Medium
                             ),
-                            cursorBrush = SolidColor(CyanNeon),
+                            cursorBrush = SolidColor(colors.adaptiveCyan),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -613,7 +610,7 @@ fun KeysScreen(
                                 else "Adjust your search or filter to see more entries."
                             },
                             icon = Icons.Default.Key,
-                            iconColor = CyanNeon
+                            iconColor = colors.adaptiveCyan
                         )
                     }
                 } else {
@@ -704,7 +701,7 @@ fun KeysScreen(
                             else "Adjust your search or filter to see more entries."
                         },
                         icon = Icons.Default.Key,
-                        iconColor = CyanNeon
+                        iconColor = colors.adaptiveCyan
                     )
                 }
             } else {
@@ -816,8 +813,8 @@ private fun VaultKeyRowCard(
     val preset = remember(entry.appPresetId, entry.label) {
         VaultAppPresets.resolveForEntry(entry)
     }
-    val brandPrimary by animateColorAsState(preset.primaryColor(), tween(320), label = "card_bp")
-    val (strengthColor, _) = strengthMeta(analysis.level, isArabic)
+    val brandPrimary by animateColorAsState(preset.adaptivePrimary(colors.isDark), tween(320), label = "card_bp")
+    val (strengthColor, _) = strengthMeta(analysis.level, isArabic, colors)
 
     var copiedUsernameRecently by remember { mutableStateOf(false) }
     var copiedSecretRecently by remember { mutableStateOf(false) }
@@ -866,7 +863,7 @@ private fun VaultKeyRowCard(
         targetValue = when {
             isSelected -> brandPrimary
             holdAnim.value > 0.05f -> brandPrimary
-            entry.isPinned -> AmberNeon.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
+            entry.isPinned -> colors.adaptiveAmber.copy(alpha = if (colors.isDark) 0.65f else 0.72f)
             else -> colors.glassBorder
         },
         animationSpec = tween(220),
@@ -990,7 +987,7 @@ private fun VaultKeyRowCard(
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    if (entry.isPinned) AmberNeon.copy(alpha = 0.16f)
+                                    if (entry.isPinned) colors.adaptiveAmber.copy(alpha = 0.16f)
                                     else Color.Transparent
                                 ),
                             contentAlignment = Alignment.Center
@@ -998,7 +995,7 @@ private fun VaultKeyRowCard(
                             Icon(
                                 imageVector = if (entry.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
                                 contentDescription = if (isArabic) "تثبيت التطبيق في الأعلى" else "Pin app to top",
-                                tint = if (entry.isPinned) AmberNeon else colors.textMuted,
+                                tint = if (entry.isPinned) colors.adaptiveAmber else colors.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1048,7 +1045,7 @@ private fun VaultKeyRowCard(
                                     .background(colors.glassSurface)
                                     .border(
                                         width = 0.9.dp,
-                                        color = if (copiedUsernameRecently) EmeraldNeon.copy(alpha = 0.75f)
+                                        color = if (copiedUsernameRecently) colors.adaptiveEmerald.copy(alpha = 0.75f)
                                         else colors.glassBorderSubtle,
                                         shape = RoundedCornerShape(12.dp)
                                     )
@@ -1099,7 +1096,7 @@ private fun VaultKeyRowCard(
                                     Icon(
                                         imageVector = if (copiedUsernameRecently) Icons.Default.Check else Icons.Default.ContentCopy,
                                         contentDescription = if (isArabic) "نسخ اسم المستخدم" else "Copy username",
-                                        tint = if (copiedUsernameRecently) EmeraldNeon else brandPrimary,
+                                        tint = if (copiedUsernameRecently) colors.adaptiveEmerald else brandPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1116,7 +1113,7 @@ private fun VaultKeyRowCard(
                                 .border(
                                     width = 1.dp,
                                     color = when {
-                                        copiedSecretRecently -> EmeraldNeon.copy(alpha = 0.80f)
+                                        copiedSecretRecently -> colors.adaptiveEmerald.copy(alpha = 0.80f)
                                         isVisible -> brandPrimary.copy(alpha = 0.65f)
                                         else -> colors.glassBorderSubtle
                                     },
@@ -1133,7 +1130,7 @@ private fun VaultKeyRowCard(
                                 Icon(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = null,
-                                    tint = if (isVisible) EmeraldNeon else brandPrimary,
+                                    tint = if (isVisible) colors.adaptiveEmerald else brandPrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1187,7 +1184,7 @@ private fun VaultKeyRowCard(
                                     Icon(
                                         imageVector = if (copiedSecretRecently) Icons.Default.Check else Icons.Default.ContentCopy,
                                         contentDescription = if (isArabic) "نسخ كلمة السر" else "Copy password",
-                                        tint = EmeraldNeon,
+                                        tint = colors.adaptiveEmerald,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1302,7 +1299,6 @@ private fun AddOrEditVaultKeyDialog(
     var showPasswordInDialog by remember { mutableStateOf(true) }
 
     val activePreset = remember(selectedPresetId) { VaultAppPresets.findById(selectedPresetId) }
-    val presetAccent = activePreset.primaryColor()
 
     val liveAnalysis = remember(secret, username, label) {
         PasswordStrengthAnalyzer.analyze(
@@ -1312,7 +1308,6 @@ private fun AddOrEditVaultKeyDialog(
             duplicateCount = 1
         )
     }
-    val (strengthColor, strengthLabel) = strengthMeta(liveAnalysis.level, isArabic)
 
     if (showAppPickerModal) {
         AppPresetPickerDialog(
@@ -1346,6 +1341,8 @@ private fun AddOrEditVaultKeyDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val presetAccent = activePreset.adaptivePrimary(colors.isDark)
+            val (strengthColor, strengthLabel) = strengthMeta(liveAnalysis.level, isArabic, colors)
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -1474,7 +1471,7 @@ private fun AddOrEditVaultKeyDialog(
                     val quickIds = listOf("baridimob", "instagram", "google", "facebook", "tiktok", "redotpay", "bybit")
                     quickIds.forEach { qId ->
                         val p = VaultAppPresets.findById(qId)
-                        val pColor = p.primaryColor()
+                        val pColor = p.adaptivePrimary(colors.isDark)
                         val selected = selectedPresetId == p.id
                         Row(
                             modifier = Modifier
@@ -1587,7 +1584,7 @@ private fun AddOrEditVaultKeyDialog(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassSurface))
                                 .clickable {
                                     secret = PasswordStrengthAnalyzer.generateStrongPassword(14)
                                     showPasswordInDialog = true
@@ -1599,13 +1596,13 @@ private fun AddOrEditVaultKeyDialog(
                             Icon(
                                 imageVector = Icons.Default.AutoFixHigh,
                                 contentDescription = null,
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isArabic) "توليد قوية" else "Generate",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -1735,7 +1732,7 @@ private fun AddOrEditVaultKeyDialog(
                         Icon(
                             imageVector = Icons.Default.PushPin,
                             contentDescription = null,
-                            tint = if (isPinned) AmberNeon else colors.textMuted,
+                            tint = if (isPinned) colors.adaptiveAmber else colors.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1750,8 +1747,8 @@ private fun AddOrEditVaultKeyDialog(
                         checked = isPinned,
                         onCheckedChange = { isPinned = it },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = AmberNeon,
-                            checkedTrackColor = AmberNeon.copy(alpha = 0.35f),
+                            checkedThumbColor = colors.adaptiveAmber,
+                            checkedTrackColor = colors.adaptiveAmber.copy(alpha = 0.35f),
                             uncheckedThumbColor = colors.textMuted,
                             uncheckedTrackColor = colors.glassSurface
                         )
@@ -1775,7 +1772,7 @@ private fun AddOrEditVaultKeyDialog(
                         text = strings.save,
                         enabled = label.isNotBlank() && secret.isNotBlank(),
                         containerColor = presetAccent,
-                        contentColor = Color(0xFF0F172A),
+                        contentColor = presetAccent.contrastInk(),
                         modifier = Modifier.weight(1.2f),
                         onClick = { onSave(label, username, secret, category, note, isPinned, selectedPresetId) }
                     )
@@ -1798,12 +1795,16 @@ private fun localizedKeyCategory(cat: String, isArabic: Boolean): String {
     }
 }
 
-private fun strengthMeta(level: PasswordStrengthLevel, isArabic: Boolean): Pair<Color, String> {
+private fun strengthMeta(
+    level: PasswordStrengthLevel,
+    isArabic: Boolean,
+    colors: LiquidGlassColors
+): Pair<Color, String> {
     return when (level) {
-        PasswordStrengthLevel.WEAK -> RoseNeon to (if (isArabic) "ضعيفة" else "Weak")
-        PasswordStrengthLevel.FAIR -> AmberNeon to (if (isArabic) "متوسطة" else "Fair")
-        PasswordStrengthLevel.GOOD -> CyanNeon to (if (isArabic) "جيدة" else "Good")
-        PasswordStrengthLevel.STRONG -> EmeraldNeon to (if (isArabic) "قوية جداً" else "Strong")
+        PasswordStrengthLevel.WEAK -> colors.adaptiveRose to (if (isArabic) "ضعيفة" else "Weak")
+        PasswordStrengthLevel.FAIR -> colors.adaptiveAmber to (if (isArabic) "متوسطة" else "Fair")
+        PasswordStrengthLevel.GOOD -> colors.adaptiveCyan to (if (isArabic) "جيدة" else "Good")
+        PasswordStrengthLevel.STRONG -> colors.adaptiveEmerald to (if (isArabic) "قوية جداً" else "Strong")
     }
 }
 

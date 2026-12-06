@@ -90,16 +90,13 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.formatDzdAmount
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.LocalBreathingGlowEnabled
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.breathingGlow
 import kotlin.math.roundToLong
 
@@ -387,7 +384,7 @@ fun SovereignSavingsHeroCard(
                                 )
                                 Text(
                                     text = isolateLtr(formatDzd(cryptoValueDzd, strings.currencyCode, isStealth)),
-                                    color = CyanNeon,
+                                    color = colors.adaptiveCyan,
                                     fontSize = typo.bodyXs,
                                     fontWeight = FontWeight.Bold,
                                     style = tnumStyle,
@@ -485,7 +482,7 @@ fun SovereignSavingsHeroCard(
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = CyanNeon,
+                            tint = colors.adaptiveCyan,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -531,6 +528,7 @@ fun SavingsQuickActionDock(
     onActionClick: (SavingsTransferMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
 
     Row(
@@ -540,7 +538,7 @@ fun SavingsQuickActionDock(
         QuickActionPill(
             title = if (isArabic) "إيداع" else "Deposit",
             icon = Icons.Default.ArrowDownward,
-            accent = EmeraldNeon,
+            accent = colors.adaptiveEmerald,
             tag = "quick_action_deposit",
             onClick = { onActionClick(SavingsTransferMode.DEPOSIT) },
             modifier = Modifier.weight(1f)
@@ -548,7 +546,7 @@ fun SavingsQuickActionDock(
         QuickActionPill(
             title = if (isArabic) "سحب" else "Withdraw",
             icon = Icons.Default.ArrowUpward,
-            accent = AmberNeon,
+            accent = colors.adaptiveAmber,
             tag = "quick_action_withdraw",
             onClick = { onActionClick(SavingsTransferMode.WITHDRAW) },
             modifier = Modifier.weight(1f)
@@ -556,7 +554,7 @@ fun SavingsQuickActionDock(
         QuickActionPill(
             title = if (isArabic) "صرف" else "Spend",
             icon = Icons.Default.CreditCard,
-            accent = RoseNeon,
+            accent = colors.adaptiveRose,
             tag = "quick_action_spend",
             onClick = { onActionClick(SavingsTransferMode.SPEND) },
             modifier = Modifier.weight(1f)
@@ -1059,7 +1057,7 @@ fun InstantSavingsTransferStudio(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = colors.textPrimary,
                             unfocusedTextColor = colors.textPrimary,
-                            focusedBorderColor = RoseNeon,
+                            focusedBorderColor = colors.adaptiveRose,
                             unfocusedBorderColor = colors.glassBorderSubtle
                         )
                     )
@@ -1076,10 +1074,10 @@ fun InstantSavingsTransferStudio(
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                                    .background(if (isSelected) RoseNeon.copy(alpha = 0.20f).solidOver(colors.glassSurface) else colors.glassSurface)
+                                    .background(if (isSelected) colors.adaptiveRose.copy(alpha = 0.20f).solidOver(colors.glassSurface) else colors.glassSurface)
                                     .border(
                                         1.dp,
-                                        if (isSelected) RoseNeon else colors.glassBorderSubtle,
+                                        if (isSelected) colors.adaptiveRose else colors.glassBorderSubtle,
                                         RoundedCornerShape(dimens.cornerRadiusSm)
                                     )
                                     .clickable { spendCategory = cat.id }
@@ -1090,13 +1088,13 @@ fun InstantSavingsTransferStudio(
                                     Icon(
                                         imageVector = cat.icon,
                                         contentDescription = null,
-                                        tint = if (isSelected) RoseNeon else colors.textMuted,
+                                        tint = if (isSelected) colors.adaptiveRose else colors.textMuted,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = strings.categoryName(cat.id),
-                                        color = if (isSelected) RoseNeon else colors.textPrimary,
+                                        color = if (isSelected) colors.adaptiveRose else colors.textPrimary,
                                         fontSize = typo.bodyXs,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1
@@ -1134,7 +1132,7 @@ fun InstantSavingsTransferStudio(
                     } else {
                         "Current savings balance (${formatDzdAmount(savingsBalance)} ${strings.currencyCode}) is insufficient."
                     },
-                    color = RoseNeon,
+                    color = colors.adaptiveRose,
                     fontSize = typo.bodyXs,
                     fontWeight = FontWeight.Medium
                 )
@@ -1146,7 +1144,7 @@ fun InstantSavingsTransferStudio(
                     } else {
                         "Note: Amount exceeds current available balance (${formatDzdAmount(availableBalance)} ${strings.currencyCode})."
                     },
-                    color = AmberNeon,
+                    color = colors.adaptiveAmber,
                     fontSize = typo.bodyXs,
                     fontWeight = FontWeight.Medium
                 )
@@ -1172,11 +1170,7 @@ fun InstantSavingsTransferStudio(
             }
 
             val buttonContainerColor = if (canConfirm) modeColor else colors.glassSurface
-            val buttonContentColor = if (canConfirm) {
-                if (activeMode == SavingsTransferMode.SPEND) Color.White else Color(0xFF0F172A)
-            } else {
-                colors.textMuted
-            }
+            val buttonContentColor = if (canConfirm) modeColor.contrastInk() else colors.textMuted
 
             Box(
                 modifier = Modifier
@@ -1444,13 +1438,13 @@ fun SavingsGoalDialog(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(AmberNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
+                                    .background(colors.adaptiveAmber.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
                                 contentAlignment = Alignment.Center
                             ) {
                         Icon(
                             imageVector = Icons.Default.Flag,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1491,7 +1485,7 @@ fun SavingsGoalDialog(
                         ) {
                             Text(
                                 text = isolateLtr(formatDzdAmount(preset)),
-                                color = AmberNeon,
+                                color = colors.adaptiveAmber,
                                 fontSize = typo.bodyXs,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum")
@@ -1514,7 +1508,7 @@ fun SavingsGoalDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = colors.textPrimary,
                         unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = AmberNeon,
+                        focusedBorderColor = colors.adaptiveAmber,
                         unfocusedBorderColor = colors.glassBorderSubtle
                     )
                 )
@@ -1529,7 +1523,7 @@ fun SavingsGoalDialog(
                         GlassButton(
                             text = if (isArabic) "إلغاء الهدف" else "Remove",
                             containerColor = colors.glassSurface,
-                            contentColor = RoseNeon,
+                            contentColor = colors.adaptiveRose,
                             modifier = Modifier.weight(1f),
                             onClick = { onConfirm(0.0) }
                         )
@@ -1544,8 +1538,8 @@ fun SavingsGoalDialog(
                     }
                     GlassButton(
                         text = if (isArabic) "حفظ الهدف" else "Save Goal",
-                        containerColor = AmberNeon,
-                        contentColor = Color(0xFF0F172A),
+                        containerColor = colors.adaptiveAmber,
+                        contentColor = colors.adaptiveAmber.contrastInk(),
                         modifier = Modifier.weight(1.2f),
                         onClick = {
                             val amt = goalInput.toDoubleOrNull() ?: 0.0

@@ -61,9 +61,6 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
@@ -246,7 +243,7 @@ private fun AssetsSummaryHeaderCard(
         shape = RoundedCornerShape(dimens.cornerRadiusXl),
         backgroundColor = colors.glassCard,
         cornerRadius = dimens.cornerRadiusXl,
-        borderColor = AmberNeon.copy(alpha = 0.42f)
+        borderColor = colors.adaptiveAmber.copy(alpha = 0.42f)
     ) {
         Column(modifier = Modifier.padding(dimens.cardPaddingLarge)) {
             Row(
@@ -261,16 +258,16 @@ private fun AssetsSummaryHeaderCard(
                             .clip(RoundedCornerShape(13.dp))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(AmberNeon.copy(alpha = 0.25f), CyanNeon.copy(alpha = 0.22f))
+                                    listOf(colors.adaptiveAmber.copy(alpha = 0.25f), colors.adaptiveCyan.copy(alpha = 0.22f))
                                 )
                             )
-                            .border(1.dp, AmberNeon.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+                            .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -300,8 +297,8 @@ private fun AssetsSummaryHeaderCard(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(EmeraldNeon.copy(alpha = 0.16f))
-                        .border(1.dp, EmeraldNeon.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                        .background(colors.adaptiveEmerald.copy(alpha = 0.16f))
+                        .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                         .clickable(enabled = !isSyncingAny, onClick = onSyncNow)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .testTag("assets_sync_refresh_button"),
@@ -310,7 +307,7 @@ private fun AssetsSummaryHeaderCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isSyncingAny) {
                             CircularProgressIndicator(
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -318,14 +315,14 @@ private fun AssetsSummaryHeaderCard(
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = if (isArabic) "مزامنة الأسعار" else "Sync Prices",
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(17.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "مزامنة" else "Sync",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = typo.bodyXs,
                             fontWeight = FontWeight.Bold
                         )
@@ -337,7 +334,7 @@ private fun AssetsSummaryHeaderCard(
 
             Text(
                 text = isolateLtr(formatDzd(combinedAssetsDzd, strings.currencyCode, isStealth)),
-                color = AmberNeon,
+                color = colors.adaptiveAmber,
                 fontSize = typo.hero,
                 fontWeight = FontWeight.ExtraBold,
                 style = tnumStyle,
@@ -356,7 +353,7 @@ private fun AssetsSummaryHeaderCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(dimens.cornerRadiusMd))
                         .background(colors.glassSurface)
-                        .border(1.dp, AmberNeon.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
+                        .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
                         .padding(dimens.cardPaddingSmall)
                 ) {
                     Text(
@@ -367,7 +364,7 @@ private fun AssetsSummaryHeaderCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = isolateLtr(formatDzd(goldValueDzd, strings.currencyCode, isStealth)),
-                        color = AmberNeon,
+                        color = colors.adaptiveAmber,
                         fontSize = typo.bodySm,
                         fontWeight = FontWeight.Bold,
                         style = tnumStyle,
@@ -381,7 +378,7 @@ private fun AssetsSummaryHeaderCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(dimens.cornerRadiusMd))
                         .background(colors.glassSurface)
-                        .border(1.dp, CyanNeon.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
+                        .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
                         .padding(dimens.cardPaddingSmall)
                 ) {
                     Text(
@@ -392,7 +389,7 @@ private fun AssetsSummaryHeaderCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = isolateLtr(formatDzd(cryptoValueDzd, strings.currencyCode, isStealth)),
-                        color = CyanNeon,
+                        color = colors.adaptiveCyan,
                         fontSize = typo.bodySm,
                         fontWeight = FontWeight.Bold,
                         style = tnumStyle,
@@ -425,7 +422,7 @@ private fun GoldVaultManagementCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(dimens.cornerRadiusXl))
             .background(colors.glassCard)
-            .border(1.dp, AmberNeon.copy(alpha = 0.36f), RoundedCornerShape(dimens.cornerRadiusXl))
+            .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.36f), RoundedCornerShape(dimens.cornerRadiusXl))
             .padding(dimens.cardPadding)
             .testTag("assets_gold_storage_card")
     ) {
@@ -445,13 +442,13 @@ private fun GoldVaultManagementCard(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(AmberNeon.copy(alpha = 0.16f)),
+                        .background(colors.adaptiveAmber.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.WorkspacePremium,
                         contentDescription = null,
-                        tint = AmberNeon,
+                        tint = colors.adaptiveAmber,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -482,8 +479,8 @@ private fun GoldVaultManagementCard(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(AmberNeon.copy(alpha = 0.18f))
-                    .border(1.dp, AmberNeon.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                    .background(colors.adaptiveAmber.copy(alpha = 0.18f))
+                    .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                     .clickable(onClick = onOpenAddGold)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .testTag("gold_add_open_button"),
@@ -493,13 +490,13 @@ private fun GoldVaultManagementCard(
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = if (isArabic) "إضافة ذهب" else "Add Gold",
-                        tint = AmberNeon,
+                        tint = colors.adaptiveAmber,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (isArabic) "إضافة ذهب" else "Add Gold",
-                        color = AmberNeon,
+                        color = colors.adaptiveAmber,
                         fontSize = typo.bodyXs,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -507,7 +504,7 @@ private fun GoldVaultManagementCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = AmberNeon,
+                        tint = colors.adaptiveAmber,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -532,7 +529,7 @@ private fun GoldVaultManagementCard(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = AmberNeon.copy(alpha = 0.25f), thickness = 0.8.dp)
+            HorizontalDivider(color = colors.adaptiveAmber.copy(alpha = 0.25f), thickness = 0.8.dp)
             Spacer(modifier = Modifier.height(10.dp))
 
             val totalGramsFmt = String.format(Locale.US, "%.2f", goldSummary.totalGrams)
@@ -556,7 +553,7 @@ private fun GoldVaultManagementCard(
                         } else {
                             if (isArabic) "بانتظار مزامنة الأسعار" else "Awaiting price sync"
                         },
-                        color = AmberNeon,
+                        color = colors.adaptiveAmber,
                         fontSize = typo.title,
                         fontWeight = FontWeight.ExtraBold,
                         style = tnumStyle
@@ -571,7 +568,7 @@ private fun GoldVaultManagementCard(
                     }
                     Text(
                         text = "≈ $usdFormatted",
-                        color = EmeraldNeon,
+                        color = colors.adaptiveEmerald,
                         fontSize = typo.bodySm,
                         fontWeight = FontWeight.Bold,
                         style = tnumStyle
@@ -586,7 +583,7 @@ private fun GoldVaultManagementCard(
                     .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(dimens.cornerRadiusMd))
                     .background(colors.glassSurface.copy(alpha = 0.6f))
-                    .border(1.dp, AmberNeon.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
+                    .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.25f), RoundedCornerShape(dimens.cornerRadiusMd))
                     .clickable(onClick = onOpenAddGold)
                     .padding(horizontal = 12.dp, vertical = 12.dp)
                     .testTag("gold_empty_add_prompt")

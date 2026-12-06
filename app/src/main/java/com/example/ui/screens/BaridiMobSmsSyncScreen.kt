@@ -98,14 +98,10 @@ import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.formatDzdAmount
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
 
 @Composable
 fun BaridiMobSmsSyncScreen(
@@ -309,7 +305,7 @@ fun BaridiMobSmsSyncScreen(
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = null,
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(dimens.iconSizeSm)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -367,13 +363,13 @@ fun BaridiMobSmsSyncScreen(
                             asFailedDebit != null -> (
                                 if (isArabic) "فاشلة • تم استرجاع المبلغ ✓"
                                 else "Failed • Reversed ✓"
-                                ) to RoseNeon
+                                ) to colors.adaptiveRose
                             asRecoveries.isNotEmpty() -> {
                                 val sumRec = asRecoveries.sumOf { it.recoveredAmount }
                                 val amtStr = isolateLtr(formatDzdAmount(sumRec, strings.currencyCode, isStealth))
-                                (if (isArabic) "استرجاع فاشلة +$amtStr" else "Recovered +$amtStr") to EmeraldNeon
+                                (if (isArabic) "استرجاع فاشلة +$amtStr" else "Recovered +$amtStr") to colors.adaptiveEmerald
                             }
-                            else -> null to RoseNeon
+                            else -> null to colors.adaptiveRose
                         }
                         SmsCleanBalanceTimelineRow(
                             snapshot = snap,
@@ -402,7 +398,7 @@ fun BaridiMobSmsSyncScreen(
                                 } else {
                                     if (isArabic) "عرض الكل (${newestHistoryFirst.size})" else "Show All (${newestHistoryFirst.size})"
                                 },
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = typo.bodySm,
                                 fontWeight = FontWeight.Bold
                             )
@@ -440,7 +436,7 @@ fun BaridiMobSmsSyncScreen(
                         Icon(
                             imageVector = Icons.Default.VerifiedUser,
                             contentDescription = null,
-                            tint = CyanNeon,
+                            tint = colors.adaptiveCyan,
                             modifier = Modifier.size(dimens.iconSizeSm)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -461,20 +457,20 @@ fun BaridiMobSmsSyncScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.14f))
+                                        .background(colors.adaptiveEmerald.copy(alpha = 0.14f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Default.Lock,
                                             contentDescription = null,
-                                            tint = EmeraldNeon,
+                                            tint = colors.adaptiveEmerald,
                                             modifier = Modifier.size(9.dp)
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             text = "${archivedSmsList.size}",
-                                            color = EmeraldNeon,
+                                            color = colors.adaptiveEmerald,
                                             fontSize = typo.caption,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -498,8 +494,8 @@ fun BaridiMobSmsSyncScreen(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(CyanNeon.copy(alpha = 0.15f))
-                            .border(0.8.dp, CyanNeon.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .background(colors.adaptiveCyan.copy(alpha = 0.15f))
+                            .border(0.8.dp, colors.adaptiveCyan.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
                             .clickable(onClick = onReanalyzePermanentArchive)
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .testTag("reanalyze_permanent_archive_btn"),
@@ -509,13 +505,13 @@ fun BaridiMobSmsSyncScreen(
                             Icon(
                                 imageVector = Icons.Default.Psychology,
                                 contentDescription = null,
-                                tint = CyanNeon,
+                                tint = colors.adaptiveCyan,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isArabic) "تحليل" else "Re-study",
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = typo.bodyXs,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -564,7 +560,7 @@ fun BaridiMobSmsSyncScreen(
                                 } else {
                                     if (isArabic) "عرض الكل (${archivedSmsList.size})" else "Show All (${archivedSmsList.size})"
                                 },
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 fontSize = typo.bodySm,
                                 fontWeight = FontWeight.Bold
                             )
@@ -604,7 +600,7 @@ fun BaridiMobSmsSyncScreen(
                             title = if (isArabic) "الضرائب والاقتطاعات المرصودة (${detectedTaxes.size})"
                             else "Detected Fees & Taxes (${detectedTaxes.size})",
                             actionLabel = if (isArabic) "مسح الكل" else "Clear",
-                            actionColor = AmberNeon,
+                            actionColor = colors.adaptiveAmber,
                             onActionClick = onClearAllTaxes
                         )
                     }
@@ -630,7 +626,7 @@ fun BaridiMobSmsSyncScreen(
                             } else {
                                 "Any hidden fees or bank taxes caught since ${annualTaxesSummary.referenceStartDateLabel} will be tallied above and listed here."
                             },
-                            iconColor = AmberNeon
+                            iconColor = colors.adaptiveAmber
                         )
                     }
                 }
@@ -643,7 +639,7 @@ fun BaridiMobSmsSyncScreen(
                             title = if (isArabic) "معاملات بانتظار الإضافة (${pendingSuggestions.size})"
                             else "Pending SMS Transactions (${pendingSuggestions.size})",
                             actionLabel = if (isArabic) "تجاهل الكل" else "Clear All",
-                            actionColor = RoseNeon,
+                            actionColor = colors.adaptiveRose,
                             onActionClick = onClearAllSuggestions
                         )
                     }
@@ -684,7 +680,7 @@ fun BaridiMobSmsSyncScreen(
                             title = if (isArabic) "التعاملات الفاشلة المرصودة (${failedTransactions.size})"
                             else "Detected Failed Operations (${failedTransactions.size})",
                             actionLabel = if (isArabic) "مسح الكل" else "Clear",
-                            actionColor = RoseNeon,
+                            actionColor = colors.adaptiveRose,
                             onActionClick = onClearAllFailedTransactions
                         )
                     }
@@ -713,7 +709,7 @@ fun BaridiMobSmsSyncScreen(
                             } else {
                                 "Whenever a failed debit is silently returned on a later SMS or explicitly refunded, it is caught here with balance proof and excluded from expenses/income."
                             },
-                            iconColor = RoseNeon
+                            iconColor = colors.adaptiveRose
                         )
                     }
                 }
@@ -874,7 +870,7 @@ fun SmsSuggestionCard(
     var showRawText by remember(suggestion.id) { mutableStateOf(false) }
 
     val isExpense = selectedType == TransactionType.EXPENSE
-    val accent = if (isExpense) RoseNeon else EmeraldNeon
+    val accent = if (isExpense) colors.adaptiveRose else colors.adaptiveEmerald
 
     GlassCard(
         modifier = Modifier
@@ -1150,7 +1146,7 @@ private fun AutoAddTaxesPreferenceCard(
             .fillMaxWidth()
             .testTag("baridimob_auto_add_taxes_card"),
         backgroundColor = colors.glassCard,
-        borderColor = if (enabled) EmeraldNeon.copy(alpha = 0.45f) else colors.glassBorderSubtle,
+        borderColor = if (enabled) colors.adaptiveEmerald.copy(alpha = 0.45f) else colors.glassBorderSubtle,
         shape = RoundedCornerShape(dimens.cornerRadiusLg),
         cornerRadius = dimens.cornerRadiusLg,
         breathingGlow = false
@@ -1172,15 +1168,15 @@ private fun AutoAddTaxesPreferenceCard(
                         .size(38.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(
-                            if (enabled) EmeraldNeon.copy(alpha = 0.16f)
-                            else AmberNeon.copy(alpha = 0.14f)
+                            if (enabled) colors.adaptiveEmerald.copy(alpha = 0.16f)
+                            else colors.adaptiveAmber.copy(alpha = 0.14f)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoFixHigh,
                         contentDescription = null,
-                        tint = if (enabled) EmeraldNeon else AmberNeon,
+                        tint = if (enabled) colors.adaptiveEmerald else colors.adaptiveAmber,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -1224,8 +1220,10 @@ private fun AutoAddTaxesPreferenceCard(
                 onCheckedChange = onToggle,
                 modifier = Modifier.testTag("baridimob_auto_add_taxes_switch"),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = EmeraldNeon,
-                    checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f)
+                    checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else androidx.compose.ui.graphics.Color.White,
+                    checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                    uncheckedThumbColor = colors.textMuted,
+                    uncheckedTrackColor = colors.glassSurface
                 )
             )
         }

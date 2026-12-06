@@ -73,14 +73,11 @@ import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.formatPercent
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import com.example.update.AppUpdateManager
 
@@ -199,7 +196,7 @@ fun AccessPermissionsScreen(
     }
 
     val progress = permSummary.grantedCount.toFloat() / permSummary.totalCount.toFloat()
-    val statusAccent = if (permSummary.allEssentialGranted) EmeraldNeon else AmberNeon
+    val statusAccent = if (permSummary.allEssentialGranted) colors.adaptiveEmerald else colors.adaptiveAmber
 
     val readinessHeroCard: @Composable () -> Unit = {
         GlassCard(
@@ -296,8 +293,8 @@ fun AccessPermissionsScreen(
                     GlassButton(
                         text = if (isArabic) "تفعيل جميع صلاحيات النظام دفعة واحدة" else "Grant All Runtime Permissions",
                         icon = Icons.Default.VerifiedUser,
-                        containerColor = EmeraldNeon,
-                        contentColor = Color(0xFF041C24),
+                        containerColor = colors.adaptiveEmerald,
+                        contentColor = colors.adaptiveEmerald.contrastInk(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("grant_all_permissions_button"),
@@ -322,8 +319,8 @@ fun AccessPermissionsScreen(
                 GlassButton(
                     text = if (isArabic) "فتح صفحة أذونات التطبيق في إعدادات النظام" else "Open App Permissions in Android Settings",
                     icon = Icons.Default.Settings,
-                    containerColor = CyanNeon.copy(alpha = 0.22f).solidOver(colors.glassCard),
-                    contentColor = CyanNeon,
+                    containerColor = colors.adaptiveCyan.copy(alpha = if (colors.isDark) 0.22f else 0.14f).solidOver(colors.glassCard),
+                    contentColor = colors.adaptiveCyan,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("open_system_app_settings_button"),
@@ -348,7 +345,7 @@ fun AccessPermissionsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)) {
             PermissionControlCard(
                 icon = Icons.Default.Sms,
-                accent = Color(0xFF818CF8),
+                accent = colors.adaptiveIndigo,
                 title = if (isArabic) "قراءة واستلام رسائل الهاتف (بريد الجزائر)" else "SMS Read & Receive (ALG Poste)",
                 description = if (isArabic) {
                     "مطلوب لمزامنة إشعارات بريدي موب وبريد الجزائر واقتراح المصاريف (-) والدخل (+) تلقائياً"
@@ -419,8 +416,10 @@ fun AccessPermissionsScreen(
                                 }
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = EmeraldNeon,
-                                checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f)
+                                checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                                uncheckedThumbColor = colors.textMuted,
+                                uncheckedTrackColor = colors.glassSurface
                             )
                         )
                     }
@@ -429,7 +428,7 @@ fun AccessPermissionsScreen(
 
             PermissionControlCard(
                 icon = Icons.Default.ContactPhone,
-                accent = CyanNeon,
+                accent = colors.adaptiveCyan,
                 title = if (isArabic) "الوصول إلى جهات الاتصال" else "Contacts Access",
                 description = if (isArabic) {
                     "مطلوب لربط الحسابات البريدية والأشخاص في الديون مباشرة من قائمة جهات الاتصال بالهاتف"
@@ -453,7 +452,7 @@ fun AccessPermissionsScreen(
 
             PermissionControlCard(
                 icon = Icons.Default.NotificationsActive,
-                accent = EmeraldNeon,
+                accent = colors.adaptiveEmerald,
                 title = if (isArabic) "صلاحية الإشعارات والتنبيهات" else "Notifications & Reminders",
                 description = if (isArabic) {
                     "مطلوب لتنبيهات مواعيد الديون، إشعارات الراتب واقتراحات رسائل بريد الجزائر الفورية"
@@ -477,7 +476,7 @@ fun AccessPermissionsScreen(
 
             PermissionControlCard(
                 icon = Icons.Default.SystemUpdate,
-                accent = AmberNeon,
+                accent = colors.adaptiveAmber,
                 title = if (isArabic) "التثبيت من مصادر غير معروفة" else "Install Unknown Apps",
                 description = if (isArabic) {
                     "مطلوب للسماح بتثبيت التحديثات الرسمية لـ Vaultix مباشرة من داخل التطبيق عبر إعدادات النظام"
@@ -495,7 +494,7 @@ fun AccessPermissionsScreen(
 
             PermissionControlCard(
                 icon = Icons.Default.Fingerprint,
-                accent = Color(0xFFF472B6),
+                accent = if (colors.isDark) Color(0xFFF472B6) else Color(0xFFBE185D),
                 title = if (isArabic) "الحماية البيومترية (البصمة / الوجه)" else "Biometric Hardware Access",
                 description = if (biometricReady) {
                     if (isArabic) "مستشعر البصمة جاهز ومتاح لحماية التطبيق وبياناتك" else "Biometric sensor is ready to lock & protect Vaultix"
@@ -594,12 +593,12 @@ private fun PermissionControlCard(
     val isArabic = AppStrings.current is ArabicStrings
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
-    val statusColor = if (isGranted) EmeraldNeon else RoseNeon
+    val statusColor = if (isGranted) colors.adaptiveEmerald else colors.adaptiveRose
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         backgroundColor = colors.glassCard,
-        borderColor = if (isGranted) EmeraldNeon.copy(alpha = 0.42f) else accent.copy(alpha = 0.38f)
+        borderColor = if (isGranted) colors.adaptiveEmerald.copy(alpha = 0.42f) else accent.copy(alpha = 0.38f)
     ) {
         Column(modifier = Modifier.padding(dimens.cardPadding)) {
             Row(

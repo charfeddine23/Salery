@@ -72,7 +72,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.theme.CyanNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
@@ -273,7 +272,7 @@ fun InAppContactsPickerDialog(
                         Icon(
                             imageVector = Icons.Default.ContactPhone,
                             contentDescription = null,
-                            tint = CyanNeon,
+                            tint = colors.adaptiveCyan,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -334,7 +333,7 @@ fun InAppContactsPickerDialog(
                                 color = colors.textPrimary,
                                 fontSize = 13.5.sp
                             ),
-                            cursorBrush = SolidColor(CyanNeon),
+                            cursorBrush = SolidColor(colors.adaptiveCyan),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("in_app_contacts_search_input")
@@ -348,7 +347,7 @@ fun InAppContactsPickerDialog(
                     when {
                         isLoading -> {
                             CircularProgressIndicator(
-                                color = CyanNeon,
+                                color = colors.adaptiveCyan,
                                 modifier = Modifier
                                     .size(32.dp)
                                     .align(Alignment.Center)
@@ -390,12 +389,12 @@ fun InAppContactsPickerDialog(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
-                                                .background(CyanNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)),
+                                                .background(colors.adaptiveCyan.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = item.displayName.firstOrNull()?.uppercase() ?: "#",
-                                                color = CyanNeon,
+                                                color = colors.adaptiveCyan,
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -434,8 +433,8 @@ fun InAppContactsPickerDialog(
 
                 GlassButton(
                     text = if (isArabic) "الفتح عبر تطبيق جهات الاتصال" else "Open System Contacts App",
-                    containerColor = CyanNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface),
-                    contentColor = CyanNeon,
+                    containerColor = colors.adaptiveCyan.copy(alpha = 0.18f).solidOver(colors.glassSurface),
+                    contentColor = colors.adaptiveCyan,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("open_system_contacts_app_button"),

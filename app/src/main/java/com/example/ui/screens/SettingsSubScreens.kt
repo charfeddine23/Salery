@@ -134,17 +134,14 @@ import com.example.ui.i18n.DEVELOPER_CONTACT_URL
 import com.example.ui.i18n.DEVELOPER_NAME
 import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.ProvideOpaqueSettingsSurface
-import com.example.ui.theme.RoseNeon
 import com.example.ui.theme.ThemeEngineCatalog
 import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -230,7 +227,7 @@ fun AccountSettingsScreen(
         // 1. Profile Card (exact layout matching reference screenshot)
         item(key = "account_profile_card") {
             val isLinked = signedIn != null
-            val accentColor = if (isLinked) EmeraldNeon else colors.primaryNeon
+            val accentColor = if (isLinked) colors.adaptiveEmerald else colors.primaryNeon
             val profileCardBg = if (colors.isDark) {
                 Color(0xFF0A2426)
             } else {
@@ -272,7 +269,7 @@ fun AccountSettingsScreen(
                             fontWeight = FontWeight.Medium
                         )
 
-                        val statusTint = if (isLinked) EmeraldNeon else AmberNeon
+                        val statusTint = if (isLinked) colors.adaptiveEmerald else colors.adaptiveAmber
                         val statusPillBg = statusTint.copy(alpha = 0.14f).solidOver(profileCardBg)
                         Row(
                             modifier = Modifier
@@ -341,7 +338,7 @@ fun AccountSettingsScreen(
                                 .align(Alignment.BottomEnd)
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(CyanNeon)
+                                .background(colors.adaptiveCyan)
                                 .border(
                                     width = 2.dp,
                                     color = if (colors.isDark) Color(0xFF0A2022) else colors.glassSurface,
@@ -352,7 +349,7 @@ fun AccountSettingsScreen(
                             Icon(
                                 imageVector = Icons.Default.PhotoCamera,
                                 contentDescription = if (isArabic) "تغيير الصورة" else "Change photo",
-                                tint = Color(0xFF062026),
+                                tint = colors.adaptiveCyan.contrastInk(),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -376,7 +373,7 @@ fun AccountSettingsScreen(
                             modifier = Modifier.widthIn(max = 220.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        val badgeTint = AmberNeon
+                        val badgeTint = colors.adaptiveAmber
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
@@ -632,9 +629,9 @@ private fun AccountCloudSyncCard(
     val isSyncing = cloudSyncState is CloudSyncUiState.Syncing
 
     val accentColor = when {
-        signedIn != null && cloudSyncState is CloudSyncUiState.Error -> RoseNeon
-        signedIn != null -> EmeraldNeon
-        authError != null -> RoseNeon
+        signedIn != null && cloudSyncState is CloudSyncUiState.Error -> colors.adaptiveRose
+        signedIn != null -> colors.adaptiveEmerald
+        authError != null -> colors.adaptiveRose
         else -> colors.primaryNeon
     }
 
@@ -733,7 +730,7 @@ private fun AccountCloudSyncCard(
                     }
                     Text(
                         text = subtitle,
-                        color = if ((authError != null && signedIn == null) || cloudSyncState is CloudSyncUiState.Error) RoseNeon else colors.textMuted,
+                        color = if ((authError != null && signedIn == null) || cloudSyncState is CloudSyncUiState.Error) colors.adaptiveRose else colors.textMuted,
                         fontSize = 12.5.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -756,8 +753,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(enabled = !isSyncing, onClick = onCloudSyncNow)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_cloud_sync_now_button"),
@@ -767,13 +764,13 @@ private fun AccountCloudSyncCard(
                             Icon(
                                 imageVector = Icons.Default.Sync,
                                 contentDescription = null,
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "مزامنة الآن" else "Sync Now",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -788,8 +785,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveRose.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                            .border(1.dp, colors.adaptiveRose.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenSignOutDialog)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_google_signout_button"),
@@ -799,13 +796,13 @@ private fun AccountCloudSyncCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Logout,
                                 contentDescription = null,
-                                tint = RoseNeon,
+                                tint = colors.adaptiveRose,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "تسجيل الخروج" else "Sign Out",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -820,8 +817,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(enabled = !isAuthLoading, onClick = onGoogleSignIn)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("drawer_google_signin_button"),
@@ -831,13 +828,13 @@ private fun AccountCloudSyncCard(
                             Icon(
                                 imageVector = Icons.Default.CloudUpload,
                                 contentDescription = null,
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "دخول سحابي" else "Cloud Sign In",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -852,8 +849,8 @@ private fun AccountCloudSyncCard(
                             .weight(1f)
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(RoseNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
-                            .border(1.dp, RoseNeon.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveRose.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                            .border(1.dp, colors.adaptiveRose.copy(alpha = 0.42f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenSignOutDialog)
                             .padding(vertical = 12.dp, horizontal = 10.dp)
                             .testTag("open_auth_screen_drawer_button"),
@@ -863,13 +860,13 @@ private fun AccountCloudSyncCard(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Logout,
                                 contentDescription = null,
-                                tint = RoseNeon,
+                                tint = colors.adaptiveRose,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isArabic) "تسجيل الخروج" else "Sign Out",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -913,13 +910,13 @@ private fun AccountBackupCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(EmeraldNeon.copy(alpha = 0.16f).solidOver(colors.glassCard)),
+                        .background(colors.adaptiveEmerald.copy(alpha = 0.16f).solidOver(colors.glassCard)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.SdStorage,
                         contentDescription = null,
-                        tint = EmeraldNeon,
+                        tint = colors.adaptiveEmerald,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -964,8 +961,8 @@ private fun AccountBackupCard(
                         .weight(1f)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
-                        .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                        .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                        .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                         .clickable(onClick = onSaveClick)
                         .padding(vertical = 12.dp, horizontal = 10.dp)
                         .testTag("account_backup_save_button"),
@@ -975,13 +972,13 @@ private fun AccountBackupCard(
                         Icon(
                             imageVector = Icons.Default.Save,
                             contentDescription = null,
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "حفظ" else "Save",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -996,8 +993,8 @@ private fun AccountBackupCard(
                         .weight(1f)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(AmberNeon.copy(alpha = 0.13f).solidOver(colors.glassCard))
-                        .border(1.dp, AmberNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
+                        .background(colors.adaptiveAmber.copy(alpha = 0.13f).solidOver(colors.glassCard))
+                        .border(1.dp, colors.adaptiveAmber.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(14.dp))
                         .clickable(onClick = onRestoreClick)
                         .padding(vertical = 12.dp, horizontal = 10.dp)
                         .testTag("account_backup_restore_button"),
@@ -1007,13 +1004,13 @@ private fun AccountBackupCard(
                         Icon(
                             imageVector = Icons.Default.FolderOpen,
                             contentDescription = null,
-                            tint = AmberNeon,
+                            tint = colors.adaptiveAmber,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isArabic) "استعادة" else "Restore",
-                            color = AmberNeon,
+                            color = colors.adaptiveAmber,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -1143,7 +1140,7 @@ private fun EditAccountProfileDialog(
                         ProfileAvatarCircle(
                             bitmap = previewBitmap,
                             displayName = previewLabel,
-                            ringColor = EmeraldNeon,
+                            ringColor = colors.adaptiveEmerald,
                             size = 84.dp
                         )
                         Box(
@@ -1151,14 +1148,14 @@ private fun EditAccountProfileDialog(
                                 .align(Alignment.BottomEnd)
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .background(CyanNeon)
+                                .background(colors.adaptiveCyan)
                                 .border(2.dp, colors.dialogBackground, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PhotoCamera,
                                 contentDescription = if (isArabic) "اختيار صورة" else "Choose photo",
-                                tint = Color(0xFF062026),
+                                tint = colors.adaptiveCyan.contrastInk(),
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -1179,13 +1176,13 @@ private fun EditAccountProfileDialog(
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = null,
-                                tint = RoseNeon,
+                                tint = colors.adaptiveRose,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (isArabic) "إزالة الصورة المخصصة" else "Remove custom photo",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -1259,8 +1256,8 @@ private fun EditAccountProfileDialog(
                         GlassButton(
                             text = if (isArabic) "حفظ" else "Save",
                             icon = Icons.Default.Save,
-                            containerColor = EmeraldNeon,
-                            contentColor = Color(0xFF062018),
+                            containerColor = colors.adaptiveEmerald,
+                            contentColor = colors.adaptiveEmerald.contrastInk(),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("edit_profile_save_button"),
@@ -1406,13 +1403,13 @@ private fun SignOutAccountDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(RoseNeon.copy(alpha = 0.12f).solidOver(colors.dialogBackground))
-                                .border(1.dp, RoseNeon.copy(alpha = 0.35f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp))
+                                .background(opaqueColors.adaptiveRose.copy(alpha = 0.12f).solidOver(opaqueColors.dialogBackground))
+                                .border(1.dp, opaqueColors.adaptiveRose.copy(alpha = 0.35f).solidOver(opaqueColors.dialogBackground), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = syncErrorMessage,
-                                color = RoseNeon,
+                                color = opaqueColors.adaptiveRose,
                                 fontSize = 11.5.sp,
                                 lineHeight = 16.sp
                             )
@@ -1425,8 +1422,8 @@ private fun SignOutAccountDialog(
                                 .fillMaxWidth()
                                 .height(4.dp)
                                 .clip(CircleShape),
-                            color = EmeraldNeon,
-                            trackColor = colors.glassSurface
+                            color = opaqueColors.adaptiveEmerald,
+                            trackColor = opaqueColors.glassSurface
                         )
                     }
 
@@ -1436,8 +1433,8 @@ private fun SignOutAccountDialog(
                             else -> if (isArabic) "تأكيد تسجيل الخروج" else "Confirm Sign Out"
                         },
                         icon = if (isSigningOut) Icons.Default.Sync else Icons.AutoMirrored.Filled.Logout,
-                        containerColor = RoseNeon.copy(alpha = 0.16f).solidOver(colors.dialogBackground),
-                        contentColor = RoseNeon,
+                        containerColor = opaqueColors.adaptiveRose.copy(alpha = 0.16f).solidOver(opaqueColors.dialogBackground),
+                        contentColor = opaqueColors.adaptiveRose,
                         enabled = !isSigningOut,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1475,7 +1472,7 @@ fun AuthorisationSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "authorisation_access_permissions_card") {
-            val statusColor = if (permSummary.allEssentialGranted) EmeraldNeon else AmberNeon
+            val statusColor = if (permSummary.allEssentialGranted) colors.adaptiveEmerald else colors.adaptiveAmber
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1593,7 +1590,7 @@ private fun PermissionPreviewRow(
     isArabic: Boolean
 ) {
     val colors = LiquidGlassTheme.colors
-    val tint = if (granted) EmeraldNeon else AmberNeon
+    val tint = if (granted) colors.adaptiveEmerald else colors.adaptiveAmber
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -1674,13 +1671,13 @@ fun AppearanceSettingsScreen(
         // 1. Liquid Glass Lab Activation Toggle + Quick Calibration Access
         item(key = "appearance_liquid_glass_lab") {
             val labOn = userSettings.liquidGlassLabEnabled
-            val labAccent = if (labOn) CyanNeon else colors.secondaryNeon
+            val labAccent = if (labOn) colors.adaptiveCyan else colors.secondaryNeon
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("liquid_glass_lab_setting_row"),
                 backgroundColor = colors.glassCard,
-                borderColor = if (labOn) CyanNeon.copy(alpha = 0.72f) else colors.glassBorderSubtle,
+                borderColor = if (labOn) colors.adaptiveCyan.copy(alpha = 0.72f) else colors.glassBorderSubtle,
                 shape = RoundedCornerShape(22.dp),
                 isHero = labOn,
                 onClick = { onToggleLiquidGlassLab(!labOn) }
@@ -1775,8 +1772,8 @@ fun AppearanceSettingsScreen(
                             onCheckedChange = onToggleLiquidGlassLab,
                             modifier = Modifier.testTag("liquid_glass_lab_switch"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = CyanNeon,
-                                checkedTrackColor = CyanNeon.copy(alpha = 0.35f),
+                                checkedThumbColor = if (colors.isDark) colors.adaptiveCyan else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.adaptiveCyan.copy(alpha = 0.35f) else colors.adaptiveCyan,
                                 uncheckedThumbColor = colors.textMuted,
                                 uncheckedTrackColor = colors.glassSurface
                             )
@@ -2143,7 +2140,7 @@ fun SecuritySettingsScreen(
                     .testTag("screenshot_protection_setting_row"),
                 backgroundColor = colors.glassCard,
                 borderColor = if (userSettings.screenshotProtectionEnabled) {
-                    EmeraldNeon.copy(alpha = 0.45f)
+                    colors.adaptiveEmerald.copy(alpha = 0.45f)
                 } else {
                     colors.glassBorderSubtle
                 },
@@ -2167,7 +2164,7 @@ fun SecuritySettingsScreen(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = if (userSettings.screenshotProtectionEnabled) EmeraldNeon else colors.textMuted,
+                            tint = if (userSettings.screenshotProtectionEnabled) colors.adaptiveEmerald else colors.textMuted,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -2185,7 +2182,7 @@ fun SecuritySettingsScreen(
                             } else {
                                 strings.screenshotProtectionDisabled
                             },
-                            color = if (userSettings.screenshotProtectionEnabled) EmeraldNeon else colors.textMuted,
+                            color = if (userSettings.screenshotProtectionEnabled) colors.adaptiveEmerald else colors.textMuted,
                             fontSize = 11.5.sp
                         )
                     }
@@ -2194,8 +2191,8 @@ fun SecuritySettingsScreen(
                         onCheckedChange = onToggleScreenshotProtection,
                         modifier = Modifier.testTag("screenshot_protection_switch"),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = EmeraldNeon,
-                            checkedTrackColor = EmeraldNeon.copy(alpha = 0.35f),
+                            checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                            checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
                             uncheckedThumbColor = colors.textMuted,
                             uncheckedTrackColor = colors.glassSurface
                         )
@@ -2251,7 +2248,7 @@ fun SecuritySettingsScreen(
                             )
                             Text(
                                 text = if (userSettings.biometricEnabled) strings.biometricActive else strings.biometricDisabled,
-                                color = if (userSettings.biometricEnabled) EmeraldNeon else colors.textMuted,
+                                color = if (userSettings.biometricEnabled) colors.adaptiveEmerald else colors.textMuted,
                                 fontSize = 11.5.sp
                             )
                         }
@@ -2260,8 +2257,8 @@ fun SecuritySettingsScreen(
                             onCheckedChange = onToggleBiometric,
                             modifier = Modifier.testTag("biometric_auth_switch"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.primaryNeon,
-                                checkedTrackColor = colors.primaryNeon.copy(alpha = 0.35f),
+                                checkedThumbColor = if (colors.isDark) colors.primaryNeon else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.primaryNeon.copy(alpha = 0.35f) else colors.primaryNeon,
                                 uncheckedThumbColor = colors.textMuted,
                                 uncheckedTrackColor = colors.glassSurface
                             )
@@ -2502,7 +2499,7 @@ fun DeveloperSettingsScreen(
                     .fillMaxWidth()
                     .testTag("developer_settings_card"),
                 backgroundColor = colors.glassCard,
-                borderColor = EmeraldNeon.copy(alpha = 0.42f),
+                borderColor = colors.adaptiveEmerald.copy(alpha = 0.42f),
                 shape = RoundedCornerShape(24.dp)
             ) {
                 Column(
@@ -2545,8 +2542,8 @@ fun DeveloperSettingsScreen(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(16.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(16.dp))
                             .clickable {
                                 runCatching {
                                     context.startActivity(
@@ -2565,18 +2562,18 @@ fun DeveloperSettingsScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassCard)),
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.18f).solidOver(colors.glassCard)),
                             contentAlignment = Alignment.Center
                         ) {
                             WhatsAppLogoIcon(
-                                tint = EmeraldNeon,
+                                tint = colors.adaptiveEmerald,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = isolateLtr(DEVELOPER_CONTACT_TITLE),
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
@@ -2584,7 +2581,7 @@ fun DeveloperSettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                             contentDescription = if (isArabic) "فتح الرابط" else "Open link",
-                            tint = EmeraldNeon,
+                            tint = colors.adaptiveEmerald,
                             modifier = Modifier.size(18.dp)
                         )
                     }

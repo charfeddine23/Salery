@@ -899,7 +899,7 @@ private fun AuthenticatedVaultContent(
                                                 frameless = true,
                                                 floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute,
                                                 solidOpaqueBackground = isInOpaqueSettingsRoute,
-                                                forceLightForeground = isDemoRoute && colors.isDark
+                                                forceLightForeground = isDemoRoute && LiquidGlassTheme.colors.isDark
                                             )
                                             }
                                         }

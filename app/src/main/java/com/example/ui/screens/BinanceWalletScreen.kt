@@ -93,13 +93,13 @@ import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -139,6 +139,7 @@ fun BinanceWalletScreen(
 
     val binanceGold = Color(0xFFF0B90B)
     val binanceBrightGold = Color(0xFFFCD535)
+    val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
 
     // Auto-check hourly price freshness on entering the Binance card
     LaunchedEffect(Unit) {
@@ -272,7 +273,7 @@ fun BinanceWalletScreen(
         ) {
             Text(
                 text = if (isArabic) "تحديث الأسعار تلقائياً كل ساعة" else "Live hourly market sync • Crypto Portfolio",
-                color = binanceGold,
+                color = goldAccent,
                 fontSize = typo.bodySm,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -496,7 +497,7 @@ fun BinanceWalletScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isArabic) "التالي: ${isolateLtr(nextSyncRemainingMins.toString())} د" else "Next: ${nextSyncRemainingMins}m",
-                            color = EmeraldNeon,
+                            color = Color(0xFF34D399),
                             fontSize = typo.caption,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -508,7 +509,7 @@ fun BinanceWalletScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = priceError,
-                        color = RoseNeon,
+                        color = Color(0xFFFB7185),
                         fontSize = typo.caption,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -535,7 +536,7 @@ fun BinanceWalletScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     stableSpecs.forEach { spec ->
-                        val accent = Color(spec.accentHex)
+                        val accent = adaptiveCoinAccent(Color(spec.accentHex), colors.isDark)
                         val livePrice = prices[spec.symbol]
                         val unitPrice = livePrice?.priceUsd ?: 1.0
                         val heldQty = holdings
@@ -666,7 +667,7 @@ fun BinanceWalletScreen(
                 items(BinanceCryptoCatalog.majorAssets, key = { it.symbol }) { asset ->
                     val livePrice = prices[asset.symbol]
                     val ownedCount = symbolCounts[asset.symbol.uppercase(Locale.US)] ?: 0
-                    val accent = Color(asset.accentHex)
+                    val accent = adaptiveCoinAccent(Color(asset.accentHex), colors.isDark)
                     GlassCard(
                         modifier = Modifier
                             .width(136.dp)
@@ -710,8 +711,8 @@ fun BinanceWalletScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(
-                                            if (ownedCount > 0) EmeraldNeon.copy(alpha = 0.16f)
-                                            else binanceGold.copy(alpha = 0.16f)
+                                            if (ownedCount > 0) colors.adaptiveEmerald.copy(alpha = 0.16f)
+                                            else goldAccent.copy(alpha = 0.16f)
                                         )
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
@@ -721,7 +722,7 @@ fun BinanceWalletScreen(
                                         } else {
                                             "+"
                                         },
-                                        color = if (ownedCount > 0) EmeraldNeon else binanceGold,
+                                        color = if (ownedCount > 0) colors.adaptiveEmerald else goldAccent,
                                         fontSize = typo.caption,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1
@@ -831,7 +832,7 @@ fun BinanceWalletScreen(
                         GlassCard(
                             modifier = Modifier.fillMaxWidth(),
                             backgroundColor = colors.glassCard,
-                            borderColor = binanceGold.copy(alpha = 0.35f),
+                            borderColor = goldAccent.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(18.dp),
                             onClick = {
                                 dialogTarget = CryptoDialogTarget(
@@ -852,13 +853,13 @@ fun BinanceWalletScreen(
                                     modifier = Modifier
                                         .size(50.dp)
                                         .clip(CircleShape)
-                                        .background(binanceGold.copy(alpha = 0.16f)),
+                                        .background(goldAccent.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = null,
-                                        tint = binanceGold,
+                                        tint = goldAccent,
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -897,7 +898,7 @@ fun BinanceWalletScreen(
                         val unitPrice = if (spec.isStablecoin) marketPrice?.priceUsd ?: 1.0 else marketPrice?.priceUsd ?: 0.0
                         val totalUsd = holding.quantity * unitPrice
                         val changePct = marketPrice?.change24hPercent ?: 0.0
-                        val accent = Color(spec.accentHex)
+                        val accent = adaptiveCoinAccent(Color(spec.accentHex), colors.isDark)
                         val totalSameCoin = symbolCounts[holding.symbol.uppercase(Locale.US)] ?: 1
                         val entryIndex = holdingPositionsById[holding.id] ?: 1
 
@@ -1011,7 +1012,7 @@ fun BinanceWalletScreen(
                                             if (marketPrice != null && !spec.isStablecoin) {
                                                 Spacer(modifier = Modifier.width(6.dp))
                                                 val isPositive = changePct >= 0.0
-                                                val pctColor = if (isPositive) EmeraldNeon else RoseNeon
+                                                val pctColor = if (isPositive) colors.adaptiveEmerald else colors.adaptiveRose
                                                 Icon(
                                                     imageVector = if (isPositive) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
                                                     contentDescription = null,
@@ -1033,7 +1034,7 @@ fun BinanceWalletScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
                                         text = if (isStealth) (if (isArabic) "•••• دولار" else "$ ••••") else if (unitPrice > 0.0) isolateLtr(formatUsdCurrency(totalUsd)) else "---",
-                                        color = if (unitPrice > 0.0) EmeraldNeon else colors.textMuted,
+                                        color = if (unitPrice > 0.0) colors.adaptiveEmerald else colors.textMuted,
                                         fontSize = typo.bodyLg,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontFamily = FontFamily.Monospace,
@@ -1054,7 +1055,7 @@ fun BinanceWalletScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Edit,
                                                 contentDescription = if (isArabic) "تعديل الكمية" else "Edit Quantity",
-                                                tint = CyanNeon,
+                                                tint = colors.adaptiveCyan,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1067,7 +1068,7 @@ fun BinanceWalletScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = if (isArabic) "حذف العملة" else "Delete Coin",
-                                                tint = RoseNeon,
+                                                tint = colors.adaptiveRose,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1125,7 +1126,7 @@ fun BinanceWalletScreen(
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     backgroundColor = colors.glassCard,
-                    borderColor = binanceGold.copy(alpha = 0.35f),
+                    borderColor = goldAccent.copy(alpha = 0.35f),
                     shape = RoundedCornerShape(18.dp),
                     onClick = {
                         dialogTarget = CryptoDialogTarget(
@@ -1146,13 +1147,13 @@ fun BinanceWalletScreen(
                             modifier = Modifier
                                 .size(50.dp)
                                 .clip(CircleShape)
-                                .background(binanceGold.copy(alpha = 0.16f)),
+                                .background(goldAccent.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = null,
-                                tint = binanceGold,
+                                tint = goldAccent,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -1194,7 +1195,7 @@ fun BinanceWalletScreen(
                 }
                 val totalUsd = holding.quantity * unitPrice
                 val changePct = marketPrice?.change24hPercent ?: 0.0
-                val accent = Color(spec.accentHex)
+                val accent = adaptiveCoinAccent(Color(spec.accentHex), colors.isDark)
                 val totalSameCoin = symbolCounts[holding.symbol.uppercase(Locale.US)] ?: 1
                 val entryIndex = holdingPositionsById[holding.id] ?: 1
 
@@ -1308,7 +1309,7 @@ fun BinanceWalletScreen(
                                         if (marketPrice != null && !spec.isStablecoin) {
                                             Spacer(modifier = Modifier.width(6.dp))
                                             val isPositive = changePct >= 0.0
-                                            val pctColor = if (isPositive) EmeraldNeon else RoseNeon
+                                            val pctColor = if (isPositive) colors.adaptiveEmerald else colors.adaptiveRose
                                             Icon(
                                                 imageVector = if (isPositive) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
                                                 contentDescription = null,
@@ -1336,7 +1337,7 @@ fun BinanceWalletScreen(
                                     } else {
                                         "---"
                                     },
-                                    color = if (unitPrice > 0.0) EmeraldNeon else colors.textMuted,
+                                    color = if (unitPrice > 0.0) colors.adaptiveEmerald else colors.textMuted,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace
@@ -1356,7 +1357,7 @@ fun BinanceWalletScreen(
                                         Icon(
                                             imageVector = Icons.Default.Edit,
                                             contentDescription = if (isArabic) "تعديل الكمية" else "Edit Quantity",
-                                            tint = CyanNeon,
+                                            tint = colors.adaptiveCyan,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -1369,7 +1370,7 @@ fun BinanceWalletScreen(
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = if (isArabic) "حذف العملة" else "Delete Coin",
-                                            tint = RoseNeon,
+                                            tint = colors.adaptiveRose,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -1389,8 +1390,8 @@ fun BinanceWalletScreen(
                                 .fillMaxWidth()
                                 .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(EmeraldNeon.copy(alpha = 0.12f))
-                                .border(1.dp, EmeraldNeon.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.12f))
+                                .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.34f), RoundedCornerShape(12.dp))
                                 .clickable { convertTarget = holding }
                                 .testTag("convert_crypto_${spec.symbol.lowercase()}_${holding.id}")
                                 .padding(horizontal = 12.dp, vertical = 9.dp)
@@ -1407,12 +1408,12 @@ fun BinanceWalletScreen(
                                     Icon(
                                         imageVector = Icons.Default.CurrencyExchange,
                                         contentDescription = null,
-                                        tint = EmeraldNeon,
+                                        tint = colors.adaptiveEmerald,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = if (isArabic) "تحويل إلى $targetConvertLabel بالسعر اللحظي" else "Convert to $targetConvertLabel",
-                                        color = EmeraldNeon,
+                                        color = colors.adaptiveEmerald,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1503,6 +1504,7 @@ private fun AddOrEditCryptoDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -1555,7 +1557,7 @@ private fun AddOrEditCryptoDialog(
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = if (isArabic) "حذف" else "Delete",
-                                tint = RoseNeon
+                                tint = colors.adaptiveRose
                             )
                         }
                     }
@@ -1587,7 +1589,7 @@ private fun AddOrEditCryptoDialog(
                 ) {
                     items(BinanceCryptoCatalog.majorAssets, key = { it.symbol }) { asset ->
                         val isSel = asset.symbol == selectedAsset.symbol
-                        val accent = Color(asset.accentHex)
+                        val accent = adaptiveCoinAccent(Color(asset.accentHex), colors.isDark)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
@@ -1628,7 +1630,7 @@ private fun AddOrEditCryptoDialog(
                         } else {
                             "You already have $existingCountForSelected ${selectedAsset.symbol} entry — this will be added separately"
                         },
-                        color = binanceGold,
+                        color = goldAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1642,7 +1644,7 @@ private fun AddOrEditCryptoDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.glassCard)
-                        .border(1.dp, binanceGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .border(1.dp, goldAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -1655,7 +1657,7 @@ private fun AddOrEditCryptoDialog(
                     )
                     Text(
                         text = if (unitPrice > 0.0) isolateLtr(formatCryptoUnitPrice(unitPrice)) else (if (isArabic) "سيتم جلبه" else "Syncing..."),
-                        color = binanceGold,
+                        color = goldAccent,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace
@@ -1680,10 +1682,10 @@ private fun AddOrEditCryptoDialog(
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (editSelected) binanceGold.copy(alpha = 0.22f).solidOver(colors.glassCard) else Color.Transparent)
+                                .background(if (editSelected) goldAccent.copy(alpha = 0.22f).solidOver(colors.glassCard) else Color.Transparent)
                                 .border(
                                     width = if (editSelected) 1.dp else 0.dp,
-                                    color = if (editSelected) binanceGold.copy(alpha = 0.7f) else Color.Transparent,
+                                    color = if (editSelected) goldAccent.copy(alpha = 0.7f) else Color.Transparent,
                                     shape = RoundedCornerShape(11.dp)
                                 )
                                 .clickable { isAddMoreMode = false }
@@ -1698,7 +1700,7 @@ private fun AddOrEditCryptoDialog(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = null,
-                                    tint = if (editSelected) binanceGold else colors.textSecondary,
+                                    tint = if (editSelected) goldAccent else colors.textSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
@@ -1717,10 +1719,10 @@ private fun AddOrEditCryptoDialog(
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (addMoreSelected) EmeraldNeon.copy(alpha = 0.20f).solidOver(colors.glassCard) else Color.Transparent)
+                                .background(if (addMoreSelected) colors.adaptiveEmerald.copy(alpha = 0.20f).solidOver(colors.glassCard) else Color.Transparent)
                                 .border(
                                     width = if (addMoreSelected) 1.dp else 0.dp,
-                                    color = if (addMoreSelected) EmeraldNeon.copy(alpha = 0.7f) else Color.Transparent,
+                                    color = if (addMoreSelected) colors.adaptiveEmerald.copy(alpha = 0.7f) else Color.Transparent,
                                     shape = RoundedCornerShape(11.dp)
                                 )
                                 .clickable { isAddMoreMode = true }
@@ -1735,7 +1737,7 @@ private fun AddOrEditCryptoDialog(
                                 Icon(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = if (addMoreSelected) EmeraldNeon else colors.textSecondary,
+                                    tint = if (addMoreSelected) colors.adaptiveEmerald else colors.textSecondary,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
@@ -1759,7 +1761,7 @@ private fun AddOrEditCryptoDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(colors.glassCard)
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Row(
@@ -1786,7 +1788,7 @@ private fun AddOrEditCryptoDialog(
 
                         Text(
                             text = if (isArabic) "الكمية المراد إضافتها (+ ${selectedAsset.nameAr})" else "Amount to Add (+ ${selectedAsset.symbol})",
-                            color = EmeraldNeon,
+                            color = colors.adaptiveEmerald,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1809,7 +1811,7 @@ private fun AddOrEditCryptoDialog(
                                     }
                                 },
                                 textStyle = TextStyle(
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
@@ -1820,7 +1822,7 @@ private fun AddOrEditCryptoDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("crypto_add_more_input"),
-                                cursorBrush = SolidColor(EmeraldNeon)
+                                cursorBrush = SolidColor(colors.adaptiveEmerald)
                             )
                         }
 
@@ -1837,8 +1839,8 @@ private fun AddOrEditCryptoDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassCard))
-                                        .border(1.dp, EmeraldNeon.copy(alpha = 0.38f), RoundedCornerShape(10.dp))
+                                        .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                                        .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.38f), RoundedCornerShape(10.dp))
                                         .clickable {
                                             val currentAdd = addMoreText.replace(',', '.').trim().toDoubleOrNull() ?: 0.0
                                             addMoreText = formatCryptoQuantityInput(currentAdd + preset)
@@ -1849,7 +1851,7 @@ private fun AddOrEditCryptoDialog(
                                 ) {
                                     Text(
                                         text = isolateLtr(presetLabel),
-                                        color = EmeraldNeon,
+                                        color = colors.adaptiveEmerald,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = FontFamily.Monospace,
@@ -1865,7 +1867,7 @@ private fun AddOrEditCryptoDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(EmeraldNeon.copy(alpha = 0.12f).solidOver(colors.glassCard))
+                                    .background(colors.adaptiveEmerald.copy(alpha = 0.12f).solidOver(colors.glassCard))
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1886,7 +1888,7 @@ private fun AddOrEditCryptoDialog(
                                             } else {
                                                 "Added: +${formatUsdCurrency(parsedAddMore * unitPrice)} • New Value: ${formatUsdCurrency(effectiveQuantity * unitPrice)}"
                                             },
-                                            color = EmeraldNeon,
+                                            color = colors.adaptiveEmerald,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -1945,7 +1947,7 @@ private fun AddOrEditCryptoDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("crypto_quantity_input"),
-                                cursorBrush = SolidColor(binanceGold)
+                                cursorBrush = SolidColor(goldAccent)
                             )
                         }
                         if (isValidQty && unitPrice > 0.0) {
@@ -1956,7 +1958,7 @@ private fun AddOrEditCryptoDialog(
                                 } else {
                                     "Estimated Value: ${formatUsdCurrency(effectiveQuantity!! * unitPrice)}"
                                 },
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -2006,7 +2008,7 @@ private fun AddOrEditCryptoDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("crypto_note_input"),
-                            cursorBrush = SolidColor(binanceGold)
+                            cursorBrush = SolidColor(goldAccent)
                         )
                     }
                 }
@@ -2018,8 +2020,8 @@ private fun AddOrEditCryptoDialog(
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.14f).solidOver(colors.glassSurface))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.42f), RoundedCornerShape(14.dp))
                             .clickable(onClick = onConvertToUsdt)
                             .testTag("dialog_convert_to_usdt_btn")
                             .padding(horizontal = 14.dp, vertical = 11.dp)
@@ -2036,12 +2038,12 @@ private fun AddOrEditCryptoDialog(
                                 Icon(
                                     imageVector = Icons.Default.CurrencyExchange,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = if (isArabic) "تحويل (كلي أو جزئي) إلى USDT / USDC" else "Convert to USDT / USDC",
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -2059,6 +2061,7 @@ private fun AddOrEditCryptoDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
+                val saveBtnBg = if (isEditing && isAddMoreMode) colors.adaptiveEmerald else binanceGold
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2077,8 +2080,8 @@ private fun AddOrEditCryptoDialog(
                             strings.save
                         },
                         enabled = isValidQty,
-                        containerColor = if (isEditing && isAddMoreMode) EmeraldNeon else binanceGold,
-                        contentColor = Color(0xFF0B0E11),
+                        containerColor = saveBtnBg,
+                        contentColor = saveBtnBg.contrastInk(),
                         modifier = Modifier
                             .weight(1.3f)
                             .testTag("save_crypto_holding_btn"),
@@ -2164,6 +2167,7 @@ private fun ConvertCryptoToUsdtDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -2210,7 +2214,7 @@ private fun ConvertCryptoToUsdtDialog(
                         ) {
                             if (isRefreshingPrices) {
                                 CircularProgressIndicator(
-                                    color = EmeraldNeon,
+                                    color = colors.adaptiveEmerald,
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -2218,7 +2222,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = if (isArabic) "تحديث السعر اللحظي" else "Refresh Live Price",
-                                    tint = EmeraldNeon
+                                    tint = colors.adaptiveEmerald
                                 )
                             }
                         }
@@ -2242,7 +2246,7 @@ private fun ConvertCryptoToUsdtDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(colors.glassCard)
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -2269,7 +2273,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 } else {
                                     if (isArabic) "جاري جلب السعر..." else "Syncing price..."
                                 },
-                                color = if (unitPrice > 0.0) binanceGold else colors.textMuted,
+                                color = if (unitPrice > 0.0) goldAccent else colors.textMuted,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
@@ -2278,7 +2282,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 val pctPositive = changePct >= 0.0
                                 Text(
                                     text = isolateLtr(String.format(Locale.US, "%+.2f%% (24h)", changePct)),
-                                    color = if (pctPositive) EmeraldNeon else RoseNeon,
+                                    color = if (pctPositive) colors.adaptiveEmerald else colors.adaptiveRose,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -2321,7 +2325,7 @@ private fun ConvertCryptoToUsdtDialog(
                             .background(colors.glassCard)
                             .border(
                                 width = 1.dp,
-                                color = if (exceedsBalance) RoseNeon.copy(alpha = 0.7f) else colors.glassBorderSubtle,
+                                color = if (exceedsBalance) colors.adaptiveRose.copy(alpha = 0.7f) else colors.glassBorderSubtle,
                                 shape = RoundedCornerShape(14.dp)
                             )
                             .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -2340,7 +2344,7 @@ private fun ConvertCryptoToUsdtDialog(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(binanceGold.copy(alpha = 0.18f).solidOver(colors.glassCard))
+                                    .background(goldAccent.copy(alpha = 0.18f).solidOver(colors.glassCard))
                                     .clickable {
                                         convertAmountText = formatCryptoQuantityInput(holding.quantity)
                                     }
@@ -2349,7 +2353,7 @@ private fun ConvertCryptoToUsdtDialog(
                             ) {
                                 Text(
                                     text = if (isArabic) "الكل MAX" else "MAX",
-                                    color = binanceGold,
+                                    color = goldAccent,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -2376,7 +2380,7 @@ private fun ConvertCryptoToUsdtDialog(
                                     }
                                 },
                                 textStyle = TextStyle(
-                                    color = if (exceedsBalance) RoseNeon else colors.textPrimary,
+                                    color = if (exceedsBalance) colors.adaptiveRose else colors.textPrimary,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
@@ -2387,7 +2391,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("convert_usdt_amount_input"),
-                                cursorBrush = SolidColor(EmeraldNeon)
+                                cursorBrush = SolidColor(colors.adaptiveEmerald)
                             )
                         }
 
@@ -2395,7 +2399,7 @@ private fun ConvertCryptoToUsdtDialog(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (isArabic) "الكمية المطلوبة أكبر من الرصيد المتاح" else "Amount exceeds available coin balance",
-                                color = RoseNeon,
+                                color = colors.adaptiveRose,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -2415,8 +2419,8 @@ private fun ConvertCryptoToUsdtDialog(
                             },
                             valueRange = 0f..1f,
                             colors = SliderDefaults.colors(
-                                thumbColor = EmeraldNeon,
-                                activeTrackColor = EmeraldNeon,
+                                thumbColor = colors.adaptiveEmerald,
+                                activeTrackColor = colors.adaptiveEmerald,
                                 inactiveTrackColor = colors.textMuted.copy(alpha = 0.25f)
                             ),
                             modifier = Modifier
@@ -2437,12 +2441,12 @@ private fun ConvertCryptoToUsdtDialog(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(
-                                            if (isExactPct) EmeraldNeon.copy(alpha = 0.22f).solidOver(colors.glassCard)
+                                            if (isExactPct) colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(colors.glassCard)
                                             else colors.glassSurface
                                         )
                                         .border(
                                             width = 1.dp,
-                                            color = if (isExactPct) EmeraldNeon.copy(alpha = 0.7f) else colors.glassBorderSubtle,
+                                            color = if (isExactPct) colors.adaptiveEmerald.copy(alpha = 0.7f) else colors.glassBorderSubtle,
                                             shape = RoundedCornerShape(10.dp)
                                         )
                                         .clickable {
@@ -2455,7 +2459,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 ) {
                                     Text(
                                         text = isolateLtr(pctLabel),
-                                        color = if (isExactPct) EmeraldNeon else colors.textSecondary,
+                                        color = if (isExactPct) colors.adaptiveEmerald else colors.textSecondary,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -2472,7 +2476,10 @@ private fun ConvertCryptoToUsdtDialog(
                         ) {
                             availableTargets.forEach { sym ->
                                 val selected = targetSymbol == sym
-                                val accent = Color(BinanceCryptoCatalog.findBySymbol(sym)?.accentHex ?: 0xFF26A17B)
+                                val accent = adaptiveCoinAccent(
+                                    Color(BinanceCryptoCatalog.findBySymbol(sym)?.accentHex ?: 0xFF26A17B),
+                                    colors.isDark
+                                )
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -2507,8 +2514,8 @@ private fun ConvertCryptoToUsdtDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(EmeraldNeon.copy(alpha = 0.11f).solidOver(colors.glassSurface))
-                            .border(1.dp, EmeraldNeon.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
+                            .background(colors.adaptiveEmerald.copy(alpha = 0.11f).solidOver(colors.glassSurface))
+                            .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.36f), RoundedCornerShape(14.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -2527,7 +2534,7 @@ private fun ConvertCryptoToUsdtDialog(
                                 text = if (unitPrice > 0.0) {
                                     isolateLtr("+${formatCryptoQuantity(targetReceived)} $targetSymbol")
                                 } else "---",
-                                color = EmeraldNeon,
+                                color = colors.adaptiveEmerald,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
@@ -2573,8 +2580,8 @@ private fun ConvertCryptoToUsdtDialog(
                         GlassButton(
                             text = if (isArabic) "تأكيد التحويل" else "Convert",
                             enabled = canConvert,
-                            containerColor = EmeraldNeon,
-                            contentColor = Color(0xFF0B0E11),
+                            containerColor = colors.adaptiveEmerald,
+                            contentColor = colors.adaptiveEmerald.contrastInk(),
                             modifier = Modifier
                                 .weight(1.3f)
                                 .testTag("confirm_convert_to_usdt_btn"),
@@ -2589,6 +2596,16 @@ private fun ConvertCryptoToUsdtDialog(
             }
         }
         }
+    }
+}
+
+private fun adaptiveCoinAccent(raw: Color, isDark: Boolean): Color {
+    if (isDark) return raw
+    val lum = raw.luminance()
+    return when {
+        lum > 0.55f -> lerp(raw, Color(0xFF0F172A), 0.48f)
+        lum > 0.28f -> lerp(raw, Color(0xFF0F172A), 0.34f)
+        else -> raw
     }
 }
 

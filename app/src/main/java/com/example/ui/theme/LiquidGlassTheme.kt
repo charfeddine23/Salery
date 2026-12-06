@@ -243,8 +243,8 @@ fun LiquidGlassColors.applyAppearanceOverrides(
                 glassBorderSubtle = Color.White.copy(alpha = subtleBorderAlpha)
             )
         } else {
-            val cardAlpha = (liquidGlassOptics.tintAlpha + 0.24f).coerceIn(0.46f, 0.84f)
-            val surfaceAlpha = (liquidGlassOptics.tintAlpha + 0.14f).coerceIn(0.34f, 0.72f)
+            val cardAlpha = (liquidGlassOptics.tintAlpha + 0.18f).coerceIn(0.42f, 0.80f)
+            val surfaceAlpha = (liquidGlassOptics.tintAlpha + 0.12f).coerceIn(0.32f, 0.70f)
             val dialogAlpha = (liquidGlassOptics.tintAlpha + 0.48f).coerceIn(0.84f, 0.95f)
             withAmoled.copy(
                 glassCard = Color(0xFFFCFDFF).copy(alpha = cardAlpha),

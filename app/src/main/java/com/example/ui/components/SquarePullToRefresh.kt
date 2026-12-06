@@ -109,8 +109,6 @@ import com.example.market.SQUARE_SYNC_INTERVAL_OPTIONS_MINUTES
 import com.example.market.SquareMarketCatalog
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.CyanNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.solidOver
@@ -306,11 +304,12 @@ fun SquareTopAnchoredPullToRefresh(
         label = "square_pull_hint_glide"
     )
 
+    val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     val activeAccent by animateColorAsState(
         targetValue = when {
-            holdProgress > 0.05f -> CyanNeon
-            isPastThreshold -> EmeraldNeon
-            else -> SquareGoldAccent
+            holdProgress > 0.05f -> colors.adaptiveCyan
+            isPastThreshold -> colors.adaptiveEmerald
+            else -> goldAccent
         },
         animationSpec = tween(220),
         label = "square_pull_glow_accent"
@@ -404,8 +403,8 @@ fun SquareTopAnchoredPullToRefresh(
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to activeAccent.copy(alpha = (0.72f * activeIntensity).coerceIn(0f, 0.85f)),
-                            0.36f to SquareGoldAccent.copy(alpha = (0.46f * activeIntensity).coerceIn(0f, 0.65f)),
-                            0.74f to CyanNeon.copy(alpha = (0.20f * activeIntensity).coerceIn(0f, 0.35f)),
+                            0.36f to goldAccent.copy(alpha = (0.46f * activeIntensity).coerceIn(0f, 0.65f)),
+                            0.74f to colors.adaptiveCyan.copy(alpha = (0.20f * activeIntensity).coerceIn(0f, 0.35f)),
                             1.0f to Color.Transparent
                         ),
                         startY = 0f,
@@ -497,8 +496,8 @@ fun SquareTopAnchoredPullToRefresh(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            SquareGoldAccent.copy(alpha = shimmerPulse),
-                                            CyanNeon.copy(alpha = shimmerPulse)
+                                            goldAccent.copy(alpha = shimmerPulse),
+                                            colors.adaptiveCyan.copy(alpha = shimmerPulse)
                                         )
                                     )
                                 )
@@ -566,7 +565,7 @@ fun SquareTopAnchoredPullToRefresh(
                                 else -> min(pullProgress, 1f) * 360f
                             }
                             drawArc(
-                                color = if (holdProgress > 0f) CyanNeon else activeAccent,
+                                color = if (holdProgress > 0f) colors.adaptiveCyan else activeAccent,
                                 startAngle = -90f + if (isRefreshing) refreshSpin else 0f,
                                 sweepAngle = arcSweep,
                                 useCenter = false,
@@ -688,6 +687,7 @@ fun SquareSyncIntervalSettingsDialog(
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val isDark = colors.isDark
+            val goldAccent = if (isDark) SquareGoldAccent else colors.adaptiveAmber
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
@@ -706,7 +706,7 @@ fun SquareSyncIntervalSettingsDialog(
                             .testTag("square_sync_settings_dialog"),
                         shape = RoundedCornerShape(28.dp),
                         backgroundColor = colors.dialogBackground,
-                        borderColor = SquareGoldAccent.copy(alpha = 0.50f)
+                        borderColor = goldAccent.copy(alpha = 0.50f)
                     ) {
                 Column(
                     modifier = Modifier
@@ -715,8 +715,8 @@ fun SquareSyncIntervalSettingsDialog(
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        SquareGoldAccent.copy(alpha = if (isDark) 0.14f else 0.09f),
-                                        CyanNeon.copy(alpha = if (isDark) 0.08f else 0.05f),
+                                        goldAccent.copy(alpha = if (isDark) 0.14f else 0.09f),
+                                        colors.adaptiveCyan.copy(alpha = if (isDark) 0.08f else 0.05f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.5f, 0f),
@@ -763,18 +763,18 @@ fun SquareSyncIntervalSettingsDialog(
                                 .background(
                                     Brush.linearGradient(
                                         listOf(
-                                            SquareGoldAccent.copy(alpha = 0.22f),
-                                            EmeraldNeon.copy(alpha = 0.16f)
+                                            goldAccent.copy(alpha = 0.22f),
+                                            colors.adaptiveEmerald.copy(alpha = 0.16f)
                                         )
                                     )
                                 )
-                                .border(1.dp, SquareGoldAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                                .border(1.dp, goldAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (activeSection == 0) Icons.Default.Schedule else Icons.Default.Public,
                                 contentDescription = null,
-                                tint = if (activeSection == 0) SquareGoldAccent else EmeraldNeon,
+                                tint = if (activeSection == 0) goldAccent else colors.adaptiveEmerald,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -824,12 +824,12 @@ fun SquareSyncIntervalSettingsDialog(
                                 .defaultMinSize(minHeight = 44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (timerSelected) SquareGoldAccent.copy(alpha = 0.20f).solidOver(colors.glassSurface)
+                                    if (timerSelected) goldAccent.copy(alpha = 0.20f).solidOver(colors.glassSurface)
                                     else Color.Transparent
                                 )
                                 .border(
                                     width = if (timerSelected) 1.dp else 0.dp,
-                                    color = if (timerSelected) SquareGoldAccent.copy(alpha = 0.60f) else Color.Transparent,
+                                    color = if (timerSelected) goldAccent.copy(alpha = 0.60f) else Color.Transparent,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable { activeSection = 0 }
@@ -841,7 +841,7 @@ fun SquareSyncIntervalSettingsDialog(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = if (timerSelected) SquareGoldAccent else colors.textSecondary,
+                                tint = if (timerSelected) goldAccent else colors.textSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
@@ -862,12 +862,12 @@ fun SquareSyncIntervalSettingsDialog(
                                 .defaultMinSize(minHeight = 44.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (websitesSelected) EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)
+                                    if (websitesSelected) colors.adaptiveEmerald.copy(alpha = 0.18f).solidOver(colors.glassSurface)
                                     else Color.Transparent
                                 )
                                 .border(
                                     width = if (websitesSelected) 1.dp else 0.dp,
-                                    color = if (websitesSelected) EmeraldNeon.copy(alpha = 0.60f) else Color.Transparent,
+                                    color = if (websitesSelected) colors.adaptiveEmerald.copy(alpha = 0.60f) else Color.Transparent,
                                     shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable { activeSection = 1 }
@@ -879,7 +879,7 @@ fun SquareSyncIntervalSettingsDialog(
                             Icon(
                                 imageVector = Icons.Default.Public,
                                 contentDescription = null,
-                                tint = if (websitesSelected) EmeraldNeon else colors.textSecondary,
+                                tint = if (websitesSelected) colors.adaptiveEmerald else colors.textSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
@@ -922,17 +922,17 @@ fun SquareSyncIntervalSettingsDialog(
                                             .defaultMinSize(minHeight = 48.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(
-                                                if (selected) SquareGoldAccent.copy(alpha = 0.20f).solidOver(colors.glassCard)
+                                                if (selected) goldAccent.copy(alpha = 0.20f).solidOver(colors.glassCard)
                                                 else colors.glassCard
                                             )
                                             .border(
                                                 width = if (selected) 1.3.dp else 0.9.dp,
-                                                color = if (selected) SquareGoldAccent else colors.glassBorderSubtle,
+                                                color = if (selected) goldAccent else colors.glassBorderSubtle,
                                                 shape = RoundedCornerShape(14.dp)
                                             )
                                             .clickable(
                                                 interactionSource = remember { MutableInteractionSource() },
-                                                indication = ripple(color = SquareGoldAccent),
+                                                indication = ripple(color = goldAccent),
                                                 onClick = { selectedMinutes = mins }
                                             )
                                             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -944,7 +944,7 @@ fun SquareSyncIntervalSettingsDialog(
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = SquareGoldAccent,
+                                                tint = goldAccent,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1000,11 +1000,11 @@ fun SquareSyncIntervalSettingsDialog(
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 56.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(EmeraldNeon.copy(alpha = 0.10f).solidOver(colors.glassSurface))
-                                    .border(1.dp, EmeraldNeon.copy(alpha = 0.36f), RoundedCornerShape(16.dp))
+                                    .background(colors.adaptiveEmerald.copy(alpha = 0.10f).solidOver(colors.glassSurface))
+                                    .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.36f), RoundedCornerShape(16.dp))
                                     .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
-                                        indication = ripple(color = EmeraldNeon),
+                                        indication = ripple(color = colors.adaptiveEmerald),
                                         onClick = { activeSection = 1 }
                                     )
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -1015,13 +1015,13 @@ fun SquareSyncIntervalSettingsDialog(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(EmeraldNeon.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
+                                        .background(colors.adaptiveEmerald.copy(alpha = 0.18f).solidOver(colors.glassSurface)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Public,
                                         contentDescription = null,
-                                        tint = EmeraldNeon,
+                                        tint = colors.adaptiveEmerald,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -1050,7 +1050,7 @@ fun SquareSyncIntervalSettingsDialog(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = null,
-                                    tint = EmeraldNeon,
+                                    tint = colors.adaptiveEmerald,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1085,10 +1085,10 @@ fun SquareSyncIntervalSettingsDialog(
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(colors.glassCard)
-                                .border(1.dp, CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(50))
+                                .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.45f), RoundedCornerShape(50))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = CyanNeon),
+                                    indication = ripple(color = colors.adaptiveCyan),
                                     onClick = {
                                         if (intervalChanged) onSaveInterval(selectedMinutes)
                                         if (sourcesChanged) {
@@ -1109,12 +1109,12 @@ fun SquareSyncIntervalSettingsDialog(
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = null,
-                                    tint = CyanNeon,
+                                    tint = colors.adaptiveCyan,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = if (isArabic) "تحديث الآن" else "Sync Now",
-                                    color = CyanNeon,
+                                    color = colors.adaptiveCyan,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1129,12 +1129,12 @@ fun SquareSyncIntervalSettingsDialog(
                                 .shadow(
                                     elevation = 8.dp,
                                     shape = RoundedCornerShape(50),
-                                    spotColor = SquareGoldAccent.copy(alpha = 0.45f)
+                                    spotColor = goldAccent.copy(alpha = 0.45f)
                                 )
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     Brush.horizontalGradient(
-                                        colors = listOf(SquareGoldAccent, EmeraldNeon)
+                                        colors = listOf(goldAccent, colors.adaptiveEmerald)
                                     )
                                 )
                                 .clickable(
@@ -1155,7 +1155,7 @@ fun SquareSyncIntervalSettingsDialog(
                         ) {
                             Text(
                                 text = if (isArabic) "حفظ الإعدادات" else "Save",
-                                color = Color(0xFF0A1220),
+                                color = if (isDark) Color(0xFF0A1220) else Color.White,
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )

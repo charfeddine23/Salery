@@ -68,13 +68,11 @@ import com.example.ui.i18n.StringsBundle
 import com.example.ui.i18n.formatDate
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.AmberNeon
-import com.example.ui.theme.EmeraldNeon
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.RoseNeon
+import com.example.ui.theme.contrastInk
 import com.example.ui.theme.neumorphicDepth
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -216,7 +214,7 @@ fun ExpenseScreen(
                                 title = strings.emptyExpensesTitle,
                                 description = strings.emptyExpensesDesc,
                                 icon = Icons.Default.TrendingDown,
-                                iconColor = RoseNeon,
+                                iconColor = colors.adaptiveRose,
                                 actionText = strings.addFirstExpense,
                                 onActionClick = onAddExpenseClick
                             )
@@ -300,7 +298,7 @@ fun ExpenseScreen(
                             title = strings.emptyExpensesTitle,
                             description = strings.emptyExpensesDesc,
                             icon = Icons.Default.TrendingDown,
-                            iconColor = RoseNeon,
+                            iconColor = colors.adaptiveRose,
                             actionText = strings.addFirstExpense,
                             onActionClick = onAddExpenseClick
                         )
@@ -365,7 +363,7 @@ private fun TotalExpenseHeroCard(
             Spacer(modifier = Modifier.height(dimens.spacingXs))
             Text(
                 text = isolateLtr(formatDzd(totalExpense, strings.currencyCode)),
-                color = RoseNeon,
+                color = colors.adaptiveRose,
                 fontSize = typo.display,
                 fontWeight = FontWeight.ExtraBold,
                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -382,7 +380,8 @@ private fun TotalExpenseHeroCard(
                 GlassButton(
                     text = strings.addExpense,
                     icon = Icons.Default.Add,
-                    containerColor = RoseNeon,
+                    containerColor = colors.adaptiveRose,
+                    contentColor = colors.adaptiveRose.contrastInk(),
                     modifier = Modifier.weight(0.95f),
                     onClick = onAddExpenseClick
                 )
@@ -407,7 +406,7 @@ private fun TotalExpenseHeroCard(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (autoAddTaxesEnabled) EmeraldNeon else colors.textMuted.copy(alpha = 0.5f))
+                        .background(if (autoAddTaxesEnabled) colors.adaptiveEmerald else colors.textMuted.copy(alpha = 0.5f))
                 )
                 Text(
                     text = when {
@@ -449,20 +448,20 @@ private fun AutoAddTaxesActionButton(
 ) {
     val colors = LiquidGlassTheme.colors
     val shape = RoundedCornerShape(16.dp)
-    val accent = AmberNeon
+    val accent = colors.adaptiveAmber
     val bgBrush = if (enabled) {
         if (colors.isDark) {
             Brush.horizontalGradient(
                 listOf(
                     accent.copy(alpha = 0.24f),
-                    EmeraldNeon.copy(alpha = 0.14f)
+                    colors.adaptiveEmerald.copy(alpha = 0.14f)
                 )
             )
         } else {
             Brush.horizontalGradient(
                 listOf(
                     accent.copy(alpha = 0.20f),
-                    EmeraldNeon.copy(alpha = 0.11f)
+                    colors.adaptiveEmerald.copy(alpha = 0.11f)
                 )
             )
         }
@@ -540,7 +539,7 @@ private fun AutoAddTaxesActionButton(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (enabled) EmeraldNeon
+                        if (enabled) colors.adaptiveEmerald
                         else colors.textMuted.copy(alpha = 0.22f)
                     )
                     .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -556,7 +555,7 @@ private fun AutoAddTaxesActionButton(
                     } else {
                         if (isArabic) "معطّل" else "OFF"
                     },
-                    color = if (enabled) Color(0xFF042419) else colors.textMuted,
+                    color = if (enabled) colors.adaptiveEmerald.contrastInk() else colors.textMuted,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
