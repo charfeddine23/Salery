@@ -88,19 +88,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -594,14 +598,30 @@ private fun WelcomeHeroStage(
                 )
             )
     ) {
-        // Editorial Hero Image Layer (full-bleed with smooth top/bottom gradient melt)
+        // Editorial Hero Portrait Layer (user portrait with seamless top/bottom feathering into the indigo backdrop)
         Image(
-            painter = painterResource(id = R.drawable.auth_hero_card_1796668359272),
+            painter = painterResource(id = R.drawable.auth_hero_face_1796672441264),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 86.dp)
+                .padding(top = 128.dp, bottom = 72.dp)
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.14f to Color.Black,
+                            0.84f to Color.Black,
+                            1.0f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
         )
 
         // Seamless indigo atmospheric gradient blending top headline & bottom CTA
@@ -609,10 +629,10 @@ private fun WelcomeHeroStage(
             drawRect(
                 brush = Brush.verticalGradient(
                     0.0f to palette.heroTop,
-                    0.26f to palette.heroTop.copy(alpha = 0.88f),
-                    0.46f to palette.heroMid.copy(alpha = 0.18f),
-                    0.74f to Color.Transparent,
-                    0.88f to palette.heroBottom.copy(alpha = 0.65f),
+                    0.24f to palette.heroTop.copy(alpha = 0.85f),
+                    0.40f to palette.heroMid.copy(alpha = 0.14f),
+                    0.76f to Color.Transparent,
+                    0.90f to palette.heroBottom.copy(alpha = 0.68f),
                     1.0f to palette.heroBottom.copy(alpha = 0.96f)
                 )
             )
