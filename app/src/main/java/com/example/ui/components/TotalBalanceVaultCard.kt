@@ -158,14 +158,17 @@ fun TotalBalanceVaultCard(
         }
     }
 
-    val cardScale = 1f - (holdAnim.value * 0.015f)
+    val auraPalette = rememberAuraPalette()
+    val font = hubDisplayFont(isArabic)
+    val cardShape = RoundedCornerShape(dimens.cornerRadiusLg)
+    val cardScale = 1f - (holdAnim.value * 0.025f)
     val schedulerSemanticLabel = if (isArabic) "تعديل مجدول الراتب الذكي" else "Edit Smart Salary Scheduler"
 
-    GlassCard(
+    AuraHeroSurfaceCard(
         modifier = modifier
             .fillMaxWidth()
             .scale(cardScale)
-            .clip(RoundedCornerShape(dimens.cornerRadiusLg))
+            .clip(cardShape)
             .semantics {
                 onLongClick(label = schedulerSemanticLabel) {
                     onOpenSalaryScheduler()
@@ -174,31 +177,34 @@ fun TotalBalanceVaultCard(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = colors.primaryNeon),
+                indication = ripple(bounded = true, color = Color.White),
                 onClick = {
                     if (didTriggerHold) {
                         didTriggerHold = false
                     }
                 }
             )
+            .then(
+                if (holdAnim.value > 0.05f) {
+                    Modifier.border(1.5.dp, Color.White.copy(alpha = 0.8f), cardShape)
+                } else {
+                    Modifier
+                }
+            )
             .testTag("total_balance_vault_card"),
-        shape = RoundedCornerShape(dimens.cornerRadiusLg),
-        backgroundColor = colors.glassCard,
-        borderColor = if (holdAnim.value > 0.05f) colors.primaryNeon.copy(alpha = 0.75f) else colors.glassBorder,
-        cornerRadius = dimens.cornerRadiusLg,
-        isHero = true
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
     ) {
-        if (!colors.isNeumorphic) {
+        if (!reduceOrPowerSaving) {
             Canvas(
                 modifier = Modifier.matchParentSize()
             ) {
-                val centerOffset = Offset(size.width * 0.5f, size.height * 0.35f)
+                val centerOffset = Offset(size.width * 0.78f, size.height * 0.20f)
                 val glowRadius = size.maxDimension * 0.55f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            glowColor1.copy(alpha = (if (colors.isDark) 0.22f else 0.12f) * glowPulse),
-                            glowColor2.copy(alpha = (if (colors.isDark) 0.12f else 0.06f) * glowPulse),
+                            Color.White.copy(alpha = 0.14f * glowPulse),
+                            glowColor1.copy(alpha = 0.16f * glowPulse),
                             Color.Transparent
                         ),
                         center = centerOffset,
@@ -222,7 +228,8 @@ fun TotalBalanceVaultCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = strings.totalBalance,
-                        color = colors.textSecondary,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontFamily = font,
                         fontSize = typo.body,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -234,7 +241,8 @@ fun TotalBalanceVaultCard(
                         } else {
                             if (isArabic) "الفرق بين الدخل والمصاريف" else "Income − Expense"
                         },
-                        color = colors.textMuted,
+                        color = Color.White.copy(alpha = 0.66f),
+                        fontFamily = font,
                         fontSize = typo.caption,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -244,22 +252,23 @@ fun TotalBalanceVaultCard(
 
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(colors.glassSurface)
-                        .border(0.8.dp, colors.glassBorderSubtle, RoundedCornerShape(50))
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = schedulerSemanticLabel,
-                        tint = colors.primaryNeon,
+                        tint = Color.White,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (isArabic) "اضغط 0.5ث للراتب" else "Hold 0.5s • Salary",
-                        color = colors.textSecondary,
+                        color = Color.White,
+                        fontFamily = font,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -272,17 +281,18 @@ fun TotalBalanceVaultCard(
             // Prominent Active Balance (Spendable Amount) with tabular numerals
             Text(
                 text = isolateLtr(formatDzd(spendableBalance, strings.currencyCode, isStealth)),
-                color = colors.textPrimary,
+                color = Color.White,
+                fontFamily = font,
                 fontSize = typo.hero,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp,
+                letterSpacing = (-0.5).sp,
                 style = TextStyle(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
             if (lockedAmount > 0) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -290,24 +300,26 @@ fun TotalBalanceVaultCard(
                 ) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(dimens.cornerRadiusXs + 2.dp))
-                            .background(colors.glassSurface)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .border(0.7.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Savings,
                             contentDescription = null,
-                            tint = colors.adaptiveAmber,
+                            tint = Color(0xFFFDE68A),
                             modifier = Modifier.size(dimens.iconSizeXs)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = (if (isArabic) "محفظة الادخار: " else "Savings Wallet: ") +
                                 isolateLtr(formatDzd(lockedAmount, strings.currencyCode, isStealth)),
-                            color = colors.textSecondary,
+                            color = Color.White,
+                            fontFamily = font,
                             fontSize = typo.bodyXs,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -318,7 +330,7 @@ fun TotalBalanceVaultCard(
 
             Spacer(modifier = Modifier.height(dimens.spacingMd))
 
-            // Monthly Income vs Expense Mini Stats
+            // Monthly Income vs Expense Mini Stats (frosted translucent glass on Royal Indigo)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(dimens.spacingSm + 2.dp)
@@ -327,9 +339,9 @@ fun TotalBalanceVaultCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(dimens.cornerRadiusMd))
-                        .background(colors.glassSurface)
-                        .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(dimens.cornerRadiusMd))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.13f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                         .padding(dimens.cardPaddingSmall)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -337,13 +349,13 @@ fun TotalBalanceVaultCard(
                             modifier = Modifier
                                 .size(dimens.iconSizeXl)
                                 .clip(CircleShape)
-                                .background(colors.adaptiveEmerald.copy(alpha = if (colors.isDark) 0.2f else 0.14f)),
+                                .background(Color(0xFF10B981).copy(alpha = 0.24f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
-                                tint = colors.adaptiveEmerald,
+                                tint = Color(0xFF6EE7B7),
                                 modifier = Modifier.size(dimens.iconSizeSm)
                             )
                         }
@@ -351,14 +363,16 @@ fun TotalBalanceVaultCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = strings.monthlyIncome,
-                                color = colors.textMuted,
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontFamily = font,
                                 fontSize = typo.caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = isolateLtr(formatDzd(summary.monthlyIncome, strings.currencyCode, isStealth)),
-                                color = colors.adaptiveEmerald,
+                                color = Color(0xFFA7F3D0),
+                                fontFamily = font,
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -373,9 +387,9 @@ fun TotalBalanceVaultCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(dimens.cornerRadiusMd))
-                        .background(colors.glassSurface)
-                        .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(dimens.cornerRadiusMd))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.13f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(18.dp))
                         .padding(dimens.cardPaddingSmall)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -383,13 +397,13 @@ fun TotalBalanceVaultCard(
                             modifier = Modifier
                                 .size(dimens.iconSizeXl)
                                 .clip(CircleShape)
-                                .background(colors.adaptiveRose.copy(alpha = if (colors.isDark) 0.2f else 0.14f)),
+                                .background(Color(0xFFF43F5E).copy(alpha = 0.24f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingDown,
                                 contentDescription = null,
-                                tint = colors.adaptiveRose,
+                                tint = Color(0xFFFCA5A5),
                                 modifier = Modifier.size(dimens.iconSizeSm)
                             )
                         }
@@ -397,14 +411,16 @@ fun TotalBalanceVaultCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = strings.monthlyExpense,
-                                color = colors.textMuted,
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontFamily = font,
                                 fontSize = typo.caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = isolateLtr(formatDzd(summary.monthlyExpenses, strings.currencyCode, isStealth)),
-                                color = colors.adaptiveRose,
+                                color = Color(0xFFFECACA),
+                                fontFamily = font,
                                 fontSize = typo.body,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -425,8 +441,8 @@ fun TotalBalanceVaultCard(
                     .fillMaxWidth()
                     .height(3.dp)
                     .align(Alignment.TopCenter),
-                color = colors.primaryNeon,
-                trackColor = colors.glassBorderSubtle.copy(alpha = 0.4f)
+                color = Color.White,
+                trackColor = auraPalette.accentViolet.copy(alpha = 0.4f)
             )
         }
     }

@@ -13,23 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,25 +31,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.ExpenseCategories
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.theme.LiquidGlassTheme
-import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 
 @Composable
@@ -69,6 +55,9 @@ fun AddTransactionDialog(
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
+    val colors = LiquidGlassTheme.colors
+    val palette = rememberAuraPalette()
+    val font = hubDisplayFont(isArabic)
 
     val initialResolvedType = existingTransaction?.type ?: initialType
     val initialAmountFormatted = remember(existingTransaction?.id) {
@@ -103,323 +92,281 @@ fun AddTransactionDialog(
         )
     }
 
-    val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+    val sheetTitle = if (existingTransaction != null) {
+        if (isArabic) "تعديل العملية" else "Edit Transaction"
+    } else if (selectedType == TransactionType.INCOME) {
+        strings.addIncome
+    } else {
+        strings.addExpense
+    }
+
+    AuraBottomSheetDialog(
+        onDismiss = onDismiss,
+        title = sheetTitle
     ) {
-        ProvideFullBlurDialogSurface {
-            val colors = LiquidGlassTheme.colors
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-            GlassCard(
+        // Type Toggle (Expense / Income)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CircleShape)
+                .background(palette.pillNeutralBg)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
-            ) {
-            Column(
-                modifier = Modifier
-                    .padding(22.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (existingTransaction != null) {
-                            if (isArabic) "تعديل العملية" else "Edit Transaction"
-                        } else if (selectedType == TransactionType.INCOME) {
-                            strings.addIncome
-                        } else {
-                            strings.addExpense
-                        },
-                        color = colors.textPrimary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(
+                        if (selectedType == TransactionType.EXPENSE) palette.cardBackground
+                        else Color.Transparent
                     )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.cancel,
-                            tint = colors.textSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Type Toggle (Income / Expense)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.glassCard)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (selectedType == TransactionType.EXPENSE) colors.adaptiveRose.copy(alpha = 0.22f).solidOver(colors.glassCard)
-                                else Color.Transparent
-                            )
-                            .clickable {
-                                val prevName = strings.categoryName(selectedCategory)
-                                selectedType = TransactionType.EXPENSE
-                                selectedCategory = "food"
-                                if (titleText.isBlank() || titleText == prevName) {
-                                    titleText = strings.categoryName("food")
-                                }
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.navExpenses,
-                            color = if (selectedType == TransactionType.EXPENSE) colors.adaptiveRose else colors.textMuted,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(colors.glassCard)
-                                else Color.Transparent
-                            )
-                            .clickable {
-                                val prevName = strings.categoryName(selectedCategory)
-                                selectedType = TransactionType.INCOME
-                                selectedCategory = "salary"
-                                if (titleText.isBlank() || titleText == prevName) {
-                                    titleText = strings.categoryName("salary")
-                                }
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.navIncome,
-                            color = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else colors.textMuted,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Amount Input
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("${strings.amount} (${strings.currencyCode})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Title Input
-                OutlinedTextField(
-                    value = titleText,
-                    onValueChange = { titleText = it },
-                    label = { Text(if (selectedType == TransactionType.EXPENSE) strings.expenseDescription else strings.incomeSource) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Pre-defined Category Selection Header & Active Badge
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.category,
-                        color = colors.textPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
+                    .border(
+                        width = if (selectedType == TransactionType.EXPENSE) 1.dp else 0.dp,
+                        color = if (selectedType == TransactionType.EXPENSE) {
+                            colors.adaptiveRose.copy(alpha = 0.40f)
+                        } else Color.Transparent,
+                        shape = CircleShape
                     )
-
-                    val activeCatItem = ExpenseCategories.findCategory(selectedCategory)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(activeCatItem.color.copy(alpha = 0.16f).solidOver(colors.dialogBackground))
-                            .border(1.dp, activeCatItem.color.copy(alpha = 0.45f).solidOver(colors.dialogBackground), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Icon(
-                            imageVector = activeCatItem.icon,
-                            contentDescription = null,
-                            tint = activeCatItem.color,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = strings.categoryName(selectedCategory),
-                            color = activeCatItem.color,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Scrollable Pre-defined Category Chips with Icons & Colors
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(currentCategories) { cat ->
-                        val isSelected = selectedCategory == cat.id
-                        val chipBg = if (isSelected) cat.color.copy(alpha = 0.22f).solidOver(colors.dialogBackground) else colors.glassCard
-                        val chipBorder = if (isSelected) cat.color.copy(alpha = 0.85f).solidOver(colors.dialogBackground) else colors.glassBorderSubtle
-                        val contentColor = if (isSelected) cat.color else colors.textPrimary
-
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(chipBg)
-                                .border(1.5.dp, chipBorder, RoundedCornerShape(14.dp))
-                                .clickable {
-                                    val previousCatName = strings.categoryName(selectedCategory)
-                                    selectedCategory = cat.id
-                                    if (titleText.isBlank() || titleText == previousCatName) {
-                                        titleText = strings.categoryName(cat.id)
-                                    }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) cat.color.copy(alpha = 0.25f).solidOver(chipBg) else colors.glassSurface),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = cat.icon,
-                                    contentDescription = null,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(7.dp))
-                            Text(
-                                text = strings.categoryName(cat.id),
-                                color = contentColor,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
+                    .clickable {
+                        val prevName = strings.categoryName(selectedCategory)
+                        selectedType = TransactionType.EXPENSE
+                        selectedCategory = "food"
+                        if (titleText.isBlank() || titleText == prevName) {
+                            titleText = strings.categoryName("food")
                         }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Note Input
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    label = { Text(strings.note) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
-                    maxLines = 2
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = strings.navExpenses,
+                    color = if (selectedType == TransactionType.EXPENSE) colors.adaptiveRose else palette.textMuted,
+                    fontFamily = font,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
                 )
+            }
 
-                Spacer(modifier = Modifier.height(22.dp))
-
-                // Save / Update Button
-                val isValid = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && titleText.isNotBlank()
-                val saveContainer = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else colors.primaryNeon
-                GlassButton(
-                    text = if (existingTransaction != null) {
-                        if (isArabic) "تحديث العملية" else "Update Transaction"
-                    } else strings.save,
-                    enabled = isValid,
-                    containerColor = saveContainer,
-                    contentColor = saveContainer.contrastInk(),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val amount = amountText.toDoubleOrNull() ?: 0.0
-                        if (existingTransaction != null && onUpdate != null) {
-                            onUpdate(
-                                existingTransaction.copy(
-                                    type = selectedType,
-                                    amount = amount,
-                                    category = selectedCategory,
-                                    title = titleText.trim(),
-                                    note = noteText.trim()
-                                )
-                            )
-                        } else {
-                            onSave(
-                                selectedType,
-                                amount,
-                                selectedCategory,
-                                titleText.trim(),
-                                noteText.trim(),
-                                existingTransaction?.dateMillis ?: System.currentTimeMillis()
-                            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(
+                        if (selectedType == TransactionType.INCOME) palette.cardBackground
+                        else Color.Transparent
+                    )
+                    .border(
+                        width = if (selectedType == TransactionType.INCOME) 1.dp else 0.dp,
+                        color = if (selectedType == TransactionType.INCOME) {
+                            colors.adaptiveEmerald.copy(alpha = 0.42f)
+                        } else Color.Transparent,
+                        shape = CircleShape
+                    )
+                    .clickable {
+                        val prevName = strings.categoryName(selectedCategory)
+                        selectedType = TransactionType.INCOME
+                        selectedCategory = "salary"
+                        if (titleText.isBlank() || titleText == prevName) {
+                            titleText = strings.categoryName("salary")
                         }
-                        onDismiss()
                     }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = strings.navIncome,
+                    color = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else palette.textMuted,
+                    fontFamily = font,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Amount Input
+        AuraPillTextField(
+            value = amountText,
+            onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+            label = "${strings.amount} (${strings.currencyCode})",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            textStyle = TextStyle(
+                textDirection = TextDirection.Ltr,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Title Input
+        AuraPillTextField(
+            value = titleText,
+            onValueChange = { titleText = it },
+            label = if (selectedType == TransactionType.EXPENSE) strings.expenseDescription else strings.incomeSource
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Pre-defined Category Selection Header & Active Badge
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = strings.category,
+                color = palette.textPrimary,
+                fontFamily = font,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            val activeCatItem = ExpenseCategories.findCategory(selectedCategory)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(activeCatItem.color.copy(alpha = 0.14f).solidOver(palette.sheetBackground))
+                    .border(
+                        1.dp,
+                        activeCatItem.color.copy(alpha = 0.36f).solidOver(palette.sheetBackground),
+                        CircleShape
+                    )
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = activeCatItem.icon,
+                    contentDescription = null,
+                    tint = activeCatItem.color,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = strings.categoryName(selectedCategory),
+                    color = activeCatItem.color,
+                    fontFamily = font,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Scrollable Pre-defined Category Chips with Icons & Colors
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(currentCategories) { cat ->
+                val isSelected = selectedCategory == cat.id
+                val chipBg = if (isSelected) {
+                    cat.color.copy(alpha = 0.16f).solidOver(palette.sheetBackground)
+                } else {
+                    palette.pillNeutralBg
+                }
+                val chipBorder = if (isSelected) {
+                    cat.color.copy(alpha = 0.72f).solidOver(palette.sheetBackground)
+                } else {
+                    palette.dividerColor
+                }
+                val contentColor = if (isSelected) cat.color else palette.textPrimary
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(chipBg)
+                        .border(1.2.dp, chipBorder, RoundedCornerShape(14.dp))
+                        .clickable {
+                            val previousCatName = strings.categoryName(selectedCategory)
+                            selectedCategory = cat.id
+                            if (titleText.isBlank() || titleText == previousCatName) {
+                                titleText = strings.categoryName(cat.id)
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(
+                                if (isSelected) cat.color.copy(alpha = 0.22f).solidOver(chipBg)
+                                else palette.cardBackground
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = cat.icon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text(
+                        text = strings.categoryName(cat.id),
+                        color = contentColor,
+                        fontFamily = font,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
         }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Note Input
+        AuraPillTextField(
+            value = noteText,
+            onValueChange = { noteText = it },
+            label = strings.note,
+            singleLine = false,
+            maxLines = 2
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Save / Update Button
+        val isValid = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && titleText.isNotBlank()
+        val accentOverride = if (selectedType == TransactionType.INCOME) colors.adaptiveEmerald else null
+        AuraVioletActionButton(
+            text = if (existingTransaction != null) {
+                if (isArabic) "تحديث العملية" else "Update Transaction"
+            } else strings.save,
+            icon = Icons.Default.Check,
+            enabled = isValid,
+            accentOverride = accentOverride,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val amount = amountText.toDoubleOrNull() ?: 0.0
+                if (existingTransaction != null && onUpdate != null) {
+                    onUpdate(
+                        existingTransaction.copy(
+                            type = selectedType,
+                            amount = amount,
+                            category = selectedCategory,
+                            title = titleText.trim(),
+                            note = noteText.trim()
+                        )
+                    )
+                } else {
+                    onSave(
+                        selectedType,
+                        amount,
+                        selectedCategory,
+                        titleText.trim(),
+                        noteText.trim(),
+                        existingTransaction?.dateMillis ?: System.currentTimeMillis()
+                    )
+                }
+                onDismiss()
+            }
+        )
     }
 }

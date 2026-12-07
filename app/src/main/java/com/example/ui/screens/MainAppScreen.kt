@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.DrawerValue
@@ -1987,6 +1988,7 @@ fun MainTopAppBar(
             Text(
                 text = title,
                 color = resolvedTitleColor,
+                fontFamily = com.example.ui.components.hubDisplayFont(isArabic),
                 fontSize = typo.title,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.2.sp,
@@ -2235,32 +2237,53 @@ fun MainTopAppBar(
                 .padding(horizontal = dimens.screenPaddingH, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
-            LiquidGlassSurface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .adaptiveContentWidth(dimens.contentMaxWidth)
-                    .testTag("main_top_liquid_glass_bar"),
-                cornerRadius = barCorner,
-                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
-                tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
-                tintAlpha = barTintAlpha,
-                specularStrength = if (optics.enabled) {
-                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.78f)
-                } else {
-                    if (colors.isDark) 0.88f else 0.64f
-                },
-                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
-                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
-                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
-                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
-                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
-                accentGlowColor = colors.primaryNeon,
-                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
-                enableRuntimeShader = true
-            ) {
-                topBarRow(
-                    Modifier.padding(horizontal = dimens.spacingSm + 2.dp, vertical = 4.dp)
-                )
+            if (optics.enabled) {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .adaptiveContentWidth(dimens.contentMaxWidth)
+                        .testTag("main_top_liquid_glass_bar"),
+                    cornerRadius = barCorner,
+                    blurRadius = optics.blurRadiusDp.dp,
+                    tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
+                    tintAlpha = barTintAlpha,
+                    specularStrength = if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.78f),
+                    refractionStrength = optics.refractionStrength,
+                    edgeFalloff = optics.edgeFalloff,
+                    lensZoom = optics.lensZoom,
+                    refractionCurve = optics.refractionCurve,
+                    chromaticDispersion = optics.chromaticDispersion,
+                    accentGlowColor = colors.primaryNeon,
+                    accentGlowAlpha = optics.accentGlowAlpha,
+                    enableRuntimeShader = true
+                ) {
+                    topBarRow(
+                        Modifier.padding(horizontal = dimens.spacingSm + 2.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
+                val pillBg = if (colors.isDark) Color(0xFF14182D).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
+                val pillBorder = if (colors.isDark) Color(0xFF2B314E) else Color(0xFFE5E7F0)
+                val topShape = CircleShape
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .adaptiveContentWidth(dimens.contentMaxWidth)
+                        .shadow(
+                            elevation = if (colors.isDark) 14.dp else 10.dp,
+                            shape = topShape,
+                            ambientColor = Color.Black.copy(alpha = 0.12f),
+                            spotColor = Color.Black.copy(alpha = 0.14f)
+                        )
+                        .clip(topShape)
+                        .background(pillBg)
+                        .border(1.dp, pillBorder, topShape)
+                        .testTag("main_top_liquid_glass_bar")
+                ) {
+                    topBarRow(
+                        Modifier.padding(horizontal = dimens.spacingSm + 4.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     } else {
@@ -2946,6 +2969,7 @@ fun LiquidGlassBottomBar(
     )
 
     val optics = visualConfig.liquidGlassOptics
+    val dockFont = com.example.ui.components.hubDisplayFont(isArabic)
     val dockCorner = resolveCornerRadiusOverride(
         if (optics.enabled) optics.cornerRadiusDp.dp else 26.dp,
         visualConfig.cornerStyle
@@ -2969,27 +2993,23 @@ fun LiquidGlassBottomBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(dockCorner)
-        if (optics.enabled || (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY)) {
+        if (optics.enabled) {
             LiquidGlassSurface(
                 modifier = Modifier
                     .widthIn(max = 580.dp)
                     .fillMaxWidth(),
                 cornerRadius = dockCorner,
-                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
+                blurRadius = optics.blurRadiusDp.dp,
                 tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
                 tintAlpha = dockTintAlpha,
-                specularStrength = if (optics.enabled) {
-                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
-                } else {
-                    if (colors.isDark) 0.90f else 0.62f
-                },
-                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
-                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
-                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
-                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
-                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
+                specularStrength = if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f),
+                refractionStrength = optics.refractionStrength,
+                edgeFalloff = optics.edgeFalloff,
+                lensZoom = optics.lensZoom,
+                refractionCurve = optics.refractionCurve,
+                chromaticDispersion = optics.chromaticDispersion,
                 accentGlowColor = colors.primaryNeon,
-                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
+                accentGlowAlpha = optics.accentGlowAlpha,
                 enableRuntimeShader = true
             ) {
                 Row(
@@ -3044,6 +3064,7 @@ fun LiquidGlassBottomBar(
                             Text(
                                 text = item.label,
                                 color = if (isSelected) activeColor else inactiveColor,
+                                fontFamily = dockFont,
                                 fontSize = typo.caption,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
@@ -3054,29 +3075,27 @@ fun LiquidGlassBottomBar(
                 }
             }
         } else {
+            // Unified Aura Floating Pill Dock matching HubBottomBar
+            val pillBg = if (colors.isDark) Color(0xFF161A2B).copy(alpha = 0.95f) else Color.White.copy(alpha = 0.97f)
+            val pillBorder = if (colors.isDark) Color(0xFF2B314E) else Color(0xFFE5E7F0)
+            val inactiveTint = if (colors.isDark) Color(0xFF94A3B8) else Color(0xFF6B7280)
             Box(
                 modifier = Modifier
                     .widthIn(max = 580.dp)
                     .fillMaxWidth()
-                    .clip(dockShape)
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                colors.glassBorder,
-                                colors.glassBorder.copy(alpha = 0.45f),
-                                colors.glassBorder.copy(alpha = 0.30f),
-                                colors.glassBorder.copy(alpha = 0.65f)
-                            )
-                        ),
-                        shape = dockShape
+                    .shadow(
+                        elevation = if (colors.isDark) 18.dp else 14.dp,
+                        shape = CircleShape,
+                        ambientColor = Color.Black.copy(alpha = 0.14f),
+                        spotColor = Color.Black.copy(alpha = 0.16f)
                     )
-                    .background(colors.glassCard.copy(alpha = 0.95f))
+                    .clip(CircleShape)
+                    .background(pillBg)
+                    .border(1.dp, pillBorder, CircleShape)
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp, horizontal = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -3086,21 +3105,21 @@ fun LiquidGlassBottomBar(
                             "income" -> colors.adaptiveEmerald
                             "expenses" -> colors.adaptiveRose
                             "debts" -> colors.adaptiveAmber
-                            "baridimob_sync" -> colors.adaptiveIndigo
-                            else -> colors.primaryNeon
+                            "baridimob_sync" -> if (colors.isDark) Color(0xFF9E82FF) else Color(0xFF471BE0)
+                            else -> if (colors.isDark) Color(0xFF9E82FF) else Color(0xFF471BE0)
                         }
-                        val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(dockItemCorner))
+                                .clip(CircleShape)
                                 .background(
-                                    if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
+                                    if (isSelected) activeColor.copy(alpha = if (colors.isDark) 0.16f else 0.10f)
+                                    else Color.Transparent
                                 )
                                 .clickable { onRouteSelect(item.route) }
-                                .padding(horizontal = 2.dp, vertical = 6.dp)
+                                .padding(horizontal = 2.dp, vertical = 5.dp)
                                 .testTag("card_tab_${item.route}"),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -3109,8 +3128,8 @@ fun LiquidGlassBottomBar(
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = item.label,
-                                    tint = if (isSelected) activeColor else inactiveColor,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = if (isSelected) activeColor else inactiveTint,
+                                    modifier = Modifier.size(21.dp)
                                 )
                                 if (item.route == "baridimob_sync" && pendingSmsCount > 0) {
                                     Box(
@@ -3124,8 +3143,9 @@ fun LiquidGlassBottomBar(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = item.label,
-                                color = if (isSelected) activeColor else inactiveColor,
-                                fontSize = typo.caption,
+                                color = if (isSelected) activeColor else inactiveTint,
+                                fontFamily = dockFont,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -3152,16 +3172,17 @@ fun HubBottomBar(
     val isDark = colors.isDark
 
     val items = listOf(
-        NavigationItem("cards", if (isArabic) "الرئيسية" else "Home", Icons.Default.CreditCard),
+        NavigationItem("cards", if (isArabic) "الرئيسية" else "Home", Icons.Default.Home),
         NavigationItem("keys", if (isArabic) "المفاتيح" else "Keys", Icons.Default.VpnKey),
         NavigationItem("ccps", if (isArabic) "البريدية" else "CCP's", Icons.Default.AccountBalance),
         NavigationItem("square", if (isArabic) "السكوار" else "Square", Icons.Default.CurrencyExchange)
     )
 
-    val pillBg = if (isDark) Color(0xFF161A2B).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
-    val pillBorder = if (isDark) Color(0xFF2B314E) else Color(0xFFE5E7F0)
-    val activeTint = if (isDark) Color(0xFF9E82FF) else Color(0xFF471BE0)
-    val inactiveTint = if (isDark) Color(0xFF94A3B8) else Color(0xFF6B7280)
+    val pillBg = if (isDark) Color(0xFF161A2B).copy(alpha = 0.96f) else Color.White.copy(alpha = 0.98f)
+    val pillBorder = if (isDark) Color(0xFF2B314E) else Color(0xFFECEDF4)
+    val activeTint = if (isDark) Color(0xFF9E82FF) else Color(0xFF4B1FE8)
+    val activePillBg = if (isDark) activeTint.copy(alpha = 0.18f) else Color(0xFFF3F4F8)
+    val inactiveTint = if (isDark) Color(0xFF94A3B8) else Color(0xFF4B5563)
 
     Row(
         modifier = Modifier
@@ -3177,14 +3198,14 @@ fun HubBottomBar(
                 .weight(1f)
                 .widthIn(max = 460.dp)
                 .shadow(
-                    elevation = if (isDark) 18.dp else 14.dp,
+                    elevation = if (isDark) 18.dp else 16.dp,
                     shape = CircleShape,
                     ambientColor = Color.Black.copy(alpha = 0.14f),
-                    spotColor = Color.Black.copy(alpha = 0.16f)
+                    spotColor = Color.Black.copy(alpha = 0.18f)
                 )
                 .clip(CircleShape)
                 .background(pillBg)
-                .border(1.dp, pillBorder, CircleShape)
+                .border(0.8.dp, pillBorder, CircleShape)
                 .padding(horizontal = 6.dp, vertical = 5.dp)
                 .testTag("hub_bottom_banner")
         ) {
@@ -3200,10 +3221,7 @@ fun HubBottomBar(
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isSelected) activeTint.copy(alpha = if (isDark) 0.16f else 0.09f)
-                                else Color.Transparent
-                            )
+                            .background(if (isSelected) activePillBg else Color.Transparent)
                             .clickable { onRouteSelect(item.route) }
                             .padding(horizontal = 4.dp, vertical = 5.dp)
                             .testTag("hub_tab_${item.route}"),
@@ -3231,21 +3249,21 @@ fun HubBottomBar(
             }
         }
 
-        // Detached Circular Royal Violet "+" Quick Add FAB (exact match to video 00:14 - 00:24)
+        // Detached Circular Royal Violet "+" Quick Add FAB matching screenshot
         Box(
             modifier = Modifier
-                .size(58.dp)
+                .size(56.dp)
                 .minimumInteractiveComponentSize()
                 .shadow(
                     elevation = 16.dp,
                     shape = CircleShape,
-                    ambientColor = Color(0xFF471BE0).copy(alpha = 0.35f),
-                    spotColor = Color(0xFF3410BE).copy(alpha = 0.45f)
+                    ambientColor = Color(0xFF4B1FE8).copy(alpha = 0.35f),
+                    spotColor = Color(0xFF3914CC).copy(alpha = 0.45f)
                 )
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF5D34FF), Color(0xFF3410BE)),
+                        colors = listOf(Color(0xFF633CFF), Color(0xFF3914CC)),
                         start = Offset.Zero,
                         end = Offset(120f, 120f)
                     )
@@ -3415,6 +3433,7 @@ fun LiquidGlassNavigationRail(
                         Text(
                             text = item.label,
                             color = if (isSelected) activeColor else inactiveColor,
+                            fontFamily = com.example.ui.components.hubDisplayFont(isArabic),
                             fontSize = typo.caption,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,

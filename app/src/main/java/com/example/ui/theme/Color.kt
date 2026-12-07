@@ -3,42 +3,52 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Liquid Glass v3 - Dark Obsidian & Neon Accents (Only 10% subtle transparency = 90% opacity)
-val DarkBgStart = Color(0xFF090D16)
-val DarkBgCenter = Color(0xFF0E1726)
-val DarkBgEnd = Color(0xFF0B1220)
+// Aura Royal Indigo + Deep Midnight Night Palette
+val DarkBgStart = Color(0xFF0A0D1A)
+val DarkBgCenter = Color(0xFF0E1122)
+val DarkBgEnd = Color(0xFF090B16)
 
-val GlassDarkSurface = Color(0xF2111C30) // 95% opacity (only 5% transparency, solid & readable)
-val GlassDarkCard = Color(0xE814223E)    // 91% opacity (only 9% transparency)
-val GlassDarkBorder = Color(0x5564B5F6)  // Specular neon cyan edge
-val GlassDarkBorderSubtle = Color(0x3380D8FF)
+val GlassDarkSurface = Color(0xF515192D)
+val GlassDarkCard = Color(0xF2191E36)
+val GlassDarkBorder = Color(0x557C5CFF)
+val GlassDarkBorderSubtle = Color(0x382B3152)
 
-// Liquid Glass v3 - Light Crystal & Daylight Editorial Accents
-val LightBgStart = Color(0xFFF6F8FC)
-val LightBgCenter = Color(0xFFEDF2F8)
-val LightBgEnd = Color(0xFFE5ECF6)
+// Aura Royal Indigo + Pure Porcelain Daylight Palette
+val LightBgStart = Color(0xFFF6F7FB)
+val LightBgCenter = Color(0xFFF1F3F9)
+val LightBgEnd = Color(0xFFECEFF7)
 
-val GlassLightSurface = Color(0xF5EEF3FA) // Distinct recessed cool mist inside cards
-val GlassLightCard = Color(0xFAFFFFFF)    // Crisp frosted porcelain card lifted over canvas
-val GlassLightBorder = Color(0x7094A3B8)
-val GlassLightBorderSubtle = Color(0x47CBD5E1)
+val GlassLightSurface = Color(0xFFF3F4F8)
+val GlassLightCard = Color(0xFFFFFFFF)
+val GlassLightBorder = Color(0x66C7CDE0)
+val GlassLightBorderSubtle = Color(0xFFE5E7F0)
 
-// Dark Mode Neon Accent Colors
-val CyanNeon = Color(0xFF00E5FF)
-val BlueNeon = Color(0xFF2979FF)
-val EmeraldNeon = Color(0xFF00E676)
-val AmberNeon = Color(0xFFFFAB00)
-val RoseNeon = Color(0xFFFF1744)
+// Aura Royal Indigo Shared Signature Constants
+val AuraHeroTop = Color(0xFF3914CC)
+val AuraHeroMid = Color(0xFF270B9A)
+val AuraHeroBottom = Color(0xFF180566)
+val AuraVioletButtonStart = Color(0xFF5D34FF)
+val AuraVioletButtonEnd = Color(0xFF3410BE)
+val AuraIndigoSurfaceDark = Color(0xFF13162A)
+val AuraIndigoInputLight = Color(0xFFF4F5F8)
+val AuraIndigoInputDark = Color(0xFF1B1F34)
 
-// Light Mode Daylight Jewel Accent Colors (>= 4.5:1 WCAG AA on white & light frosted glass)
-val CyanLight = Color(0xFF0369A1)
-val BlueLight = Color(0xFF1D4ED8)
-val EmeraldLight = Color(0xFF047857)
+// Dark Mode Accent Colors (Electric Iris + Emerald/Amber/Rose)
+val CyanNeon = Color(0xFF9E82FF)
+val BlueNeon = Color(0xFF5D34FF)
+val EmeraldNeon = Color(0xFF10B981)
+val AmberNeon = Color(0xFFF59E0B)
+val RoseNeon = Color(0xFFF43F5E)
+
+// Light Mode Daylight Jewel Accent Colors (>= 4.5:1 WCAG AA on white & light surfaces)
+val CyanLight = Color(0xFF471BE0)
+val BlueLight = Color(0xFF3914CC)
+val EmeraldLight = Color(0xFF059669)
 val AmberLight = Color(0xFFB45309)
-val RoseLight = Color(0xFFBE123C)
-val IndigoLight = Color(0xFF4338CA)
+val RoseLight = Color(0xFFDC2626)
+val IndigoLight = Color(0xFF471BE0)
 
-// Brand Logo Accent (matches the vibrant orange "X" in vaultix_brand_logo.png)
+// Brand Logo Accent
 val VaultixBrandOrange = Color(0xFFFF9500)
 val VaultixBrandOrangeLight = Color(0xFFC2410C)
 

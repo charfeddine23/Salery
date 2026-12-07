@@ -120,13 +120,44 @@ private fun lightPalette(
 object ThemeEngineCatalog {
 
     val allThemes: List<AppThemeSpec> = listOf(
+        // 0: Aura Royal Indigo (Unified Default Signature Identity)
+        AppThemeSpec(
+            id = "AURA_FINTECH",
+            nameEn = "Aura Royal Indigo",
+            nameAr = "أورا النيلي الملكي",
+            taglineEn = "Royal indigo hero gradients paired with pure porcelain sheets",
+            taglineAr = "تدرجات نيلية ملكية متناسقة مع صفحات بيضاء نقية ووضع ليلي عميق",
+            category = ThemeCategory.CLASSIC,
+            surfaceEffect = ThemeSurfaceEffect.MINIMAL_FLAT,
+            isExistingClassic = true,
+            darkColors = darkPalette(
+                id = "AURA_FINTECH",
+                bgStart = 0xFF0A0D1A, bgCenter = 0xFF0E1122, bgEnd = 0xFF090B16,
+                glassSurface = 0xFF171B30, glassCard = 0xFF13162A, dialogBg = 0xFF111424,
+                border = 0x667C5CFF, borderSubtle = 0xFF232842,
+                primary = 0xFF9E82FF, secondary = 0xFF5D34FF,
+                textPrimary = 0xFFF8FAFC, textSecondary = 0xFFCBD5E1, textMuted = 0xFF94A3B8,
+                success = 0xFF10B981, warning = 0xFFF59E0B, error = 0xFFF43F5E,
+                effect = ThemeSurfaceEffect.MINIMAL_FLAT
+            ),
+            lightColors = lightPalette(
+                id = "AURA_FINTECH",
+                bgStart = 0xFFF6F7FB, bgCenter = 0xFFF2F4F9, bgEnd = 0xFFECEFF7,
+                glassSurface = 0xFFF3F4F8, glassCard = 0xFFFFFFFF, dialogBg = 0xFFFFFFFF,
+                border = 0xFFE2E6F0, borderSubtle = 0xFFECEFF6,
+                primary = 0xFF471BE0, secondary = 0xFF3914CC,
+                textPrimary = 0xFF11131D, textSecondary = 0xFF4B5563, textMuted = 0xFF6B7280,
+                success = 0xFF059669, warning = 0xFFB45309, error = 0xFFDC2626,
+                effect = ThemeSurfaceEffect.MINIMAL_FLAT
+            )
+        ),
         // 1-2: Existing Classic Themes
         AppThemeSpec(
             id = "LIQUID_GLASS",
             nameEn = "Liquid Glass",
             nameAr = "الزجاج السائل",
-            taglineEn = "Translucent aurora glass & luminous cyan glow",
-            taglineAr = "زجاج شفاف متوهج مع هالة سماوية مضيئة",
+            taglineEn = "Translucent aurora glass & royal indigo luminous glow",
+            taglineAr = "زجاج شفاف متوهج مع هالة نيلية ملكية",
             category = ThemeCategory.CLASSIC,
             surfaceEffect = ThemeSurfaceEffect.AURORA_GLASS,
             isExistingClassic = true,

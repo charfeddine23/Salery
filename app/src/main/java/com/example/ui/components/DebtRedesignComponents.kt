@@ -23,8 +23,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -190,40 +192,37 @@ fun DebtBreathingHeroCard(
         label = "tab_progress"
     )
 
-    GlassCard(
+    val font = hubDisplayFont(isArabic)
+
+    AuraHeroSurfaceCard(
         modifier = modifier
             .fillMaxWidth()
             .breathingGlow(
                 enabled = true,
                 glowColor = accentColor,
                 secondaryGlowColor = settledColor,
-                cornerRadius = 24.dp,
-                minAlpha = if (isDark) 0.08f else 0.05f,
-                maxAlpha = if (isDark) 0.25f else 0.14f,
+                cornerRadius = 26.dp,
+                minAlpha = 0.08f,
+                maxAlpha = 0.22f,
                 minScale = 0.985f,
-                maxScale = 1.04f,
+                maxScale = 1.03f,
                 animateContainerScale = false,
                 durationMillis = 3000
             ),
-        shape = RoundedCornerShape(24.dp),
-        backgroundColor = colors.glassCard,
-        borderColor = accentColor.copy(alpha = if (isDark) 0.28f + breathPhase * 0.20f else 0.20f + breathPhase * 0.14f),
-        breathingGlow = false,
-        isHero = true
+        contentPadding = PaddingValues(0.dp)
     ) {
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    // Ambient breathing aura orbs inside the hero card
                     val orb1Radius = size.minDimension * (0.65f + 0.16f * breathPhase)
                     val orb2Radius = size.minDimension * (0.52f + 0.14f * (1f - secondaryPhase))
 
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                accentColor.copy(alpha = (if (isDark) 0.16f else 0.10f) * (0.7f + 0.3f * breathPhase)),
+                                Color.White.copy(alpha = 0.12f * (0.7f + 0.3f * breathPhase)),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * (if (isRtl) 0.14f else 0.86f), size.height * 0.18f),
@@ -233,7 +232,7 @@ fun DebtBreathingHeroCard(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                settledColor.copy(alpha = (if (isDark) 0.10f else 0.06f) * (0.6f + 0.4f * secondaryPhase)),
+                                accentColor.copy(alpha = 0.16f * (0.6f + 0.4f * secondaryPhase)),
                                 Color.Transparent
                             ),
                             center = Offset(size.width * (if (isRtl) 0.86f else 0.14f), size.height * 0.85f),
@@ -249,13 +248,14 @@ fun DebtBreathingHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val badgeTint = if (activeTab == DebtType.OWED_BY_ME) Color(0xFFFCA5A5) else Color(0xFF93C5FD)
                     // Live breathing title pill
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(accentColor.copy(alpha = if (isDark) 0.14f else 0.10f))
-                            .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(50))
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.15f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Box(
@@ -272,19 +272,20 @@ fun DebtBreathingHeroCard(
                                         alpha = 0.55f - breathPhase * 0.35f
                                     }
                                     .clip(CircleShape)
-                                    .background(accentColor)
+                                    .background(badgeTint)
                             )
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(accentColor)
+                                    .background(badgeTint)
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (activeTab == DebtType.OWED_BY_ME) strings.debtsOwedByMe else strings.debtsOwedToMe,
-                            color = accentColor,
+                            color = Color.White,
+                            fontFamily = font,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -293,13 +294,14 @@ fun DebtBreathingHeroCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(dangerColor.copy(alpha = 0.18f))
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444).copy(alpha = 0.28f))
                                     .padding(horizontal = 6.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     text = if (isArabic) "$overdueCountInTab متأخر" else "$overdueCountInTab late",
-                                    color = dangerColor,
+                                    color = Color(0xFFFECACA),
+                                    fontFamily = font,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -309,12 +311,6 @@ fun DebtBreathingHeroCard(
 
                     // Net Position Pill
                     val isStealth = LocalStealthMode.current
-                    val netColor = when {
-                        isStealth -> colors.textSecondary
-                        netBalance > 0.5 -> receivableColor
-                        netBalance < -0.5 -> payableColor
-                        else -> settledColor
-                    }
                     val netLabel = when {
                         isStealth -> if (isArabic) "صافي: ••••••" else "Net: ••••••"
                         abs(netBalance) <= 0.5 -> if (isArabic) "صافي: متوازن" else "Net: Balanced"
@@ -327,16 +323,23 @@ fun DebtBreathingHeroCard(
                             if (isArabic) "صافي عليك: -$amt" else "Net: -$amt"
                         }
                     }
+                    val netTextCol = when {
+                        isStealth -> Color.White.copy(alpha = 0.85f)
+                        netBalance > 0.5 -> Color(0xFFA7F3D0)
+                        netBalance < -0.5 -> Color(0xFFFECACA)
+                        else -> Color.White
+                    }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(netColor.copy(alpha = if (isDark) 0.12f else 0.08f))
-                            .border(1.dp, netColor.copy(alpha = 0.24f), RoundedCornerShape(50))
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = netLabel,
-                            color = netColor,
+                            color = netTextCol,
+                            fontFamily = font,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -356,16 +359,19 @@ fun DebtBreathingHeroCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = strings.remainingBalance,
-                            color = colors.textMuted,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontFamily = font,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = isolateLtr(formatDzd(activeRemaining, strings.currencyCode)),
-                            color = colors.textPrimary,
+                            color = Color.White,
+                            fontFamily = font,
                             fontSize = typo.display,
                             fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -376,7 +382,8 @@ fun DebtBreathingHeroCard(
                         ) {
                             Text(
                                 text = "${strings.paidAmount}: ${isolateLtr(formatDzd(totalPaidInTab, strings.currencyCode))}",
-                                color = settledColor,
+                                color = Color(0xFFA7F3D0),
+                                fontFamily = font,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -384,12 +391,13 @@ fun DebtBreathingHeroCard(
                             )
                             Text(
                                 text = "•",
-                                color = colors.textMuted,
+                                color = Color.White.copy(alpha = 0.55f),
                                 fontSize = 11.sp
                             )
                             Text(
                                 text = "${strings.totalAmount}: ${isolateLtr(formatDzd(totalOriginalInTab, strings.currencyCode))}",
-                                color = colors.textMuted,
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontFamily = font,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -401,14 +409,14 @@ fun DebtBreathingHeroCard(
 
                     DebtBreathingProgressRing(
                         progress = animatedProgress,
-                        accentColor = accentColor,
-                        settledColor = settledColor,
-                        trackColor = colors.glassBorderSubtle,
-                        textColor = colors.textPrimary,
-                        subTextColor = colors.textMuted,
+                        accentColor = Color(0xFFC4B5FD),
+                        settledColor = Color(0xFF6EE7B7),
+                        trackColor = Color.White.copy(alpha = 0.22f),
+                        textColor = Color.White,
+                        subTextColor = Color.White.copy(alpha = 0.75f),
                         breathPhase = breathPhase,
                         isArabic = isArabic,
-                        isDark = isDark
+                        isDark = true
                     )
                 }
 
@@ -424,7 +432,7 @@ fun DebtBreathingHeroCard(
                         amountText = isolateLtr(formatDzd(payableRemaining, strings.currencyCode)),
                         count = payableCount,
                         selected = activeTab == DebtType.OWED_BY_ME,
-                        accentColor = payableColor,
+                        accentColor = Color(0xFFFCA5A5),
                         breathPhase = breathPhase,
                         colors = colors,
                         modifier = Modifier
@@ -438,7 +446,7 @@ fun DebtBreathingHeroCard(
                         amountText = isolateLtr(formatDzd(receivableRemaining, strings.currencyCode)),
                         count = receivableCount,
                         selected = activeTab == DebtType.OWED_TO_ME,
-                        accentColor = receivableColor,
+                        accentColor = Color(0xFF93C5FD),
                         breathPhase = breathPhase,
                         colors = colors,
                         modifier = Modifier
@@ -456,36 +464,55 @@ fun DebtBreathingHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlassButton(
-                        text = strings.addDebt,
-                        icon = Icons.Default.Add,
-                        containerColor = accentColor,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .breathingGlow(
-                                enabled = breathingEnabled,
-                                glowColor = accentColor,
-                                cornerRadius = 16.dp,
-                                minAlpha = 0.08f,
-                                maxAlpha = 0.24f,
-                                animateContainerScale = false,
-                                durationMillis = 2800
+                            .defaultMinSize(minHeight = dimens.buttonHeight)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = Color(0xFF471BE0)),
+                                onClick = onAddDebtClick
                             )
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
                             .testTag("debt_add_button"),
-                        onClick = onAddDebtClick
-                    )
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                tint = Color(0xFF471BE0),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.addDebt,
+                                color = Color(0xFF11131D),
+                                fontFamily = font,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
                     if (settledCountInTab > 0) {
                         Box(
                             modifier = Modifier
                                 .height(dimens.buttonHeight)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(dangerColor.copy(alpha = if (isDark) 0.16f else 0.10f))
-                                .border(1.dp, dangerColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.32f), CircleShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = dangerColor),
+                                    indication = ripple(color = Color.White),
                                     onClick = onClearSettledClick
                                 )
                                 .padding(horizontal = 14.dp)
@@ -496,13 +523,14 @@ fun DebtBreathingHeroCard(
                                 Icon(
                                     imageVector = Icons.Default.DeleteSweep,
                                     contentDescription = strings.deleteSettledDebts,
-                                    tint = dangerColor,
+                                    tint = Color(0xFFFECACA),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "$settledCountInTab",
-                                    color = dangerColor,
+                                    color = Color.White,
+                                    fontFamily = font,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -628,27 +656,26 @@ private fun LedgerSwitchTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val isDark = colors.isDark
     val bg = if (selected) {
-        accentColor.copy(alpha = if (isDark) 0.18f else 0.11f)
+        Color.White.copy(alpha = 0.22f)
     } else {
-        colors.glassSurface.copy(alpha = if (isDark) 0.55f else 0.72f)
+        Color.White.copy(alpha = 0.10f)
     }
     val borderCol = if (selected) {
-        accentColor.copy(alpha = 0.42f + breathPhase * 0.28f)
+        Color.White.copy(alpha = 0.55f + breathPhase * 0.25f)
     } else {
-        colors.glassBorderSubtle
+        Color.White.copy(alpha = 0.18f)
     }
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(bg)
-            .border(1.dp, borderCol, RoundedCornerShape(16.dp))
+            .border(1.dp, borderCol, RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = accentColor),
+                indication = ripple(color = Color.White),
                 onClick = onClick
             )
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -661,7 +688,7 @@ private fun LedgerSwitchTile(
             ) {
                 Text(
                     text = title,
-                    color = if (selected) accentColor else colors.textSecondary,
+                    color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
                     fontSize = 11.5.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
@@ -672,12 +699,12 @@ private fun LedgerSwitchTile(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) accentColor.copy(alpha = 0.20f) else colors.glassBorderSubtle)
+                        .background(if (selected) Color.White else Color.White.copy(alpha = 0.18f))
                         .padding(horizontal = 6.dp, vertical = 1.dp)
                 ) {
                     Text(
                         text = "$count",
-                        color = if (selected) accentColor else colors.textMuted,
+                        color = if (selected) Color(0xFF471BE0) else Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -686,7 +713,7 @@ private fun LedgerSwitchTile(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = amountText,
-                color = if (selected) colors.textPrimary else colors.textSecondary,
+                color = if (selected) Color.White else accentColor.copy(alpha = 0.92f),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,

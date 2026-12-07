@@ -17,7 +17,7 @@ data class UserSettings(
     val autoLockTimeoutSeconds: Int = 30,
     val language: String = "en", // "en" or "ar"
     val themeMode: String = "DARK", // "DARK", "LIGHT", or "SYSTEM"
-    val designStyle: String = "LIQUID_GLASS", // "LIQUID_GLASS" or "NEUMORPHISM"
+    val designStyle: String = "AURA_FINTECH", // "AURA_FINTECH", "LIQUID_GLASS", "NEUMORPHISM", etc.
     val lastBackupTimestamp: Long = 0L,
     val stealthMode: Boolean = false,
     val savingsWalletBalance: Double = 0.0,
@@ -634,7 +634,7 @@ class PreferencesManager(context: Context) {
             autoLockTimeoutSeconds = safeInt(all, "auto_lock_timeout_seconds", 30),
             language = safeString(all, "app_language", "en"),
             themeMode = safeString(all, "theme_mode", "DARK"),
-            designStyle = safeString(all, "design_style", "LIQUID_GLASS"),
+            designStyle = safeString(all, "design_style", "AURA_FINTECH"),
             lastBackupTimestamp = safeLong(all, "last_backup_time", 0L),
             stealthMode = safeBoolean(all, "stealth_mode", false),
             savingsWalletBalance = savedSavings,

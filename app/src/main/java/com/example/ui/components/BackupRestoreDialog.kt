@@ -351,83 +351,15 @@ fun BackupRestoreDialog(
         )
     }
 
-    val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+    val colors = LiquidGlassTheme.colors
+    val innerBase = colors.glassSurface
+    AuraBottomSheetDialog(
+        onDismiss = onDismiss,
+        title = strings.backupDriveTitle,
+        subtitle = if (isArabic) "بيانات $APP_NAME السحابية والمحلية" else "$APP_NAME Cloud & Local Data"
     ) {
-        ProvideFullBlurDialogSurface {
-            val colors = LiquidGlassTheme.colors
-            val dialogBg = colors.dialogBackground
-            val innerBase = colors.glassSurface
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = dialogBg
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(22.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    // Header with SP Brand Accent
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.primaryNeon.copy(alpha = 0.16f).solidOver(innerBase))
-                                    .border(1.dp, colors.primaryNeon.copy(alpha = 0.4f).solidOver(innerBase), RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                            Icon(
-                                imageVector = Icons.Default.Cloud,
-                                contentDescription = null,
-                                tint = colors.primaryNeon,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = strings.backupDriveTitle,
-                                color = colors.textPrimary,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (isArabic) "بيانات $APP_NAME السحابية والمحلية" else "$APP_NAME Cloud & Local Data",
-                                color = colors.textMuted,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.cancel,
-                            tint = colors.textSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Spacer(modifier = Modifier.height(4.dp))
 
                 // Last Backup Status Card
                 Row(
@@ -528,18 +460,13 @@ fun BackupRestoreDialog(
                     }
 
                     AnimatedVisibility(visible = encryptBackupWithPassword) {
-                        OutlinedTextField(
+                        AuraPillTextField(
                             value = exportPassphrase,
                             onValueChange = { exportPassphrase = it },
                             singleLine = true,
-                            label = {
-                                Text(
-                                    text = if (isArabic) "كلمة مرور التشفير" else "Encryption password",
-                                    fontSize = 12.sp
-                                )
-                            },
+                            label = if (isArabic) "كلمة مرور التشفير" else "Encryption password",
                             visualTransformation = if (showExportPassphrase) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingIcon = {
+                            trailingContent = {
                                 IconButton(onClick = { showExportPassphrase = !showExportPassphrase }) {
                                     Icon(
                                         imageVector = if (showExportPassphrase) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -551,14 +478,7 @@ fun BackupRestoreDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
-                                .testTag("export_passphrase_input"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = colors.textPrimary,
-                                unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = colors.adaptiveEmerald,
-                                unfocusedBorderColor = colors.glassBorderSubtle
-                            )
+                                .testTag("export_passphrase_input")
                         )
                     }
                 }
@@ -566,11 +486,9 @@ fun BackupRestoreDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Explicit Manual Action 1: Backup to Google Drive (SAF Document Creator)
-                GlassButton(
+                AuraVioletActionButton(
                     text = strings.backupToDrive,
                     icon = Icons.Default.CloudUpload,
-                    containerColor = colors.primaryNeon,
-                    contentColor = colors.primaryNeon.contrastInk(),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isLoading,
                     onClick = { executeVerifiedExport(shareMode = false) }
@@ -579,11 +497,9 @@ fun BackupRestoreDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Explicit Manual Action 2: Restore from Google Drive
-                GlassButton(
+                AuraSecondaryPillButton(
                     text = strings.restoreFromDrive,
                     icon = Icons.Default.CloudDownload,
-                    containerColor = colors.glassCard,
-                    contentColor = colors.textPrimary,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isLoading,
                     onClick = {
@@ -633,18 +549,13 @@ fun BackupRestoreDialog(
                             lineHeight = 15.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
+                        AuraPillTextField(
                             value = cloudPassphrase,
                             onValueChange = { cloudPassphrase = it },
                             singleLine = true,
-                            label = {
-                                Text(
-                                    text = if (isArabic) "كلمة مرور الخزنة السحابية (6+ أحرف)" else "Cloud Vault Passphrase (6+ chars)",
-                                    fontSize = 11.5.sp
-                                )
-                            },
+                            label = if (isArabic) "كلمة مرور الخزنة السحابية (6+ أحرف)" else "Cloud Vault Passphrase (6+ chars)",
                             visualTransformation = if (showCloudPass) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingIcon = {
+                            trailingContent = {
                                 IconButton(onClick = { showCloudPass = !showCloudPass }) {
                                     Icon(
                                         imageVector = if (showCloudPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -655,25 +566,16 @@ fun BackupRestoreDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("cloud_vault_passphrase_input"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = colors.textPrimary,
-                                unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = colors.primaryNeon,
-                                unfocusedBorderColor = colors.glassBorderSubtle
-                            )
+                                .testTag("cloud_vault_passphrase_input")
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            GlassButton(
+                            AuraVioletActionButton(
                                 text = if (isArabic) "رفع مشفّر" else "Upload E2EE",
                                 icon = Icons.Default.CloudUpload,
-                                containerColor = colors.primaryNeon,
-                                contentColor = colors.primaryNeon.contrastInk(),
                                 modifier = Modifier.weight(1f),
                                 enabled = !isLoading && cloudPassphrase.length >= 6,
                                 onClick = {
@@ -691,11 +593,9 @@ fun BackupRestoreDialog(
                                     }
                                 }
                             )
-                            GlassButton(
+                            AuraSecondaryPillButton(
                                 text = if (isArabic) "استعادة" else "Restore E2EE",
                                 icon = Icons.Default.CloudDownload,
-                                containerColor = colors.glassCard,
-                                contentColor = colors.textPrimary,
                                 modifier = Modifier.weight(1f),
                                 enabled = !isLoading && cloudPassphrase.length >= 6,
                                 onClick = {
@@ -757,18 +657,13 @@ fun BackupRestoreDialog(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedTextField(
+                        AuraPillTextField(
                             value = restorePassphrase,
                             onValueChange = { restorePassphrase = it },
                             singleLine = true,
-                            placeholder = {
-                                Text(
-                                    text = if (isArabic) "أدخل كلمة مرور النسخة المشفرة..." else "Enter backup password...",
-                                    fontSize = 12.sp
-                                )
-                            },
+                            label = if (isArabic) "أدخل كلمة مرور النسخة المشفرة..." else "Enter backup password...",
                             visualTransformation = if (showRestorePassphrase) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingIcon = {
+                            trailingContent = {
                                 IconButton(onClick = { showRestorePassphrase = !showRestorePassphrase }) {
                                     Icon(
                                         imageVector = if (showRestorePassphrase) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -779,21 +674,13 @@ fun BackupRestoreDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("restore_passphrase_input"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = colors.textPrimary,
-                                unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = colors.adaptiveAmber,
-                                unfocusedBorderColor = colors.glassBorderSubtle
-                            )
+                                .testTag("restore_passphrase_input")
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        GlassButton(
+                        AuraVioletActionButton(
                             text = if (isArabic) "فك التشفير والاستعادة" else "Decrypt & Restore",
                             icon = Icons.Default.LockOpen,
-                            containerColor = colors.adaptiveAmber,
-                            contentColor = colors.adaptiveAmber.contrastInk(),
+                            accentOverride = colors.adaptiveAmber,
                             enabled = restorePassphrase.isNotBlank() && !isLoading,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
@@ -930,35 +817,22 @@ fun BackupRestoreDialog(
                     exit = shrinkVertically() + fadeOut()
                 ) {
                     Column(modifier = Modifier.padding(top = 8.dp)) {
-                        OutlinedTextField(
+                        AuraPillTextField(
                             value = manualJsonText,
                             onValueChange = { manualJsonText = it },
-                            placeholder = {
-                                Text(
-                                    text = "{\"exportTimestamp\": ...}",
-                                    color = colors.textMuted,
-                                    fontSize = 11.sp
-                                )
-                            },
+                            label = "{\"exportTimestamp\": ...}",
+                            singleLine = false,
+                            maxLines = 4,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(110.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = colors.textPrimary,
-                                unfocusedTextColor = colors.textPrimary,
-                                focusedBorderColor = colors.primaryNeon,
-                                unfocusedBorderColor = colors.glassBorderSubtle
-                            )
+                                .height(110.dp)
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        GlassButton(
+                        AuraVioletActionButton(
                             text = strings.restoreBackup,
                             icon = Icons.Default.FileDownload,
-                            containerColor = colors.primaryNeon,
-                            contentColor = colors.primaryNeon.contrastInk(),
                             enabled = manualJsonText.isNotBlank() && !isLoading,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { handleRestoreInput(manualJsonText) }
@@ -967,7 +841,4 @@ fun BackupRestoreDialog(
                 }
             }
         }
-        }
-        }
     }
-}

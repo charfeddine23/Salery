@@ -13,10 +13,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +37,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,7 +52,7 @@ import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Button
@@ -69,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -86,6 +91,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -138,6 +144,7 @@ internal data class CardHubSurfacePalette(
     val textSecondary: Color,
     val textMuted: Color,
     val linkViolet: Color,
+    val viewAllLink: Color,
     val editActionBg: Color,
     val deleteActionBg: Color,
     val dividerColor: Color
@@ -149,11 +156,11 @@ internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
         if (isDark) {
             CardHubSurfacePalette(
                 isDark = true,
-                heroTop = Color(0xFF3111B8),
-                heroMid = Color(0xFF200A7E),
-                heroBottom = Color(0xFF140552),
+                heroTop = Color(0xFF060512),
+                heroMid = Color(0xFF150A54),
+                heroBottom = Color(0xFF4721DB),
                 sheetBg = Color(0xFF0E111E),
-                sheetCardBg = Color(0xFF15192B),
+                sheetCardBg = Color(0xFF0E111E),
                 actionPillBg = Color(0xFF1B2036),
                 actionPillContent = Color(0xFFF1F5F9),
                 iconTileBg = Color(0xFF1C2138),
@@ -161,6 +168,7 @@ internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
                 textSecondary = Color(0xFFCBD5E1),
                 textMuted = Color(0xFF94A3B8),
                 linkViolet = Color(0xFFA78BFA),
+                viewAllLink = Color(0xFF94A3B8),
                 editActionBg = Color(0xFF5B3DF5),
                 deleteActionBg = Color(0xFFEF4444),
                 dividerColor = Color(0xFF232842)
@@ -168,9 +176,9 @@ internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
         } else {
             CardHubSurfacePalette(
                 isDark = false,
-                heroTop = Color(0xFF3914CC),
-                heroMid = Color(0xFF270B9A),
-                heroBottom = Color(0xFF180566),
+                heroTop = Color(0xFF070615),
+                heroMid = Color(0xFF1A0D6A),
+                heroBottom = Color(0xFF562CF6),
                 sheetBg = Color(0xFFFFFFFF),
                 sheetCardBg = Color(0xFFFFFFFF),
                 actionPillBg = Color(0xFFF3F4F8),
@@ -180,6 +188,7 @@ internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
                 textSecondary = Color(0xFF4B5563),
                 textMuted = Color(0xFF6B7280),
                 linkViolet = Color(0xFF4E22E8),
+                viewAllLink = Color(0xFF6B7280),
                 editActionBg = Color(0xFF5628FA),
                 deleteActionBg = Color(0xFFEF4444),
                 dividerColor = Color(0xFFF1F2F6)
@@ -229,7 +238,7 @@ internal fun CardHubHeroTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -239,8 +248,8 @@ internal fun CardHubHeroTopBar(
                 .size(44.dp)
                 .minimumInteractiveComponentSize()
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f))
-                .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                .background(Color.White.copy(alpha = 0.14f))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = false, radius = 24.dp, color = Color.White),
@@ -268,7 +277,7 @@ internal fun CardHubHeroTopBar(
             }
         }
 
-        // Right: Two sleek circular dark-translucent utility icons (Manage Cards + Notifications/Sync)
+        // Right: Dark translucent Wallet + Bell circular utility buttons matching reference screenshot
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -279,13 +288,13 @@ internal fun CardHubHeroTopBar(
                     .minimumInteractiveComponentSize()
                     .clip(CircleShape)
                     .background(
-                        if (isReorderMode) Color.White.copy(alpha = 0.28f)
-                        else Color.White.copy(alpha = 0.13f)
+                        if (isReorderMode) Color.White.copy(alpha = 0.22f)
+                        else Color.White.copy(alpha = 0.08f)
                     )
                     .border(
                         1.dp,
-                        if (isReorderMode) Color.White.copy(alpha = 0.6f)
-                        else Color.White.copy(alpha = 0.20f),
+                        if (isReorderMode) Color.White.copy(alpha = 0.55f)
+                        else Color.White.copy(alpha = 0.14f),
                         CircleShape
                     )
                     .clickable(
@@ -297,9 +306,9 @@ internal fun CardHubHeroTopBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.CreditCard,
+                    imageVector = Icons.Outlined.AccountBalanceWallet,
                     contentDescription = if (isArabic) "إدارة وترتيب البطاقات" else "Manage & reorder cards",
-                    tint = Color.White,
+                    tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -309,8 +318,8 @@ internal fun CardHubHeroTopBar(
                     .size(42.dp)
                     .minimumInteractiveComponentSize()
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.13f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = false, radius = 22.dp, color = Color.White),
@@ -322,18 +331,18 @@ internal fun CardHubHeroTopBar(
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = if (isArabic) "مزامنة الرسائل والتنبيهات" else "SMS Sync & notifications",
-                    tint = Color.White,
+                    tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp)
                 )
                 if (pendingAlertsCount > 0 || hasUpdateAvailable) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 8.dp, end = 8.dp)
-                            .size(8.dp)
+                            .padding(top = 9.dp, end = 9.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
-                            .background(if (hasUpdateAvailable) Color(0xFF22C55E) else Color(0xFFF59E0B))
-                            .border(1.dp, Color(0xFF24098E), CircleShape)
+                            .background(Color(0xFF22C55E))
+                            .border(1.dp, Color(0xFF0A081E), CircleShape)
                     )
                 }
             }
@@ -373,8 +382,8 @@ internal fun AnimatedHeroBalanceDisplay(
         String.format(Locale.US, ".%02d", decimalPart)
     }
 
-    val expandedAlpha = (1f - collapseFraction * 1.45f).coerceIn(0f, 1f)
-    val fontSizeSp = (37f - collapseFraction * 14f).sp
+    val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
+    val fontSizeSp = (42f - collapseFraction * 18f).sp
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -382,16 +391,16 @@ internal fun AnimatedHeroBalanceDisplay(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onToggleStealth)
-                .padding(horizontal = 10.dp, vertical = 3.dp)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
                 .testTag("cards_hub_balance_stealth")
         ) {
             Text(
                 text = if (isArabic) "الرصيد" else "Balance",
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.72f),
                 fontFamily = font,
                 fontSize = (13.5f - collapseFraction * 1.5f).sp,
                 fontWeight = FontWeight.Medium
@@ -399,8 +408,8 @@ internal fun AnimatedHeroBalanceDisplay(
             Icon(
                 imageVector = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                 contentDescription = if (isArabic) "إخفاء أو إظهار الرصيد" else "Toggle balance visibility",
-                tint = Color.White.copy(alpha = 0.68f),
-                modifier = Modifier.size(14.dp)
+                tint = Color.White.copy(alpha = 0.45f),
+                modifier = Modifier.size(13.dp)
             )
         }
 
@@ -426,7 +435,7 @@ internal fun AnimatedHeroBalanceDisplay(
                             SpanStyle(
                                 color = Color.White.copy(alpha = 0.56f),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = (fontSizeSp.value * 0.72f).sp
+                                fontSize = (fontSizeSp.value * 0.68f).sp
                             )
                         ) {
                             append(decimalString)
@@ -451,9 +460,9 @@ internal fun AnimatedHeroBalanceDisplay(
                 modifier = Modifier
                     .graphicsLayer { alpha = expandedAlpha }
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .background(Color.White.copy(alpha = 0.11f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .padding(horizontal = 13.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -464,21 +473,251 @@ internal fun AnimatedHeroBalanceDisplay(
                         Icons.AutoMirrored.Filled.TrendingDown
                     },
                     contentDescription = null,
-                    tint = if (isPositive) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                    tint = if (isPositive) Color.White.copy(alpha = 0.88f) else Color(0xFFFCA5A5),
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = if (isArabic) {
-                        "${if (isPositive) "+" else "-"}$formattedPct هذا الشهر"
+                        "$formattedPct هذا الشهر"
                     } else {
-                        "${if (isPositive) "+" else "-"}$formattedPct this month"
+                        "$formattedPct this month"
                     },
                     color = Color.White.copy(alpha = 0.94f),
                     fontFamily = font,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1
                 )
+            }
+        }
+    }
+}
+
+internal data class StackedCardDisplayModel(
+    val last4Display: String,
+    val expiryDisplay: String,
+    val brandLabel: String,
+    val testTag: String,
+    val isAddSlot: Boolean = false
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun StackedAuraHeroCardDeck(
+    pagerState: PagerState,
+    pageCount: Int,
+    isArabic: Boolean,
+    cardModelForPage: (Int) -> StackedCardDisplayModel,
+    onCardClick: (Int) -> Unit,
+    onCardLongPress: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
+    val haptic = LocalHapticFeedback.current
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .height(116.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        // Back Card Layer 2 (topmost translucent frosted peek)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 46.dp)
+                .height(36.dp)
+                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF8368FF).copy(alpha = 0.25f),
+                            Color(0xFF6B4BF5).copy(alpha = 0.14f)
+                        )
+                    )
+                )
+                .border(
+                    width = 0.8.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.22f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+                )
+        )
+
+        // Middle Card Layer 1 (mid translucent frosted peek)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 11.dp, start = 32.dp, end = 32.dp)
+                .height(38.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF8C72FF).copy(alpha = 0.42f),
+                            Color(0xFF7253F7).copy(alpha = 0.28f)
+                        )
+                    )
+                )
+                .border(
+                    width = 0.8.dp,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                )
+        )
+
+        // Front Focal Card Pager (overlapping smoothly onto the curved sheet edge)
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            pageSpacing = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp)
+        ) { page ->
+            val model = cardModelForPage(page)
+            val cardShape = RoundedCornerShape(22.dp)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp)
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = cardShape,
+                        ambientColor = Color(0xFF471FE6).copy(alpha = 0.32f),
+                        spotColor = Color(0xFF280B9C).copy(alpha = 0.35f)
+                    )
+                    .clip(cardShape)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF6B4CF6).copy(alpha = 0.94f),
+                                Color(0xFF8368FC).copy(alpha = 0.92f),
+                                Color(0xFF9F88FF).copy(alpha = 0.90f)
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(900f, 260f)
+                        )
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.44f),
+                                Color.White.copy(alpha = 0.14f)
+                            )
+                        ),
+                        shape = cardShape
+                    )
+                    .testTag(model.testTag)
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = true, color = Color.White),
+                        onClick = { onCardClick(page) },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onCardLongPress(page)
+                        }
+                    )
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (model.isAddSlot) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = if (isArabic) "إضافة بطاقة" else "Add card",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isArabic) "إضافة بطاقة ثالثة" else "Add Third Card",
+                                color = Color.White,
+                                fontFamily = font,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = if (isArabic) "+ إعداد" else "+ Setup",
+                            color = Color.White.copy(alpha = 0.88f),
+                            fontFamily = font,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                } else {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = if (isStealth) "•••• ••••" else "••••  ${model.last4Display}",
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontFamily = font,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.6.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (isStealth) "•• / ••" else model.expiryDisplay,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    fontFamily = font,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+
+                            Text(
+                                text = model.brandLabel,
+                                color = Color.White,
+                                fontFamily = HubSansFont,
+                                fontSize = if (model.brandLabel.length <= 5) 21.sp else 16.sp,
+                                fontWeight = FontWeight.Black,
+                                fontStyle = FontStyle.Italic,
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
     }

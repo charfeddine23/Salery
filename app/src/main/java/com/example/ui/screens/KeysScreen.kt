@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -123,6 +125,9 @@ import com.example.ui.theme.solidOver
 import com.example.data.VaultAppPresets
 import com.example.data.VaultKeyEntry
 import com.example.ui.components.AppPresetPickerDialog
+import com.example.ui.components.AuraHeroSurfaceCard
+import com.example.ui.components.AuraPillTextField
+import com.example.ui.components.AuraVioletActionButton
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
@@ -130,6 +135,8 @@ import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.adaptivePrimary
+import com.example.ui.components.hubDisplayFont
+import com.example.ui.components.rememberAuraPalette
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -307,6 +314,9 @@ fun KeysScreen(
         )
     }
 
+    val font = hubDisplayFont(isArabic)
+    val auraPalette = rememberAuraPalette()
+
     val keysHeader: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -316,8 +326,9 @@ fun KeysScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isArabic) "خزنة الحسابات • ${keys.size} محفوظ" else "Vault Accounts • ${keys.size} saved",
-                    color = colors.textPrimary,
-                    fontSize = typo.body,
+                    color = auraPalette.textPrimary,
+                    fontFamily = font,
+                    fontSize = typo.bodyLg,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -326,7 +337,8 @@ fun KeysScreen(
                 Text(
                     text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
                     else "Hold any card to edit or delete from top bar",
-                    color = colors.textMuted,
+                    color = auraPalette.textMuted,
+                    fontFamily = font,
                     fontSize = typo.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -335,11 +347,9 @@ fun KeysScreen(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            GlassButton(
+            AuraVioletActionButton(
                 text = if (isArabic) "إضافة حساب" else "Add Account",
                 icon = Icons.Default.Add,
-                containerColor = colors.adaptiveCyan,
-                contentColor = colors.adaptiveCyan.contrastInk(),
                 onClick = {
                     onSelectKeyForActions(null)
                     editingKey = null
@@ -354,19 +364,17 @@ fun KeysScreen(
 
     val auditSummaryCard: @Composable () -> Unit = {
         val auditAccent = when {
-            keys.isEmpty() -> colors.adaptiveCyan
-            averageScore >= 80 && weakCount == 0 -> colors.adaptiveEmerald
-            averageScore >= 55 -> colors.adaptiveAmber
-            else -> colors.adaptiveRose
+            keys.isEmpty() -> Color(0xFFC4B5FD)
+            averageScore >= 80 && weakCount == 0 -> Color(0xFF6EE7B7)
+            averageScore >= 55 -> Color(0xFFFDE68A)
+            else -> Color(0xFFFCA5A5)
         }
 
-        GlassCard(
+        AuraHeroSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            backgroundColor = colors.glassCard,
-            borderColor = auditAccent.copy(alpha = 0.42f),
-            isHero = true
+            contentPadding = PaddingValues(dimens.cardPadding)
         ) {
-            Column(modifier = Modifier.padding(dimens.cardPadding)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -374,8 +382,8 @@ fun KeysScreen(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(auditAccent.copy(alpha = 0.16f)),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -389,7 +397,8 @@ fun KeysScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isArabic) "التحليل الذكي لأمان كلمات السر" else "Smart Password Security Audit",
-                            color = colors.textPrimary,
+                            color = Color.White,
+                            fontFamily = font,
                             fontSize = typo.bodyLg,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -403,7 +412,8 @@ fun KeysScreen(
                                 if (isArabic) "${keys.size} حساب محفوظ • معدل الأمان العام ${formatPercent(averageScore, true)}"
                                 else "${keys.size} saved accounts • Overall security score ${formatPercent(averageScore, false)}"
                             },
-                            color = colors.textMuted,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontFamily = font,
                             fontSize = typo.bodyXs
                         )
                     }
@@ -411,13 +421,14 @@ fun KeysScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(auditAccent.copy(alpha = 0.16f))
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = formatPercent(averageScore, isArabic),
                                 color = auditAccent,
+                                fontFamily = font,
                                 fontSize = typo.bodySm,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -432,9 +443,9 @@ fun KeysScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(50)),
+                            .clip(CircleShape),
                         color = auditAccent,
-                        trackColor = colors.glassSurface
+                        trackColor = Color.White.copy(alpha = 0.22f)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -443,17 +454,17 @@ fun KeysScreen(
                     ) {
                         AuditStatChip(
                             label = if (isArabic) "قوية: $strongCount" else "Strong: $strongCount",
-                            color = colors.adaptiveEmerald,
+                            color = Color(0xFFA7F3D0),
                             modifier = Modifier.weight(1f)
                         )
                         AuditStatChip(
                             label = if (isArabic) "ضعيفة: $weakCount" else "Weak: $weakCount",
-                            color = colors.adaptiveRose,
+                            color = Color(0xFFFECACA),
                             modifier = Modifier.weight(1f)
                         )
                         AuditStatChip(
                             label = if (isArabic) "مكررة: $reusedCount" else "Reused: $reusedCount",
-                            color = colors.adaptiveAmber,
+                            color = Color(0xFFFDE68A),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -464,65 +475,25 @@ fun KeysScreen(
 
     val searchAndFilterBlock: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.glassCard,
-                borderColor = colors.glassBorderSubtle,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = colors.adaptiveCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = if (isArabic) "ابحث باسم التطبيق، اسم المستخدم أو الملاحظة..."
-                                else "Search app, username, or note...",
-                                color = colors.textMuted,
-                                fontSize = typo.bodySm,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = colors.textPrimary,
-                                fontSize = typo.body,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            cursorBrush = SolidColor(colors.adaptiveCyan),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { searchQuery = "" },
-                            modifier = Modifier.size(48.dp)
-                        ) {
+            AuraPillTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = if (isArabic) "ابحث باسم التطبيق، اسم المستخدم أو الملاحظة..."
+                else "Search app, username, or note...",
+                leadingIcon = Icons.Default.Search,
+                trailingContent = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = if (isArabic) "مسح" else "Clear",
-                                tint = colors.textMuted,
+                                tint = auraPalette.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                }
-            }
+                } else null
+            )
 
             Row(
                 modifier = Modifier

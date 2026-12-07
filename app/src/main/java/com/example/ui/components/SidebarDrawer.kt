@@ -121,29 +121,44 @@ fun SidebarDrawer(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 1. App Branding Header Card (kept as-is)
-            GlassCard(
+            // 1. Royal Indigo Brand Header Card matching Aura identity
+            AuraHeroSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.glassSurface,
-                shape = RoundedCornerShape(22.dp)
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     VaultixLogoContainer(
-                        size = 52.dp,
-                        cornerRadius = 16.dp,
+                        size = 48.dp,
+                        cornerRadius = 15.dp,
                         padding = 5.dp
                     )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Text(
-                        text = APP_NAME,
-                        color = if (colors.isDark) VaultixBrandOrange else VaultixBrandOrangeLight,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.5.sp
-                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = APP_NAME,
+                            color = Color.White,
+                            fontFamily = hubDisplayFont(isArabic),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.4.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val accountBadge = signedIn?.displayName?.takeIf { it.isNotBlank() }
+                            ?: userSettings.localUsername.takeIf { it.isNotBlank() }
+                            ?: if (isArabic) "الوضع الضيف" else "Guest Mode"
+                        Text(
+                            text = accountBadge,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontFamily = hubDisplayFont(isArabic),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
@@ -586,16 +601,18 @@ private fun DrawerCategoryButton(
     } else {
         colors.glassBorderSubtle.solidOver(cardBg)
     }
+    val isArabic = AppStrings.current is ArabicStrings
+    val font = hubDisplayFont(isArabic)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(cardBg)
             .border(
                 width = if (isSelected) 1.1.dp else 0.9.dp,
                 color = cardBorderColor,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp)
@@ -605,8 +622,8 @@ private fun DrawerCategoryButton(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(iconTint.copy(alpha = 0.15f).solidOver(cardBg)),
+                .clip(CircleShape)
+                .background(iconTint.copy(alpha = 0.14f).solidOver(cardBg)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -620,6 +637,7 @@ private fun DrawerCategoryButton(
         Text(
             text = title,
             color = if (isSelected) colors.primaryNeon else colors.textPrimary,
+            fontFamily = font,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

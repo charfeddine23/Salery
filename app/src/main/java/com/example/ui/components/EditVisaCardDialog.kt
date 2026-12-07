@@ -137,120 +137,47 @@ fun EditVisaCardDialog(
     val canSave = isNameValid && isCardNumberValid && isExpiryValid && isCvcValid
 
     val effectiveSecureScreenshots = secureScreenshots || LocalScreenshotProtection.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            securePolicy = if (effectiveSecureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
-    ) {
-        ProvideFullBlurDialogSurface {
-            val colors = LiquidGlassTheme.colors
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
-            ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    when (selectedProvider) {
-                                        "REDOTPAY" -> Color(0xFFE11D48).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
-                                        "BYBIT" -> Color(0xFFF7A600).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
-                                        "BINANCE" -> Color(0xFFF0B90B).copy(alpha = 0.22f).solidOver(colors.dialogBackground)
-                                        else -> colors.adaptiveCyan.copy(alpha = 0.20f).solidOver(colors.dialogBackground)
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CreditCard,
-                                contentDescription = null,
-                                tint = when (selectedProvider) {
-                                    "REDOTPAY" -> Color(0xFFFB7185)
-                                    "BYBIT" -> Color(0xFFD97706)
-                                    "BINANCE" -> Color(0xFFCA8A04)
-                                    else -> colors.adaptiveCyan
-                                },
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when {
-                                    isThirdCard -> if (isArabic) "إعداد البطاقة الثالثة" else "Configure Third Card"
-                                    else -> if (isArabic) "إعداد البطاقة الدولية (فيزا)" else "Configure Virtual / Bank Card"
-                                },
-                                color = colors.textPrimary,
-                                fontSize = 16.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (isArabic) "اختر ريدوت باي أو باي بيت أو بينانس وأدخل بيانات بطاقتك" else "Choose RedotPay, Bybit, Binance, or default Visa card",
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+    val colors = LiquidGlassTheme.colors
+    val palette = rememberAuraPalette()
+    val sheetTitle = if (isThirdCard) {
+        if (isArabic) "إعداد البطاقة الثالثة" else "Configure Third Card"
+    } else {
+        if (isArabic) "إعداد البطاقة الدولية (فيزا)" else "Configure Virtual / Bank Card"
+    }
+    val sheetSubtitle = if (isArabic) {
+        "اختر ريدوت باي أو باي بيت أو بينانس وأدخل بيانات بطاقتك"
+    } else {
+        "Choose RedotPay, Bybit, Binance, or default Visa card"
+    }
 
-                    if (isThirdCard && onDeleteThirdCard != null) {
-                        IconButton(
-                            onClick = {
-                                onDeleteThirdCard()
-                                onDismiss()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("remove_third_card_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = if (isArabic) "حذف البطاقة الثالثة" else "Remove third card",
-                                tint = colors.adaptiveRose
-                            )
-                        }
-                    }
-
+    CompositionLocalProvider(LocalScreenshotProtection provides effectiveSecureScreenshots) {
+        AuraBottomSheetDialog(
+            onDismiss = onDismiss,
+            title = sheetTitle,
+            subtitle = sheetSubtitle,
+            closeButtonTag = "close_edit_visa_card_button",
+            headerActions = if (isThirdCard && onDeleteThirdCard != null) {
+                {
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = {
+                            onDeleteThirdCard()
+                            onDismiss()
+                        },
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("close_edit_visa_card_button")
+                            .size(40.dp)
+                            .testTag("remove_third_card_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.cancel,
-                            tint = colors.textSecondary
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = if (isArabic) "حذف البطاقة الثالثة" else "Remove third card",
+                            tint = colors.adaptiveRose
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
+            } else null
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(2.dp))
 
                 // Provider Selection Pills: 2x2 Grid (RedotPay | Bybit / Binance | Default)
                 Column(
@@ -401,24 +328,14 @@ fun EditVisaCardDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassButton(
+                    AuraSecondaryPillButton(
                         text = strings.cancel,
-                        containerColor = colors.textMuted.copy(alpha = 0.25f),
-                        contentColor = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                         onClick = onDismiss
                     )
-                    val saveBg = when (selectedProvider) {
-                        "REDOTPAY" -> Color(0xFFE11D48)
-                        "BYBIT" -> Color(0xFFF7A600)
-                        "BINANCE" -> Color(0xFFF0B90B)
-                        else -> colors.adaptiveCyan
-                    }
-                    GlassButton(
+                    AuraVioletActionButton(
                         text = strings.save,
                         enabled = canSave,
-                        containerColor = saveBg,
-                        contentColor = saveBg.contrastInk(),
                         modifier = Modifier
                             .weight(1.25f)
                             .testTag("save_visa_card_button"),
@@ -439,8 +356,6 @@ fun EditVisaCardDialog(
                     )
                 }
             }
-        }
-        }
         }
     }
 }
@@ -757,15 +672,16 @@ private fun VisaDialogFieldBox(
     testTag: String
 ) {
     val colors = LiquidGlassTheme.colors
-    val borderColor = if (isError) colors.adaptiveRose else colors.glassBorderSubtle
+    val palette = rememberAuraPalette()
+    val borderColor = if (isError) colors.adaptiveRose else palette.dividerColor
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.glassCard)
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.inputBackground)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(

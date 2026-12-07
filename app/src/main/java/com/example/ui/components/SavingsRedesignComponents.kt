@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -182,56 +183,53 @@ fun SovereignSavingsHeroCard(
         label = "goal_progress"
     )
 
-    GlassCard(
+    val font = hubDisplayFont(isArabic)
+    val goldAccent = Color(0xFFFDE68A)
+    val emeraldAccent = Color(0xFF6EE7B7)
+
+    AuraHeroSurfaceCard(
         modifier = modifier
             .fillMaxWidth()
             .breathingGlow(
                 enabled = true,
                 glowColor = vaultGold,
                 secondaryGlowColor = vaultEmerald,
-                cornerRadius = dimens.cornerRadiusXl,
-                minAlpha = if (colors.isDark) 0.08f else 0.04f,
-                maxAlpha = if (colors.isDark) 0.24f else 0.12f,
+                cornerRadius = 26.dp,
+                minAlpha = 0.08f,
+                maxAlpha = 0.22f,
                 animateContainerScale = false,
                 durationMillis = 3200
             )
             .testTag("sovereign_savings_hero_card"),
-        shape = RoundedCornerShape(dimens.cornerRadiusXl),
-        backgroundColor = colors.glassCard,
-        cornerRadius = dimens.cornerRadiusXl,
-        borderColor = vaultGold.copy(alpha = if (colors.isDark) 0.30f + breathPhase * 0.18f else 0.22f + breathPhase * 0.12f),
-        breathingGlow = false,
-        isHero = true
+        contentPadding = PaddingValues(0.dp)
     ) {
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    if (!colors.isNeumorphic) {
-                        val r1 = size.minDimension * (0.62f + 0.15f * breathPhase)
-                        val r2 = size.minDimension * (0.48f + 0.14f * (1f - breathPhase))
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    vaultGold.copy(alpha = (if (colors.isDark) 0.18f else 0.10f) * (0.7f + 0.3f * breathPhase)),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * (if (isRtl) 0.12f else 0.88f), size.height * 0.18f),
-                                radius = r1.coerceAtLeast(1f)
-                            )
+                    val r1 = size.minDimension * (0.62f + 0.15f * breathPhase)
+                    val r2 = size.minDimension * (0.48f + 0.14f * (1f - breathPhase))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.13f * (0.7f + 0.3f * breathPhase)),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * (if (isRtl) 0.12f else 0.88f), size.height * 0.18f),
+                            radius = r1.coerceAtLeast(1f)
                         )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    vaultEmerald.copy(alpha = (if (colors.isDark) 0.12f else 0.06f) * (0.65f + 0.35f * breathPhase)),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width * (if (isRtl) 0.88f else 0.12f), size.height * 0.88f),
-                                radius = r2.coerceAtLeast(1f)
-                            )
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                vaultGold.copy(alpha = 0.15f * (0.65f + 0.35f * breathPhase)),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * (if (isRtl) 0.88f else 0.12f), size.height * 0.88f),
+                            radius = r2.coerceAtLeast(1f)
                         )
-                    }
+                    )
                 }
         ) {
             Column(modifier = Modifier.padding(dimens.cardPaddingLarge)) {
@@ -248,7 +246,7 @@ fun SovereignSavingsHeroCard(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = vaultGold,
+                            tint = goldAccent,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -258,7 +256,8 @@ fun SovereignSavingsHeroCard(
                             } else {
                                 if (isArabic) "إجمالي الرصيد المدّخر" else "Total Reserved Savings"
                             },
-                            color = colors.textSecondary,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontFamily = font,
                             fontSize = typo.bodySm,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -272,16 +271,16 @@ fun SovereignSavingsHeroCard(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .defaultMinSize(minHeight = 36.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(CircleShape)
                             .background(
-                                if (includeAssetsInTotal) vaultEmerald.copy(alpha = 0.20f)
-                                else colors.glassSurface
+                                if (includeAssetsInTotal) emeraldAccent.copy(alpha = 0.24f)
+                                else Color.White.copy(alpha = 0.15f)
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (includeAssetsInTotal) vaultEmerald.copy(alpha = 0.65f)
-                                else colors.glassBorderSubtle,
-                                shape = RoundedCornerShape(50)
+                                color = if (includeAssetsInTotal) emeraldAccent.copy(alpha = 0.7f)
+                                else Color.White.copy(alpha = 0.26f),
+                                shape = CircleShape
                             )
                             .clickable { onToggleIncludeAssets(!includeAssetsInTotal) }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -293,7 +292,7 @@ fun SovereignSavingsHeroCard(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(if (includeAssetsInTotal) vaultEmerald else colors.textMuted)
+                                    .background(if (includeAssetsInTotal) emeraldAccent else Color.White.copy(alpha = 0.65f))
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
@@ -302,7 +301,8 @@ fun SovereignSavingsHeroCard(
                                 } else {
                                     if (includeAssetsInTotal) "With Assets ✓" else "+ Include Assets"
                                 },
-                                color = if (includeAssetsInTotal) vaultEmerald else colors.textSecondary,
+                                color = if (includeAssetsInTotal) Color(0xFFA7F3D0) else Color.White,
+                                fontFamily = font,
                                 fontSize = typo.caption,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -316,7 +316,8 @@ fun SovereignSavingsHeroCard(
                 // Hero Monetary Figure
                 Text(
                     text = isolateLtr(formatDzd(animatedSavingsValue.toDouble(), strings.currencyCode, isStealth)),
-                    color = vaultGold,
+                    color = Color.White,
+                    fontFamily = font,
                     fontSize = typo.hero,
                     fontWeight = FontWeight.ExtraBold,
                     style = tnumStyle,
@@ -335,12 +336,14 @@ fun SovereignSavingsHeroCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (isArabic) "نقد مدّخر" else "Cash",
-                                    color = colors.textMuted,
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    fontFamily = font,
                                     fontSize = typo.caption
                                 )
                                 Text(
                                     text = isolateLtr(formatDzd(savingsBalance, strings.currencyCode, isStealth)),
-                                    color = colors.textPrimary,
+                                    color = Color.White,
+                                    fontFamily = font,
                                     fontSize = typo.bodyXs,
                                     fontWeight = FontWeight.Bold,
                                     style = tnumStyle,
@@ -352,17 +355,19 @@ fun SovereignSavingsHeroCard(
                                 modifier = Modifier
                                     .height(24.dp)
                                     .padding(horizontal = 6.dp),
-                                color = colors.glassBorderSubtle
+                                color = Color.White.copy(alpha = 0.22f)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (isArabic) "ذهب" else "Gold",
-                                    color = colors.textMuted,
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    fontFamily = font,
                                     fontSize = typo.caption
                                 )
                                 Text(
                                     text = isolateLtr(formatDzd(goldValueDzd, strings.currencyCode, isStealth)),
-                                    color = vaultGold,
+                                    color = goldAccent,
+                                    fontFamily = font,
                                     fontSize = typo.bodyXs,
                                     fontWeight = FontWeight.Bold,
                                     style = tnumStyle,
@@ -374,17 +379,19 @@ fun SovereignSavingsHeroCard(
                                 modifier = Modifier
                                     .height(24.dp)
                                     .padding(horizontal = 6.dp),
-                                color = colors.glassBorderSubtle
+                                color = Color.White.copy(alpha = 0.22f)
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (isArabic) "عملات رقمية" else "Crypto",
-                                    color = colors.textMuted,
+                                    color = Color.White.copy(alpha = 0.68f),
+                                    fontFamily = font,
                                     fontSize = typo.caption
                                 )
                                 Text(
                                     text = isolateLtr(formatDzd(cryptoValueDzd, strings.currencyCode, isStealth)),
-                                    color = colors.adaptiveCyan,
+                                    color = Color(0xFF93C5FD),
+                                    fontFamily = font,
                                     fontSize = typo.bodyXs,
                                     fontWeight = FontWeight.Bold,
                                     style = tnumStyle,
@@ -397,7 +404,7 @@ fun SovereignSavingsHeroCard(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = colors.glassBorderSubtle.copy(alpha = 0.65f), thickness = 0.8.dp)
+                HorizontalDivider(color = Color.White.copy(alpha = 0.22f), thickness = 0.8.dp)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Sleek Single-Row Goal Progress + Edit Trigger (no nested card rectangle)
@@ -421,7 +428,7 @@ fun SovereignSavingsHeroCard(
                             Icon(
                                 imageVector = Icons.Default.Flag,
                                 contentDescription = if (isArabic) "تحديد هدف الادخار" else "Set Savings Goal",
-                                tint = if (savingsGoalAmount > 0.0) vaultEmerald else colors.primaryNeon,
+                                tint = if (savingsGoalAmount > 0.0) emeraldAccent else goldAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -431,7 +438,8 @@ fun SovereignSavingsHeroCard(
                                 } else {
                                     if (isArabic) "تحديد هدف ادخار +" else "Set Savings Goal +"
                                 },
-                                color = colors.textSecondary,
+                                color = Color.White.copy(alpha = 0.88f),
+                                fontFamily = font,
                                 fontSize = typo.bodyXs,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -441,7 +449,8 @@ fun SovereignSavingsHeroCard(
                         if (savingsGoalAmount > 0.0) {
                             Text(
                                 text = isolateLtr(formatDzd(savingsGoalAmount, strings.currencyCode, isStealth)),
-                                color = vaultGold,
+                                color = goldAccent,
+                                fontFamily = font,
                                 fontSize = typo.bodyXs,
                                 fontWeight = FontWeight.Bold,
                                 style = tnumStyle
@@ -455,7 +464,7 @@ fun SovereignSavingsHeroCard(
                                 .fillMaxWidth()
                                 .height(5.dp)
                                 .clip(CircleShape)
-                                .background(colors.glassBorderSubtle.copy(alpha = 0.45f))
+                                .background(Color.White.copy(alpha = 0.22f))
                         ) {
                             Box(
                                 modifier = Modifier
@@ -463,7 +472,7 @@ fun SovereignSavingsHeroCard(
                                     .height(5.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        Brush.horizontalGradient(listOf(vaultGold, vaultEmerald))
+                                        Brush.horizontalGradient(listOf(goldAccent, emeraldAccent))
                                     )
                             )
                         }
@@ -482,14 +491,15 @@ fun SovereignSavingsHeroCard(
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = colors.adaptiveCyan,
+                            tint = Color(0xFF93C5FD),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = (if (isArabic) "المتاح: " else "Available: ") +
                                 isolateLtr(formatDzd(availableBalance, strings.currencyCode, isStealth)),
-                            color = colors.textMuted,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontFamily = font,
                             fontSize = typo.caption,
                             style = tnumStyle,
                             maxLines = 1
@@ -499,14 +509,15 @@ fun SovereignSavingsHeroCard(
                         Icon(
                             imageVector = Icons.Default.Savings,
                             contentDescription = null,
-                            tint = vaultEmerald,
+                            tint = emeraldAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = if (isArabic) "محصّن ${isolateLtr("${(reserveRatio * 100).toInt()}٪")}"
                             else "${(reserveRatio * 100).toInt()}% Secured",
-                            color = vaultEmerald,
+                            color = emeraldAccent,
+                            fontFamily = font,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1

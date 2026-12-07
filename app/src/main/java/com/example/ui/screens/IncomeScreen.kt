@@ -1,49 +1,61 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.ui.components.AddTransactionDialog
-import com.example.ui.components.GlassButton
-import com.example.ui.components.GlassCard
+import com.example.ui.components.AuraHeroSurfaceCard
+import com.example.ui.components.AuraPillTextField
 import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
+import com.example.ui.components.hubDisplayFont
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -54,7 +66,6 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
-import com.example.ui.theme.contrastInk
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,6 +88,7 @@ fun IncomeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
+    var openedSwipeTxId by remember { mutableStateOf<Long?>(null) }
 
     val incomeList = transactions.filter { it.type == TransactionType.INCOME }
     val totalIncome = incomeList.sumOf { it.amount }
@@ -189,7 +201,12 @@ fun IncomeScreen(
                             TransactionRowItem(
                                 transaction = item,
                                 currencyCode = strings.currencyCode,
-                                onDelete = { onDeleteTransaction(item) }
+                                onDelete = { onDeleteTransaction(item) },
+                                onEdit = { editingTransaction = item },
+                                isOpened = openedSwipeTxId == item.id,
+                                onRevealChange = { opened ->
+                                    openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                                }
                             )
                         }
                     }
@@ -266,7 +283,12 @@ fun IncomeScreen(
                         TransactionRowItem(
                             transaction = item,
                             currencyCode = strings.currencyCode,
-                            onDelete = { onDeleteTransaction(item) }
+                            onDelete = { onDeleteTransaction(item) },
+                            onEdit = { editingTransaction = item },
+                            isOpened = openedSwipeTxId == item.id,
+                            onRevealChange = { opened ->
+                                openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                            }
                         )
                     }
                 }
@@ -298,39 +320,90 @@ private fun TotalIncomeHeroCard(
     typo: com.example.ui.theme.AdaptiveTypography,
     onAddIncomeClick: () -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
+    val isArabic = strings is ArabicStrings
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
 
-    GlassCard(
+    AuraHeroSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        backgroundColor = colors.glassCard,
-        shape = RoundedCornerShape(dimens.cornerRadiusLg),
-        isHero = true
+        contentPadding = PaddingValues(dimens.cardPadding)
     ) {
-        Column(modifier = Modifier.padding(dimens.cardPadding)) {
-            Text(
-                text = strings.monthlyIncome,
-                color = colors.textSecondary,
-                fontSize = typo.body,
-                fontWeight = FontWeight.Medium
-            )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.monthlyIncome,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontFamily = font,
+                    fontSize = typo.body,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFF10B981).copy(alpha = 0.24f))
+                        .border(0.8.dp, Color(0xFF6EE7B7).copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isArabic) "+ تدفق داخل" else "+ Inflow",
+                        color = Color(0xFFA7F3D0),
+                        fontFamily = font,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(dimens.spacingXs))
             Text(
-                text = isolateLtr(formatDzd(totalIncome, strings.currencyCode)),
-                color = colors.adaptiveEmerald,
+                text = isolateLtr(formatDzd(totalIncome, strings.currencyCode, isStealth)),
+                color = Color.White,
+                fontFamily = font,
                 fontSize = typo.display,
                 fontWeight = FontWeight.ExtraBold,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(dimens.spacingMd))
-            GlassButton(
-                text = strings.addIncome,
-                icon = Icons.Default.Add,
-                containerColor = colors.adaptiveEmerald,
-                contentColor = colors.adaptiveEmerald.contrastInk(),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onAddIncomeClick
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 50.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = Color(0xFF471BE0)),
+                        onClick = onAddIncomeClick
+                    )
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = Color(0xFF059669),
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.addIncome,
+                        color = Color(0xFF11131D),
+                        fontFamily = font,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
@@ -343,28 +416,21 @@ private fun IncomeSearchBar(
     dimens: com.example.ui.theme.AdaptiveDimens,
     typo: com.example.ui.theme.AdaptiveTypography
 ) {
-    val colors = LiquidGlassTheme.colors
-
-    OutlinedTextField(
+    AuraPillTextField(
         value = searchQuery,
         onValueChange = onSearchChange,
-        placeholder = { Text(strings.searchPlaceholder, color = colors.textMuted, fontSize = typo.body) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(dimens.iconSizeSm)
-            )
-        },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(dimens.cornerRadiusMd),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.textPrimary,
-            unfocusedTextColor = colors.textPrimary,
-            focusedBorderColor = colors.primaryNeon,
-            unfocusedBorderColor = colors.glassBorderSubtle
-        ),
-        singleLine = true
+        label = strings.searchPlaceholder,
+        leadingIcon = Icons.Default.Search,
+        trailingContent = if (searchQuery.isNotEmpty()) {
+            {
+                IconButton(onClick = { onSearchChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = strings.cancel,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else null
     )
 }

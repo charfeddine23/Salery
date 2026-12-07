@@ -68,10 +68,13 @@ import com.example.data.UserSettings
 import com.example.sms.AlgPosteSmsInboxScanner
 import com.example.sms.SmsSuggestionEntry
 import com.example.ui.components.AddTransactionDialog
+import com.example.ui.components.AuraSwipeableActionContainer
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.QuickActionButton
 import com.example.ui.components.TotalBalanceVaultCard
+import com.example.ui.components.hubDisplayFont
+import com.example.ui.components.rememberAuraPalette
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -129,6 +132,7 @@ fun DashboardScreen(
     val context = LocalContext.current
 
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
+    var openedSwipeTxId by remember { mutableStateOf<Long?>(null) }
 
     // Auto-read latest Alg Post balance from ALG Poste / BaridiMob SMS once on dashboard load if permission is granted
     LaunchedEffect(Unit) {
@@ -247,7 +251,12 @@ fun DashboardScreen(
                             TransactionRowItem(
                                 transaction = item,
                                 currencyCode = strings.currencyCode,
-                                onDelete = { onDeleteTransaction(item) }
+                                onDelete = { onDeleteTransaction(item) },
+                                onEdit = { editingTransaction = item },
+                                isOpened = openedSwipeTxId == item.id,
+                                onRevealChange = { opened ->
+                                    openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                                }
                             )
                         }
                     }
@@ -344,7 +353,12 @@ fun DashboardScreen(
                         TransactionRowItem(
                             transaction = item,
                             currencyCode = strings.currencyCode,
-                            onDelete = { onDeleteTransaction(item) }
+                            onDelete = { onDeleteTransaction(item) },
+                            onEdit = { editingTransaction = item },
+                            isOpened = openedSwipeTxId == item.id,
+                            onRevealChange = { opened ->
+                                openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                            }
                         )
                     }
                 }
@@ -474,6 +488,9 @@ private fun RecentTransactionsHeader(
     onSeeAllClick: () -> Unit
 ) {
     val typo = LocalAdaptiveTypography.current
+    val isArabic = strings is ArabicStrings
+    val font = hubDisplayFont(isArabic)
+    val palette = rememberAuraPalette()
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -482,7 +499,8 @@ private fun RecentTransactionsHeader(
     ) {
         Text(
             text = strings.recentTransactions,
-            color = colors.textPrimary,
+            color = palette.textPrimary,
+            fontFamily = font,
             fontSize = typo.title,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -493,14 +511,15 @@ private fun RecentTransactionsHeader(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(CircleShape)
                 .clickable { onSeeAllClick() }
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = strings.seeAll,
-                color = colors.primaryNeon,
+                color = palette.accentViolet,
+                fontFamily = font,
                 fontSize = typo.body,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
@@ -513,13 +532,18 @@ private fun RecentTransactionsHeader(
 fun TransactionRowItem(
     transaction: TransactionEntity,
     currencyCode: String,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    isOpened: Boolean = false,
+    onRevealChange: (Boolean) -> Unit = {}
 ) {
     val colors = LiquidGlassTheme.colors
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
+    val palette = rememberAuraPalette()
+    val font = hubDisplayFont(isArabic)
 
     val isIncome = transaction.type == TransactionType.INCOME
     val amountColor = if (isIncome) colors.adaptiveEmerald else colors.adaptiveRose
@@ -527,38 +551,52 @@ fun TransactionRowItem(
 
     val icon: ImageVector = ExpenseCategories.getIcon(transaction.category)
 
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        backgroundColor = colors.glassCard,
-        shape = RoundedCornerShape(dimens.cornerRadiusMd)
-    ) {
+    val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(dimens.cardPaddingSmall),
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.cardBackground)
+                .border(
+                    width = 0.8.dp,
+                    color = palette.dividerColor,
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .then(
+                    if (onEdit != null) {
+                        Modifier.clickable { onEdit() }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(dimens.iconSizeXl + 4.dp)
-                    .clip(RoundedCornerShape(dimens.cornerRadiusSm))
-                    .background(amountColor.copy(alpha = 0.18f)),
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (isIncome) colors.adaptiveEmerald.copy(alpha = 0.14f)
+                        else palette.pillNeutralBg
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = amountColor,
-                    modifier = Modifier.size(dimens.iconSizeSm)
+                    tint = if (isIncome) colors.adaptiveEmerald else palette.accentViolet,
+                    modifier = Modifier.size(21.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(dimens.spacingMd))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = transaction.title,
-                    color = colors.textPrimary,
+                    color = palette.textPrimary,
+                    fontFamily = font,
                     fontSize = typo.titleSm,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -566,7 +604,8 @@ fun TransactionRowItem(
                 )
                 Text(
                     text = "${strings.categoryName(transaction.category)} • ${isolateLtr(formatDate(transaction.dateMillis, isArabic))}",
-                    color = colors.textMuted,
+                    color = palette.textMuted,
+                    fontFamily = font,
                     fontSize = typo.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -574,7 +613,8 @@ fun TransactionRowItem(
                 if (transaction.note.isNotBlank()) {
                     Text(
                         text = transaction.note,
-                        color = colors.textMuted.copy(alpha = 0.8f),
+                        color = palette.textMuted.copy(alpha = 0.85f),
+                        fontFamily = font,
                         fontSize = typo.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -582,13 +622,14 @@ fun TransactionRowItem(
                 }
             }
 
-            Spacer(modifier = Modifier.width(dimens.spacingSm))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Column(horizontalAlignment = Alignment.End) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
                         text = if (LocalStealthMode.current) "••••••" else "$prefix ${formatDzd(transaction.amount, currencyCode)}",
                         color = amountColor,
+                        fontFamily = font,
                         fontSize = typo.body,
                         fontWeight = FontWeight.Bold,
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -599,7 +640,8 @@ fun TransactionRowItem(
                 if (transaction.isSalaryCredit) {
                     Text(
                         text = if (isArabic) "إيداع راتب" else "Salary Credit",
-                        color = colors.primaryNeon,
+                        color = palette.accentViolet,
+                        fontFamily = font,
                         fontSize = typo.caption,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1
@@ -624,6 +666,7 @@ fun TransactionRowItem(
                         Text(
                             text = strings.paidFromSavingsBadge,
                             color = colors.adaptiveAmber,
+                            fontFamily = font,
                             fontSize = typo.caption,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
@@ -632,20 +675,37 @@ fun TransactionRowItem(
                 }
             }
 
-            Spacer(modifier = Modifier.width(2.dp))
-
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = strings.delete,
-                    tint = colors.textMuted.copy(alpha = 0.6f),
-                    modifier = Modifier.size(dimens.iconSizeSm)
-                )
+            if (onEdit == null) {
+                Spacer(modifier = Modifier.width(2.dp))
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = strings.delete,
+                        tint = colors.textMuted.copy(alpha = 0.6f),
+                        modifier = Modifier.size(dimens.iconSizeSm)
+                    )
+                }
             }
         }
+    }
+
+    if (onEdit != null) {
+        AuraSwipeableActionContainer(
+            itemKey = transaction.id,
+            isOpened = isOpened,
+            onRevealChange = onRevealChange,
+            onEdit = onEdit,
+            onDelete = onDelete,
+            editTag = "tx_edit_${transaction.id}",
+            deleteTag = "tx_delete_${transaction.id}"
+        ) {
+            rowContent()
+        }
+    } else {
+        rowContent()
     }
 }
 

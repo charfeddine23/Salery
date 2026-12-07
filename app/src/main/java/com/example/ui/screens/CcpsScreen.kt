@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -115,6 +117,9 @@ import com.example.data.HubVaultCodec
 import com.example.data.UserSettings
 import com.example.data.VaultAppPresets
 import com.example.ui.components.AppPresetPickerDialog
+import com.example.ui.components.AuraHeroSurfaceCard
+import com.example.ui.components.AuraPillTextField
+import com.example.ui.components.AuraVioletActionButton
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
@@ -125,6 +130,8 @@ import com.example.ui.components.VaultAppBrandBackdrop
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.openAppContactsPermissionSettings
 import com.example.ui.components.adaptivePrimary
+import com.example.ui.components.hubDisplayFont
+import com.example.ui.components.rememberAuraPalette
 import com.example.ui.components.rememberContactPickerFlow
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -272,6 +279,9 @@ fun CcpsScreen(
         android.widget.Toast.makeText(context, "$toastMessage • $suffix", android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    val font = hubDisplayFont(isArabic)
+    val auraPalette = rememberAuraPalette()
+
     val ccpHeader: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -282,8 +292,9 @@ fun CcpsScreen(
                 Text(
                     text = if (isArabic) "الحسابات البريدية • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}"
                     else "CCP Vault • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}",
-                    color = colors.textPrimary,
-                    fontSize = typo.body,
+                    color = auraPalette.textPrimary,
+                    fontFamily = font,
+                    fontSize = typo.bodyLg,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -292,7 +303,8 @@ fun CcpsScreen(
                 Text(
                     text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
                     else "Hold any card to edit or delete from top bar",
-                    color = colors.textMuted,
+                    color = auraPalette.textMuted,
+                    fontFamily = font,
                     fontSize = typo.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -301,11 +313,9 @@ fun CcpsScreen(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            GlassButton(
+            AuraVioletActionButton(
                 text = if (isArabic) "إضافة حساب" else "Add Profile",
                 icon = Icons.Default.Add,
-                containerColor = colors.adaptiveCyan,
-                contentColor = colors.adaptiveCyan.contrastInk(),
                 enabled = accounts.size < HubVaultCodec.MAX_CCP_PROFILES,
                 onClick = {
                     onSelectCcpForActions(null)
@@ -323,19 +333,17 @@ fun CcpsScreen(
         val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
         val ripPercent = (ripRatio * 100).toInt()
         val dirAccent = when {
-            accounts.isEmpty() -> colors.adaptiveCyan
-            ripPercent >= 80 -> colors.adaptiveEmerald
-            ripPercent > 0 -> colors.adaptiveCyan
-            else -> colors.adaptiveAmber
+            accounts.isEmpty() -> Color(0xFFC4B5FD)
+            ripPercent >= 80 -> Color(0xFF6EE7B7)
+            ripPercent > 0 -> Color(0xFF93C5FD)
+            else -> Color(0xFFFDE68A)
         }
 
-        GlassCard(
+        AuraHeroSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            backgroundColor = colors.glassCard,
-            borderColor = dirAccent.copy(alpha = 0.42f),
-            isHero = true
+            contentPadding = PaddingValues(dimens.cardPadding)
         ) {
-            Column(modifier = Modifier.padding(dimens.cardPadding)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -343,8 +351,8 @@ fun CcpsScreen(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(dirAccent.copy(alpha = 0.16f)),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -358,7 +366,8 @@ fun CcpsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isArabic) "دليل الحسابات البريدية التفاعلي" else "Smart CCP Vault & Profiles",
-                            color = colors.textPrimary,
+                            color = Color.White,
+                            fontFamily = font,
                             fontSize = typo.bodyLg,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -372,7 +381,8 @@ fun CcpsScreen(
                                 if (isArabic) "${accounts.size} ملف محفوظ • تغطية الهوية البريدية ${formatPercent(ripPercent, true)}"
                                 else "${accounts.size} saved profiles • Complete RIP coverage ${formatPercent(ripPercent, false)}"
                             },
-                            color = colors.textMuted,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontFamily = font,
                             fontSize = typo.bodyXs
                         )
                     }
@@ -380,13 +390,14 @@ fun CcpsScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(dirAccent.copy(alpha = 0.16f))
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = formatPercent(ripPercent, isArabic),
                                 color = dirAccent,
+                                fontFamily = font,
                                 fontSize = typo.bodySm,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -401,9 +412,9 @@ fun CcpsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(50)),
+                            .clip(CircleShape),
                         color = dirAccent,
-                        trackColor = colors.glassSurface
+                        trackColor = Color.White.copy(alpha = 0.22f)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -412,17 +423,17 @@ fun CcpsScreen(
                     ) {
                         CcpSummaryChip(
                             label = if (isArabic) "مثبتة: $pinnedCount" else "Pinned: $pinnedCount",
-                            color = colors.adaptiveAmber,
+                            color = Color(0xFFFDE68A),
                             modifier = Modifier.weight(1f)
                         )
                         CcpSummaryChip(
                             label = if (isArabic) "جهات اتصال: $linkedCount" else "Contacts: $linkedCount",
-                            color = colors.adaptiveCyan,
+                            color = Color(0xFF93C5FD),
                             modifier = Modifier.weight(1f)
                         )
                         CcpSummaryChip(
                             label = if (isArabic) "هوية بريدية: $withRipCount" else "RIP: $withRipCount",
-                            color = colors.adaptiveEmerald,
+                            color = Color(0xFFA7F3D0),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -433,67 +444,26 @@ fun CcpsScreen(
 
     val ccpSearchAndFilter: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                backgroundColor = colors.glassCard,
-                borderColor = colors.glassBorderSubtle,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = colors.adaptiveCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                text = if (isArabic) "ابحث بالاسم، اللقب، رقم الحساب، الهوية البريدية أو الملاحظة..."
-                                else "Search name, CCP, RIP, or note...",
-                                color = colors.textMuted,
-                                fontSize = typo.bodySm,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = colors.textPrimary,
-                                fontSize = typo.body,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            cursorBrush = SolidColor(colors.adaptiveCyan),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ccp_search_input")
-                        )
-                    }
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { searchQuery = "" },
-                            modifier = Modifier.size(48.dp)
-                        ) {
+            AuraPillTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = if (isArabic) "ابحث بالاسم، اللقب، رقم الحساب، الهوية البريدية أو الملاحظة..."
+                else "Search name, CCP, RIP, or note...",
+                leadingIcon = Icons.Default.Search,
+                trailingContent = if (searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = if (isArabic) "مسح البحث" else "Clear search",
-                                tint = colors.textMuted,
+                                tint = auraPalette.textMuted,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                }
-            }
+                } else null,
+                modifier = Modifier.testTag("ccp_search_input")
+            )
 
             Row(
                 modifier = Modifier

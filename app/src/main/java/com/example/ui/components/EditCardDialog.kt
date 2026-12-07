@@ -126,88 +126,17 @@ fun EditCardDialog(
     val canSave = isNameValid && isCardNumberValid && isExpiryValid && isCvcValid
 
     val effectiveSecure = secureScreenshots || LocalScreenshotProtection.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            securePolicy = if (effectiveSecure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
-    ) {
-        ProvideFullBlurDialogSurface {
-            val colors = LiquidGlassTheme.colors
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
-            ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.adaptiveBlue.copy(alpha = 0.18f).solidOver(colors.dialogBackground))
-                                .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.5f).solidOver(colors.dialogBackground), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CreditCard,
-                                contentDescription = null,
-                                tint = colors.adaptiveCyan,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = strings.editCardTitle,
-                                color = colors.textPrimary,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = strings.editCardSubtitle,
-                                color = colors.textMuted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("close_edit_card_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.cancel,
-                            tint = colors.textSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+    val colors = LiquidGlassTheme.colors
+    val palette = rememberAuraPalette()
+    CompositionLocalProvider(LocalScreenshotProtection provides effectiveSecure) {
+        AuraBottomSheetDialog(
+            onDismiss = onDismiss,
+            title = strings.editCardTitle,
+            subtitle = strings.editCardSubtitle,
+            closeButtonTag = "close_edit_card_button"
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(2.dp))
 
                 // Algerian Banks Selector
                 Text(
@@ -630,21 +559,17 @@ fun EditCardDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassButton(
+                    AuraSecondaryPillButton(
                         text = strings.cancel,
-                        containerColor = colors.textMuted.copy(alpha = 0.25f),
-                        contentColor = colors.textPrimary,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("cancel_edit_card_button"),
                         onClick = onDismiss
                     )
 
-                    GlassButton(
+                    AuraVioletActionButton(
                         text = strings.save,
                         enabled = canSave,
-                        containerColor = colors.primaryNeon,
-                        contentColor = colors.primaryNeon.contrastInk(),
                         modifier = Modifier
                             .weight(1.3f)
                             .testTag("save_edit_card_button"),
@@ -662,8 +587,6 @@ fun EditCardDialog(
                     )
                 }
             }
-        }
-        }
         }
     }
 }
@@ -685,18 +608,19 @@ private fun CardInputBox(
     testTag: String
 ) {
     val colors = LiquidGlassTheme.colors
+    val palette = rememberAuraPalette()
     val borderColor = when {
         isError -> colors.adaptiveRose.copy(alpha = 0.85f)
-        else -> colors.glassBorderSubtle
+        else -> palette.dividerColor
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.glassCard)
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.inputBackground)
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

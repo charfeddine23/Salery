@@ -192,56 +192,14 @@ fun AddDebtDialog(
         datePicker.show()
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+    val colors = LiquidGlassTheme.colors
+    val isDark = colors.isDark
+    AuraBottomSheetDialog(
+        onDismiss = onDismiss,
+        title = if (existingDebt != null) strings.editDebt else strings.addDebt
     ) {
-        ProvideFullBlurDialogSurface {
-            val colors = LiquidGlassTheme.colors
-            val isDark = colors.isDark
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-            GlassCard(
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                shape = RoundedCornerShape(26.dp),
-                backgroundColor = colors.dialogBackground
-            ) {
-            Column(
-                modifier = Modifier
-                    .padding(22.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (existingDebt != null) strings.editDebt else strings.addDebt,
-                        color = colors.textPrimary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.cancel,
-                            tint = colors.textSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Spacer(modifier = Modifier.height(4.dp))
 
                 // Debt Type Toggle
                 Row(
@@ -440,27 +398,13 @@ fun AddDebtDialog(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    OutlinedTextField(
+                    AuraPillTextField(
                         value = amountText,
                         onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = {
-                            Text(
-                                if (isArabic) "مبلغ الدين المضاف (${strings.currencyCode})"
-                                else "Added Amount (${strings.currencyCode})"
-                            )
-                        },
+                        label = if (isArabic) "مبلغ الدين المضاف (${strings.currencyCode})"
+                        else "Added Amount (${strings.currencyCode})",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary,
-                            focusedBorderColor = accentColor,
-                            unfocusedBorderColor = colors.glassBorderSubtle,
-                            focusedLabelColor = accentColor,
-                            unfocusedLabelColor = colors.textSecondary
-                        ),
                         singleLine = true
                     )
 
@@ -485,25 +429,12 @@ fun AddDebtDialog(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    OutlinedTextField(
+                    AuraPillTextField(
                         value = noteText,
                         onValueChange = { noteText = it },
-                        label = {
-                            Text(
-                                if (isArabic) "ملاحظة الإضافة (اختياري)"
-                                else "Addition note (optional)"
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary,
-                            focusedBorderColor = accentColor,
-                            unfocusedBorderColor = colors.glassBorderSubtle,
-                            focusedLabelColor = accentColor,
-                            unfocusedLabelColor = colors.textSecondary
-                        ),
+                        label = if (isArabic) "ملاحظة الإضافة (اختياري)"
+                        else "Addition note (optional)",
+                        singleLine = false,
                         maxLines = 2
                     )
 
@@ -564,14 +495,14 @@ fun AddDebtDialog(
 
                     Spacer(modifier = Modifier.height(22.dp))
 
-                    GlassButton(
+                    AuraVioletActionButton(
                         text = if (addedAmt > 0.0) {
                             if (isArabic) "إضافة ${isolateLtr(formatDzd(addedAmt, strings.currencyCode))}"
                             else "Add ${formatDzd(addedAmt, strings.currencyCode)}"
                         } else strings.save,
                         icon = Icons.Default.Add,
                         enabled = addedAmt > 0.0,
-                        containerColor = accentColor,
+                        accentOverride = accentColor,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             onAddToExistingDebt(
@@ -585,11 +516,11 @@ fun AddDebtDialog(
                     )
                 } else {
                 // Title / Person with Contacts Picker Icon
-                OutlinedTextField(
+                AuraPillTextField(
                     value = personNameText,
                     onValueChange = { personNameText = it },
-                    label = { Text(strings.titleOrPerson) },
-                    trailingIcon = {
+                    label = strings.titleOrPerson,
+                    trailingContent = {
                         IconButton(
                             onClick = { contactPicker.openPicker() },
                             modifier = Modifier
@@ -603,16 +534,6 @@ fun AddDebtDialog(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
                     singleLine = true
                 )
 
@@ -653,70 +574,52 @@ fun AddDebtDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Total Debt Amount (DZD) - No duplicated currency in label!
-                OutlinedTextField(
+                AuraPillTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text(strings.amount) },
+                    label = strings.amount,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
                     singleLine = true
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Paid Amount Field ("المبلغ المدفوع")
-                OutlinedTextField(
+                AuraPillTextField(
                     value = paidAmountText,
                     onValueChange = { paidAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text(strings.paidAmount) },
-                    placeholder = { Text("0") },
-                    supportingText = {
-                        val total = amountText.toDoubleOrNull() ?: 0.0
-                        val paid = paidAmountText.toDoubleOrNull() ?: 0.0
-                        val rem = (total - paid).coerceAtLeast(0.0)
-                        val pct = if (total > 0) ((paid / total) * 100).toInt().coerceIn(0, 100) else 0
-                        val pctStr = if (isArabic) "$pct٪" else "$pct%"
-                        if (paid > 0) {
-                            Text(
-                                text = "${strings.remainingBalance}: ${isolateLtr(formatDzd(rem, strings.currencyCode))} ($pctStr ${strings.paidOutOf} ${isolateLtr(formatDzd(total, strings.currencyCode))})",
-                                color = if (rem <= 0.001) DebtColors.settled(isDark)
-                                else if (selectedType == DebtType.OWED_BY_ME) DebtColors.payable(isDark)
-                                else DebtColors.receivable(isDark),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            Text(
-                                text = strings.initialPaidAmountHelp,
-                                color = colors.textMuted,
-                                fontSize = 10.sp
-                            )
-                        }
-                    },
+                    label = strings.paidAmount,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = DebtColors.settled(isDark),
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = DebtColors.settled(isDark),
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
                     singleLine = true
                 )
+                Spacer(modifier = Modifier.height(5.dp))
+                run {
+                    val total = amountText.toDoubleOrNull() ?: 0.0
+                    val paid = paidAmountText.toDoubleOrNull() ?: 0.0
+                    val rem = (total - paid).coerceAtLeast(0.0)
+                    val pct = if (total > 0) ((paid / total) * 100).toInt().coerceIn(0, 100) else 0
+                    val pctStr = if (isArabic) "$pct٪" else "$pct%"
+                    if (paid > 0) {
+                        Text(
+                            text = "${strings.remainingBalance}: ${isolateLtr(formatDzd(rem, strings.currencyCode))} ($pctStr ${strings.paidOutOf} ${isolateLtr(formatDzd(total, strings.currencyCode))})",
+                            color = if (rem <= 0.001) DebtColors.settled(isDark)
+                            else if (selectedType == DebtType.OWED_BY_ME) DebtColors.payable(isDark)
+                            else DebtColors.receivable(isDark),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                    } else {
+                        Text(
+                            text = strings.initialPaidAmountHelp,
+                            color = colors.textMuted,
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -856,22 +759,12 @@ fun AddDebtDialog(
                     }
                 } else {
                     // Recurring Installments: Monthly Amount & Custom Day of Month
-                    OutlinedTextField(
+                    AuraPillTextField(
                         value = installmentAmountText,
                         onValueChange = { installmentAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text(strings.monthlyInstallmentAmount) },
+                        label = strings.monthlyInstallmentAmount,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary,
-                            focusedBorderColor = DebtColors.autoPay(isDark),
-                            unfocusedBorderColor = colors.glassBorderSubtle,
-                            focusedLabelColor = DebtColors.autoPay(isDark),
-                            unfocusedLabelColor = colors.textSecondary
-                        ),
                         singleLine = true
                     )
 
@@ -988,20 +881,11 @@ fun AddDebtDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Note
-                OutlinedTextField(
+                AuraPillTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text(strings.note) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                        focusedBorderColor = colors.primaryNeon,
-                        unfocusedBorderColor = colors.glassBorderSubtle,
-                        focusedLabelColor = colors.primaryNeon,
-                        unfocusedLabelColor = colors.textSecondary
-                    ),
+                    label = strings.note,
+                    singleLine = false,
                     maxLines = 2
                 )
 
@@ -1014,10 +898,10 @@ fun AddDebtDialog(
                         (!isRecurringInstallment || installmentAmount > 0.0) &&
                         (paidAmount <= totalAmount)
 
-                GlassButton(
+                AuraVioletActionButton(
                     text = strings.save,
                     enabled = isValid,
-                    containerColor = if (selectedType == DebtType.OWED_BY_ME) DebtColors.payable(isDark) else DebtColors.receivable(isDark),
+                    accentOverride = if (selectedType == DebtType.OWED_BY_ME) DebtColors.payable(isDark) else DebtColors.receivable(isDark),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         onSave(
@@ -1035,10 +919,7 @@ fun AddDebtDialog(
                         onDismiss()
                     }
                 )
-                }
             }
-        }
-        }
         }
     }
 }

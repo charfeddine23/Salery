@@ -161,6 +161,8 @@ import com.example.ui.components.McaChampagneGold
 import com.example.ui.components.McaClubCalligraphyMark
 import com.example.ui.components.McaShieldCrest
 import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.StackedAuraHeroCardDeck
+import com.example.ui.components.StackedCardDisplayModel
 import com.example.ui.components.SwipeableHubTransactionRow
 import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.drawMcaFanCardBackground
@@ -393,17 +395,23 @@ fun CardsHubScreen(
         outerContentPadding.calculateBottomPadding() > 0.dp
     val effectiveOuterPadding = if (hasExplicitOuterPadding) outerContentPadding else localOuterPadding
 
-    // Collapsible hero height state
-    val expandedHeroDp = 426.dp
-    val collapsedHeroDp = 166.dp
-    val maxCollapsePx = with(density) { (expandedHeroDp - collapsedHeroDp).toPx() }
+    // Measure top bar + balance block height dynamically so the stacked deck & curved sheet never clip on any screen
+    var measuredHeaderTopPx by remember { mutableStateOf(0) }
+    val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
+        with(density) { measuredHeaderTopPx.toDp() }
+    } else {
+        228.dp
+    }
+    val deckTopOffsetDp = expandedHeaderTopDp + 12.dp
+    val expandedSheetTopDp = deckTopOffsetDp + 64.dp
+    val collapsedSheetTopDp = 152.dp
+    val maxCollapsePx = with(density) { (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
     val collapseAnim = remember { Animatable(0f) }
 
     val nestedScrollConnection = remember(maxCollapsePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
-                // Collapsing hero on scroll up (dy < 0)
                 if (dy < 0f && collapseAnim.value < maxCollapsePx) {
                     val consumed = (-dy).coerceAtMost(maxCollapsePx - collapseAnim.value)
                     scope.launch { collapseAnim.snapTo(collapseAnim.value + consumed) }
@@ -418,7 +426,6 @@ fun CardsHubScreen(
                 source: NestedScrollSource
             ): Offset {
                 val dy = available.y
-                // Expanding hero when scrolling down at top of list
                 if (dy > 0f && collapseAnim.value > 0f) {
                     val expand = dy.coerceAtMost(collapseAnim.value)
                     scope.launch { collapseAnim.snapTo(collapseAnim.value - expand) }
@@ -441,7 +448,7 @@ fun CardsHubScreen(
     }
 
     val collapseFraction = (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f)
-    val currentHeroDp = expandedHeroDp - with(density) { collapseAnim.value.toDp() }
+    val currentSheetTopDp = expandedSheetTopDp - with(density) { collapseAnim.value.toDp() }
 
     val activeSlot = orderedSlots.getOrElse(pagerState.currentPage) { CardHubSlot.CLASSIC }
     val bankSpec = remember(userSettings.classicCardBankStyle) {
@@ -504,23 +511,102 @@ fun CardsHubScreen(
         }
     }
 
+    val editSlotAction: (CardHubSlot) -> Unit = { slot ->
+        when (slot) {
+            CardHubSlot.CLASSIC -> openCardEditorWithStepUp { showEditClassicCardDialog = true }
+            CardHubSlot.VISA -> openCardEditorWithStepUp { showEditVisaCardDialog = true }
+            CardHubSlot.THIRD -> {
+                if (userSettings.thirdCardEnabled) {
+                    openCardEditorWithStepUp { showEditThirdCardDialog = true }
+                } else {
+                    showEditThirdCardDialog = true
+                }
+            }
+        }
+    }
+
+    fun stackedModelForSlot(slot: CardHubSlot): StackedCardDisplayModel {
+        fun last4(raw: String, fallback: String): String {
+            val d = raw.filter { it.isDigit() }
+            return if (d.length >= 4) d.takeLast(4) else fallback
+        }
+        fun fmtExp(raw: String, fallback: String): String {
+            val clean = raw.ifBlank { fallback }
+            return clean.replace("/", " / ")
+        }
+        return when (slot) {
+            CardHubSlot.CLASSIC -> StackedCardDisplayModel(
+                last4Display = last4(userSettings.classicCardNumber, "9842"),
+                expiryDisplay = fmtExp(userSettings.classicCardExpiry, "11/29"),
+                brandLabel = if (bankSpec.id == "EDAHABIA") "EDAHABIA" else bankSpec.shortCode,
+                testTag = "classic_blue_card"
+            )
+            CardHubSlot.VISA -> {
+                val p = userSettings.visaCardProvider.uppercase()
+                val label = when (p) {
+                    "REDOTPAY" -> "RedotPay"
+                    "BYBIT" -> "BYBIT"
+                    "BINANCE" -> "BINANCE"
+                    else -> "VISA"
+                }
+                StackedCardDisplayModel(
+                    last4Display = last4(userSettings.visaCardNumber, "3120"),
+                    expiryDisplay = fmtExp(userSettings.visaCardExpiry, "08/28"),
+                    brandLabel = label,
+                    testTag = "visa_hub_card"
+                )
+            }
+            CardHubSlot.THIRD -> {
+                if (!userSettings.thirdCardEnabled) {
+                    StackedCardDisplayModel(
+                        last4Display = "0000",
+                        expiryDisplay = "00 / 00",
+                        brandLabel = "VISA",
+                        testTag = "add_third_card_button",
+                        isAddSlot = true
+                    )
+                } else {
+                    val p = userSettings.thirdCardProvider.uppercase()
+                    val label = when (p) {
+                        "REDOTPAY" -> "RedotPay"
+                        "BYBIT" -> "BYBIT"
+                        "BINANCE" -> "BINANCE"
+                        else -> "VISA"
+                    }
+                    StackedCardDisplayModel(
+                        last4Display = last4(userSettings.thirdCardNumber, "8890"),
+                        expiryDisplay = fmtExp(userSettings.thirdCardExpiry, "08/28"),
+                        brandLabel = label,
+                        testTag = "third_hub_card"
+                    )
+                }
+            }
+        }
+    }
+
+    val cardAlpha = (1f - collapseFraction * 1.9f).coerceIn(0f, 1f)
+    val peekAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(palette.heroTop, palette.heroMid, palette.heroBottom)
+                    0.0f to palette.heroTop,
+                    0.26f to palette.heroMid,
+                    0.56f to palette.heroBottom,
+                    1.0f to palette.heroBottom
                 )
             )
             .nestedScroll(nestedScrollConnection)
     ) {
-        // 1. Royal Indigo Collapsible Hero Header
+        // 1. Midnight-to-Royal-Indigo Header (Top Bar + Centered Balance + Delta Pill)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(currentHeroDp)
                 .statusBarsPadding()
-                .padding(bottom = 12.dp),
+                .onSizeChanged { measuredHeaderTopPx = it.height }
+                .padding(bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             CardHubHeroTopBar(
@@ -541,6 +627,8 @@ fun CardsHubScreen(
                 }
             )
 
+            Spacer(modifier = Modifier.height(6.dp))
+
             AnimatedHeroBalanceDisplay(
                 balance = summary.totalBalance,
                 currencyCode = strings.currencyCode,
@@ -549,151 +637,34 @@ fun CardsHubScreen(
                 collapseFraction = collapseFraction,
                 onToggleStealth = onToggleStealth
             )
+        }
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Crossfade between Full Card Pager (Expanded) and Peeking Card Strip (Collapsed)
-            val cardAlpha = (1f - collapseFraction * 1.9f).coerceIn(0f, 1f)
-            val peekAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
-
+        // Compact Peeking Card Strip shown only when scrolled/collapsed
+        if (peekAlpha > 0.02f) {
             Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.BottomCenter
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(112.dp))
+                    .zIndex(1f)
+                    .graphicsLayer { alpha = peekAlpha },
+                contentAlignment = Alignment.TopCenter
             ) {
-                if (cardAlpha > 0.02f) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                alpha = cardAlpha
-                                val s = 1f - collapseFraction * 0.08f
-                                scaleX = s
-                                scaleY = s
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (isCloudSyncPending) {
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                CloudCardShimmerPlaceholder(isDark = true, index = 0)
-                            }
-                        } else {
-                            HorizontalPager(
-                                state = pagerState,
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                pageSpacing = 12.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { page ->
-                                val slot = orderedSlots[page]
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 540.dp)
-                                ) {
-                                    when (slot) {
-                                        CardHubSlot.CLASSIC -> {
-                                            EdahabiaCardRealistic(
-                                                summary = summary,
-                                                userSettings = userSettings,
-                                                bankSpec = bankSpec,
-                                                isArabic = isArabic,
-                                                isDark = isDark,
-                                                onClick = onOpenDashboard,
-                                                onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
-                                            )
-                                        }
-                                        CardHubSlot.VISA -> {
-                                            val visaProvider = userSettings.visaCardProvider.uppercase()
-                                            VisaCardRealistic(
-                                                provider = visaProvider,
-                                                holderName = userSettings.visaCardHolderName,
-                                                cardNumber = userSettings.visaCardNumber,
-                                                expiry = userSettings.visaCardExpiry,
-                                                cvc = userSettings.visaCardCvc,
-                                                cardTestTag = "visa_hub_card",
-                                                binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                                                binanceHoldingsCount = binanceHoldingsCount,
-                                                isArabic = isArabic,
-                                                isDark = isDark,
-                                                onClick = {
-                                                    if (visaProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-                                                },
-                                                onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
-                                            )
-                                        }
-                                        CardHubSlot.THIRD -> {
-                                            if (userSettings.thirdCardEnabled) {
-                                                val thirdProvider = userSettings.thirdCardProvider.uppercase()
-                                                VisaCardRealistic(
-                                                    provider = thirdProvider,
-                                                    holderName = userSettings.thirdCardHolderName,
-                                                    cardNumber = userSettings.thirdCardNumber,
-                                                    expiry = userSettings.thirdCardExpiry,
-                                                    cvc = userSettings.thirdCardCvc,
-                                                    cardTestTag = "third_hub_card",
-                                                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                                                    binanceHoldingsCount = binanceHoldingsCount,
-                                                    isArabic = isArabic,
-                                                    isDark = isDark,
-                                                    onClick = {
-                                                        if (thirdProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-                                                    },
-                                                    onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
-                                                )
-                                            } else {
-                                                AddThirdCardSlotCard(
-                                                    isArabic = isArabic,
-                                                    onClick = { showEditThirdCardDialog = true }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // Clean Pager Dots
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                orderedSlots.forEachIndexed { idx, _ ->
-                                    val selected = pagerState.currentPage == idx
-                                    Box(
-                                        modifier = Modifier
-                                            .height(6.dp)
-                                            .width(if (selected) 18.dp else 6.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (selected) Color.White else Color.White.copy(alpha = 0.34f)
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (peekAlpha > 0.02f) {
-                    CompactPeekingCardStrip(
-                        cardLabel = activePeekSpec.first,
-                        maskedDigits = activePeekSpec.second,
-                        gradientColors = activePeekSpec.third,
-                        isArabic = isArabic,
-                        onClick = { openSlotAction(activeSlot) },
-                        modifier = Modifier
-                            .graphicsLayer { alpha = peekAlpha }
-                            .offset(y = 12.dp)
-                    )
-                }
+                CompactPeekingCardStrip(
+                    cardLabel = activePeekSpec.first,
+                    maskedDigits = activePeekSpec.second,
+                    gradientColors = activePeekSpec.third,
+                    isArabic = isArabic,
+                    onClick = { openSlotAction(activeSlot) }
+                )
             }
         }
 
-        // 2. Rounded White / Dark-Obsidian Sheet Body below the Hero
+        // 2. Curved White / Dark-Obsidian Content Sheet
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = (currentHeroDp - 16.dp).coerceAtLeast(130.dp)),
+                .padding(top = currentSheetTopDp)
+                .zIndex(1f),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = palette.sheetBg,
             shadowElevation = 20.dp
@@ -702,6 +673,7 @@ fun CardsHubScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
+                val sheetTopContentPaddingDp = (66f - 48f * collapseFraction).coerceAtLeast(18f).dp
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -710,7 +682,7 @@ fun CardsHubScreen(
                     contentPadding = PaddingValues(
                         start = 18.dp,
                         end = 18.dp,
-                        top = 18.dp,
+                        top = sheetTopContentPaddingDp,
                         bottom = effectiveOuterPadding.calculateBottomPadding() + 96.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -723,7 +695,7 @@ fun CardsHubScreen(
                             onSwitchCardsClick = { showManageCardsDialog = true },
                             onWithdrawClick = onQuickWithdraw
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
 
                     item(key = "hub_recent_tx_header") {
@@ -738,15 +710,15 @@ fun CardsHubScreen(
                                 text = if (isArabic) "أحدث المعاملات" else "Recent Transactions",
                                 color = palette.textPrimary,
                                 fontFamily = font,
-                                fontSize = 17.sp,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (isArabic) "عرض الكل" else "View All",
-                                color = palette.linkViolet,
+                                color = palette.viewAllLink,
                                 fontFamily = font,
                                 fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable(onClick = onOpenDashboard)
@@ -787,6 +759,38 @@ fun CardsHubScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // 3. 3-Layer Stacked Frosted Card Deck overlapping cleanly onto the curved sheet border
+        if (cardAlpha > 0.02f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.45f)))
+                    .zIndex(2f)
+                    .graphicsLayer {
+                        alpha = cardAlpha
+                        val s = 1f - collapseFraction * 0.08f
+                        scaleX = s
+                        scaleY = s
+                    },
+                contentAlignment = Alignment.TopCenter
+            ) {
+                if (isCloudSyncPending) {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        CloudCardShimmerPlaceholder(isDark = true, index = 0)
+                    }
+                } else {
+                    StackedAuraHeroCardDeck(
+                        pagerState = pagerState,
+                        pageCount = orderedSlots.size,
+                        isArabic = isArabic,
+                        cardModelForPage = { page -> stackedModelForSlot(orderedSlots[page]) },
+                        onCardClick = { page -> openSlotAction(orderedSlots[page]) },
+                        onCardLongPress = { page -> editSlotAction(orderedSlots[page]) }
+                    )
                 }
             }
         }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -24,19 +25,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,11 +55,12 @@ import com.example.data.ExpenseCategories
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.ui.components.AddTransactionDialog
-import com.example.ui.components.GlassButton
-import com.example.ui.components.GlassCard
+import com.example.ui.components.AuraHeroSurfaceCard
+import com.example.ui.components.AuraPillTextField
 import com.example.ui.components.GlassPill
 import com.example.ui.components.LiquidEmptyStateCard
 import com.example.ui.components.edgeFadeVerticalContentPadding
+import com.example.ui.components.hubDisplayFont
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -73,7 +73,6 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.contrastInk
-import com.example.ui.theme.neumorphicDepth
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,6 +99,7 @@ fun ExpenseScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
+    var openedSwipeTxId by remember { mutableStateOf<Long?>(null) }
 
     val expenseList = transactions.filter { it.type == TransactionType.EXPENSE }
     val totalExpense = expenseList.sumOf { it.amount }
@@ -224,7 +224,12 @@ fun ExpenseScreen(
                             TransactionRowItem(
                                 transaction = item,
                                 currencyCode = strings.currencyCode,
-                                onDelete = { onDeleteTransaction(item) }
+                                onDelete = { onDeleteTransaction(item) },
+                                onEdit = { editingTransaction = item },
+                                isOpened = openedSwipeTxId == item.id,
+                                onRevealChange = { opened ->
+                                    openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                                }
                             )
                         }
                     }
@@ -308,7 +313,12 @@ fun ExpenseScreen(
                         TransactionRowItem(
                             transaction = item,
                             currencyCode = strings.currencyCode,
-                            onDelete = { onDeleteTransaction(item) }
+                            onDelete = { onDeleteTransaction(item) },
+                            onEdit = { editingTransaction = item },
+                            isOpened = openedSwipeTxId == item.id,
+                            onRevealChange = { opened ->
+                                openedSwipeTxId = if (opened) item.id else if (openedSwipeTxId == item.id) null else openedSwipeTxId
+                            }
                         )
                     }
                 }
@@ -345,25 +355,47 @@ private fun TotalExpenseHeroCard(
     onAddExpenseClick: () -> Unit,
     onToggleAutoAddTaxes: (Boolean) -> Unit
 ) {
-    val colors = LiquidGlassTheme.colors
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
 
-    GlassCard(
+    AuraHeroSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        backgroundColor = colors.glassCard,
-        shape = RoundedCornerShape(dimens.cornerRadiusLg),
-        isHero = true
+        contentPadding = PaddingValues(dimens.cardPadding)
     ) {
-        Column(modifier = Modifier.padding(dimens.cardPadding)) {
-            Text(
-                text = strings.monthlyExpense,
-                color = colors.textSecondary,
-                fontSize = typo.body,
-                fontWeight = FontWeight.Medium
-            )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.monthlyExpense,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontFamily = font,
+                    fontSize = typo.body,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFFF43F5E).copy(alpha = 0.24f))
+                        .border(0.8.dp, Color(0xFFFCA5A5).copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isArabic) "- مصاريف" else "− Outflow",
+                        color = Color(0xFFFECACA),
+                        fontFamily = font,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(dimens.spacingXs))
             Text(
-                text = isolateLtr(formatDzd(totalExpense, strings.currencyCode)),
-                color = colors.adaptiveRose,
+                text = isolateLtr(formatDzd(totalExpense, strings.currencyCode, isStealth)),
+                color = Color.White,
+                fontFamily = font,
                 fontSize = typo.display,
                 fontWeight = FontWeight.ExtraBold,
                 style = TextStyle(fontFeatureSettings = "tnum"),
@@ -377,14 +409,42 @@ private fun TotalExpenseHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(dimens.spacingSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassButton(
-                    text = strings.addExpense,
-                    icon = Icons.Default.Add,
-                    containerColor = colors.adaptiveRose,
-                    contentColor = colors.adaptiveRose.contrastInk(),
-                    modifier = Modifier.weight(0.95f),
-                    onClick = onAddExpenseClick
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(0.95f)
+                        .defaultMinSize(minHeight = dimens.buttonHeight)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = Color(0xFF471BE0)),
+                            onClick = onAddExpenseClick
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = Color(0xFFE11D48),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.addExpense,
+                            color = Color(0xFF11131D),
+                            fontFamily = font,
+                            fontSize = typo.bodySm,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
 
                 AutoAddTaxesActionButton(
                     enabled = autoAddTaxesEnabled,
@@ -397,7 +457,7 @@ private fun TotalExpenseHeroCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -406,7 +466,7 @@ private fun TotalExpenseHeroCard(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (autoAddTaxesEnabled) colors.adaptiveEmerald else colors.textMuted.copy(alpha = 0.5f))
+                        .background(if (autoAddTaxesEnabled) Color(0xFF6EE7B7) else Color.White.copy(alpha = 0.45f))
                 )
                 Text(
                     text = when {
@@ -426,7 +486,8 @@ private fun TotalExpenseHeroCard(
                             else "Auto Add Taxes OFF • Past taxes won't be added"
                         }
                     },
-                    color = if (autoAddTaxesEnabled) colors.textSecondary else colors.textMuted,
+                    color = if (autoAddTaxesEnabled) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.65f),
+                    fontFamily = font,
                     fontSize = typo.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -447,67 +508,39 @@ private fun AutoAddTaxesActionButton(
     modifier: Modifier = Modifier
 ) {
     val colors = LiquidGlassTheme.colors
-    val shape = RoundedCornerShape(16.dp)
-    val accent = colors.adaptiveAmber
+    val font = hubDisplayFont(isArabic)
+    val shape = CircleShape
+    val accent = Color(0xFFFDE68A)
     val bgBrush = if (enabled) {
-        if (colors.isDark) {
-            Brush.horizontalGradient(
-                listOf(
-                    accent.copy(alpha = 0.24f),
-                    colors.adaptiveEmerald.copy(alpha = 0.14f)
-                )
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFFF59E0B).copy(alpha = 0.28f),
+                Color(0xFF10B981).copy(alpha = 0.22f)
             )
-        } else {
-            Brush.horizontalGradient(
-                listOf(
-                    accent.copy(alpha = 0.20f),
-                    colors.adaptiveEmerald.copy(alpha = 0.11f)
-                )
-            )
-        }
+        )
     } else {
         Brush.horizontalGradient(
             listOf(
-                colors.glassSurface,
-                colors.glassSurface.copy(alpha = 0.85f)
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.12f)
             )
         )
     }
-    val textColor = when {
-        enabled && colors.isDark -> Color(0xFFFDE68A)
-        enabled -> Color(0xFF92400E)
-        else -> colors.textSecondary
-    }
     val borderColor = if (enabled) {
-        accent.copy(alpha = 0.65f)
+        accent.copy(alpha = 0.72f)
     } else {
-        colors.glassBorderSubtle
+        Color.White.copy(alpha = 0.28f)
     }
 
-    val depthModifier = if (colors.isNeumorphic) {
-        modifier
-            .defaultMinSize(minHeight = dimens.buttonHeight)
-            .neumorphicDepth(
-                cornerRadius = 16.dp,
-                elevation = if (enabled) 3.dp else 2.dp,
-                isDark = colors.isDark,
-                backgroundColor = colors.glassSurface
-            )
-            .clip(shape)
-            .border(BorderStroke(1.dp, borderColor), shape)
-    } else {
-        modifier
+    Box(
+        modifier = modifier
             .defaultMinSize(minHeight = dimens.buttonHeight)
             .clip(shape)
             .background(bgBrush, shape)
             .border(BorderStroke(1.dp, borderColor), shape)
-    }
-
-    Box(
-        modifier = depthModifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = if (enabled) accent else colors.textSecondary),
+                indication = ripple(color = Color.White),
                 onClick = onClick
             )
             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -521,13 +554,14 @@ private fun AutoAddTaxesActionButton(
             Icon(
                 imageVector = Icons.Default.AutoFixHigh,
                 contentDescription = if (isArabic) "تبديل إضافة الضرائب تلقائياً" else "Toggle Auto Add Taxes",
-                tint = if (enabled) accent else colors.textMuted,
+                tint = if (enabled) accent else Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = if (isArabic) "ضرائب تلقائية" else "Auto Taxes",
-                color = textColor,
+                color = if (enabled) Color(0xFFFEF3C7) else Color.White,
+                fontFamily = font,
                 fontSize = typo.bodySm,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -537,10 +571,10 @@ private fun AutoAddTaxesActionButton(
             Spacer(modifier = Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .background(
                         if (enabled) colors.adaptiveEmerald
-                        else colors.textMuted.copy(alpha = 0.22f)
+                        else Color.White.copy(alpha = 0.20f)
                     )
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
@@ -555,7 +589,8 @@ private fun AutoAddTaxesActionButton(
                     } else {
                         if (isArabic) "معطّل" else "OFF"
                     },
-                    color = if (enabled) colors.adaptiveEmerald.contrastInk() else colors.textMuted,
+                    color = if (enabled) colors.adaptiveEmerald.contrastInk() else Color.White,
+                    fontFamily = font,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
@@ -573,28 +608,21 @@ private fun ExpenseSearchBar(
     dimens: com.example.ui.theme.AdaptiveDimens,
     typo: com.example.ui.theme.AdaptiveTypography
 ) {
-    val colors = LiquidGlassTheme.colors
-
-    OutlinedTextField(
+    AuraPillTextField(
         value = searchQuery,
         onValueChange = onSearchChange,
-        placeholder = { Text(strings.searchPlaceholder, color = colors.textMuted, fontSize = typo.body) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(dimens.iconSizeSm)
-            )
-        },
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(dimens.cornerRadiusMd),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.textPrimary,
-            unfocusedTextColor = colors.textPrimary,
-            focusedBorderColor = colors.primaryNeon,
-            unfocusedBorderColor = colors.glassBorderSubtle
-        ),
-        singleLine = true
+        label = strings.searchPlaceholder,
+        leadingIcon = Icons.Default.Search,
+        trailingContent = if (searchQuery.isNotEmpty()) {
+            {
+                IconButton(onClick = { onSearchChange("") }) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = strings.cancel,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else null
     )
 }
