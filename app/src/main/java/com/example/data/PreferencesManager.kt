@@ -39,12 +39,14 @@ data class UserSettings(
     val visaCardNumber: String = "",
     val visaCardExpiry: String = "08/28",
     val visaCardCvc: String = "",
+    val visaCardBalance: Double = 0.0,
     val thirdCardEnabled: Boolean = false,
     val thirdCardProvider: String = "BINANCE", // "DEFAULT", "REDOTPAY", "BYBIT", "BINANCE"
     val thirdCardHolderName: String = "CARDHOLDER",
     val thirdCardNumber: String = "",
     val thirdCardExpiry: String = "08/28",
     val thirdCardCvc: String = "",
+    val thirdCardBalance: Double = 0.0,
     val binanceHoldingsJson: String = "[]",
     val binancePricesJson: String = "[]",
     val binanceLastPriceSyncMillis: Long = 0L,
@@ -656,12 +658,14 @@ class PreferencesManager(context: Context) {
             visaCardNumber = safeDecryptedString(all, "visa_card_number", "", failedEncrypted, decryptSecrets),
             visaCardExpiry = safeString(all, "visa_card_expiry", "08/28"),
             visaCardCvc = safeDecryptedString(all, "visa_card_cvc", "", failedEncrypted, decryptSecrets),
+            visaCardBalance = safeDouble(all, "visa_card_balance", 0.0).coerceAtLeast(0.0),
             thirdCardEnabled = safeBoolean(all, "third_card_enabled", false),
             thirdCardProvider = safeString(all, "third_card_provider", "BINANCE"),
             thirdCardHolderName = safeString(all, "third_card_holder", "CARDHOLDER"),
             thirdCardNumber = safeDecryptedString(all, "third_card_number", "", failedEncrypted, decryptSecrets),
             thirdCardExpiry = safeString(all, "third_card_expiry", "08/28"),
             thirdCardCvc = safeDecryptedString(all, "third_card_cvc", "", failedEncrypted, decryptSecrets),
+            thirdCardBalance = safeDouble(all, "third_card_balance", 0.0).coerceAtLeast(0.0),
             binanceHoldingsJson = safeString(all, "binance_holdings_json", "[]"),
             binancePricesJson = safeString(all, "binance_prices_json", "[]"),
             binanceLastPriceSyncMillis = safeLong(all, "binance_last_price_sync_millis", 0L),
@@ -862,6 +866,7 @@ class PreferencesManager(context: Context) {
                     "visa_card_cvc",
                     encodeSensitiveOrPreserve("visa_card_cvc", finalUpdated.visaCardCvc, "", preserved)
                 )
+                .putString("visa_card_balance", finalUpdated.visaCardBalance.toString())
                 .putBoolean("third_card_enabled", finalUpdated.thirdCardEnabled)
                 .putString("third_card_provider", finalUpdated.thirdCardProvider)
                 .putString("third_card_holder", finalUpdated.thirdCardHolderName)
@@ -874,6 +879,7 @@ class PreferencesManager(context: Context) {
                     "third_card_cvc",
                     encodeSensitiveOrPreserve("third_card_cvc", finalUpdated.thirdCardCvc, "", preserved)
                 )
+                .putString("third_card_balance", finalUpdated.thirdCardBalance.toString())
                 .putString("binance_holdings_json", finalUpdated.binanceHoldingsJson)
                 .putString("binance_prices_json", finalUpdated.binancePricesJson)
                 .putLong("binance_last_price_sync_millis", finalUpdated.binanceLastPriceSyncMillis)

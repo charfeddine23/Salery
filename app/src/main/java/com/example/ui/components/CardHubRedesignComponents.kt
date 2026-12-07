@@ -360,7 +360,10 @@ internal fun AnimatedHeroBalanceDisplay(
     isArabic: Boolean,
     collapseFraction: Float,
     onToggleStealth: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    balanceLabel: String? = null,
+    secondaryStatusText: String? = null,
+    onSecondaryStatusClick: (() -> Unit)? = null
 ) {
     val font = hubDisplayFont(isArabic)
     val isStealth = LocalStealthMode.current
@@ -393,6 +396,7 @@ internal fun AnimatedHeroBalanceDisplay(
     }
     val targetFontSp = (baseBalanceSp - collapseFraction * 20f).coerceAtLeast(24f)
     val textMeasurer = rememberTextMeasurer()
+    val resolvedLabel = balanceLabel?.takeIf { it.isNotBlank() } ?: if (isArabic) "الرصيد" else "Balance"
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -407,13 +411,21 @@ internal fun AnimatedHeroBalanceDisplay(
                 .padding(horizontal = 10.dp, vertical = 2.dp)
                 .testTag("cards_hub_balance_stealth")
         ) {
-            Text(
-                text = if (isArabic) "الرصيد" else "Balance",
-                color = Color.White.copy(alpha = 0.72f),
-                fontFamily = font,
-                fontSize = (14f - collapseFraction * 1.5f).sp,
-                fontWeight = FontWeight.Medium
-            )
+            AnimatedContent(
+                targetState = resolvedLabel,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+                label = "hub_hero_balance_label"
+            ) { labelText ->
+                Text(
+                    text = labelText,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontFamily = font,
+                    fontSize = (14f - collapseFraction * 1.5f).sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Icon(
                 imageVector = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                 contentDescription = if (isArabic) "إخفاء أو إظهار الرصيد" else "Toggle balance visibility",
@@ -560,6 +572,46 @@ internal fun AnimatedHeroBalanceDisplay(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1
+                )
+            }
+        } else if (expandedAlpha > 0.04f && !secondaryStatusText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height((10f * expandedAlpha).dp))
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { alpha = expandedAlpha }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.11f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .then(
+                        if (onSecondaryStatusClick != null) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(bounded = true, color = Color.White),
+                                onClick = onSecondaryStatusClick
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .testTag("cards_hub_balance_status_pill"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.86f),
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = secondaryStatusText,
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontFamily = font,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

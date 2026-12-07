@@ -1730,7 +1730,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         holderName: String,
         cardNumber: String,
         expiryDate: String,
-        cvc: String
+        cvc: String,
+        balance: Double = settings.value.visaCardBalance
     ) {
         val cleanProvider = when (provider.uppercase()) {
             "REDOTPAY" -> "REDOTPAY"
@@ -1749,6 +1750,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             expiryDate.trim().ifBlank { "08/28" }
         }
         val cleanCvc = cvc.filter { it.isDigit() }.take(4)
+        val cleanBalance = balance.takeIf { it.isFinite() && it >= 0.0 } ?: settings.value.visaCardBalance
 
         prefsManager.updateSettings {
             it.copy(
@@ -1756,7 +1758,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 visaCardHolderName = cleanName,
                 visaCardNumber = cleanDigits,
                 visaCardExpiry = formattedExpiry,
-                visaCardCvc = cleanCvc
+                visaCardCvc = cleanCvc,
+                visaCardBalance = cleanBalance
             )
         }
         viewModelScope.launch {
@@ -1779,7 +1782,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         holderName: String,
         cardNumber: String,
         expiryDate: String,
-        cvc: String
+        cvc: String,
+        balance: Double = settings.value.thirdCardBalance
     ) {
         val cleanProvider = when (provider.uppercase()) {
             "REDOTPAY" -> "REDOTPAY"
@@ -1798,6 +1802,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             expiryDate.trim().ifBlank { "08/28" }
         }
         val cleanCvc = cvc.filter { it.isDigit() }.take(4)
+        val cleanBalance = balance.takeIf { it.isFinite() && it >= 0.0 } ?: settings.value.thirdCardBalance
 
         prefsManager.updateSettings {
             it.copy(
@@ -1806,7 +1811,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 thirdCardHolderName = cleanName,
                 thirdCardNumber = cleanDigits,
                 thirdCardExpiry = formattedExpiry,
-                thirdCardCvc = cleanCvc
+                thirdCardCvc = cleanCvc,
+                thirdCardBalance = cleanBalance
             )
         }
         viewModelScope.launch {
@@ -1829,7 +1835,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 thirdCardEnabled = false,
                 thirdCardNumber = "",
-                thirdCardCvc = ""
+                thirdCardCvc = "",
+                thirdCardBalance = 0.0
             )
         }
         viewModelScope.launch {

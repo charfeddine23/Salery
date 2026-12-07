@@ -30,6 +30,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -212,8 +213,8 @@ fun CardsHubScreen(
     onOpenVisaDetails: () -> Unit,
     onOpenBinanceWallet: () -> Unit = {},
     onUpdateClassicCard: (holderName: String, cardNumber: String, expiryDate: String, cvc: String, bankStyle: String) -> Unit = { _, _, _, _, _ -> },
-    onUpdateVisaCard: (provider: String, holderName: String, cardNumber: String, expiryDate: String, cvc: String) -> Unit = { _, _, _, _, _ -> },
-    onUpdateThirdCard: (provider: String, holderName: String, cardNumber: String, expiryDate: String, cvc: String) -> Unit = { _, _, _, _, _ -> },
+    onUpdateVisaCard: (provider: String, holderName: String, cardNumber: String, expiryDate: String, cvc: String, balance: Double) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateThirdCard: (provider: String, holderName: String, cardNumber: String, expiryDate: String, cvc: String, balance: Double) -> Unit = { _, _, _, _, _, _ -> },
     onRemoveThirdCard: () -> Unit = {},
     onUpdateCardOrder: (List<CardHubSlot>) -> Unit = {},
     latestSmsBalance: Double? = null,
@@ -300,10 +301,11 @@ fun CardsHubScreen(
             currentCardNumber = userSettings.visaCardNumber,
             currentExpiry = userSettings.visaCardExpiry,
             currentCvc = userSettings.visaCardCvc,
+            currentBalance = userSettings.visaCardBalance,
             secureScreenshots = isScreenshotBlocked,
             onDismiss = { showEditVisaCardDialog = false },
-            onSave = { provider, name, number, expiry, cvc ->
-                onUpdateVisaCard(provider, name, number, expiry, cvc)
+            onSave = { provider, name, number, expiry, cvc, balance ->
+                onUpdateVisaCard(provider, name, number, expiry, cvc, balance)
                 showEditVisaCardDialog = false
             }
         )
@@ -316,12 +318,13 @@ fun CardsHubScreen(
             currentCardNumber = userSettings.thirdCardNumber,
             currentExpiry = userSettings.thirdCardExpiry,
             currentCvc = userSettings.thirdCardCvc,
+            currentBalance = userSettings.thirdCardBalance,
             secureScreenshots = isScreenshotBlocked,
             isThirdCard = true,
             onDeleteThirdCard = if (userSettings.thirdCardEnabled) onRemoveThirdCard else null,
             onDismiss = { showEditThirdCardDialog = false },
-            onSave = { provider, name, number, expiry, cvc ->
-                onUpdateThirdCard(provider, name, number, expiry, cvc)
+            onSave = { provider, name, number, expiry, cvc, balance ->
+                onUpdateThirdCard(provider, name, number, expiry, cvc, balance)
                 showEditThirdCardDialog = false
             }
         )
@@ -455,17 +458,125 @@ fun CardsHubScreen(
 
     val collapseFraction = (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f)
     val currentSheetTopDp = expandedSheetTopDp - with(density) { collapseAnim.value.toDp() }
-    val localBackdrop = com.example.ui.components.LocalLiquidGlassBackdrop.current
-    androidx.compose.runtime.LaunchedEffect(localBackdrop) {
-        if (localBackdrop != null) {
-            androidx.compose.runtime.snapshotFlow { collapseAnim.value }
-                .collect { localBackdrop.invalidateBackdrop() }
-        }
-    }
-
     val activeSlot = orderedSlots.getOrElse(pagerState.currentPage) { CardHubSlot.CLASSIC }
     val bankSpec = remember(userSettings.classicCardBankStyle) {
         AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
+    }
+
+    val classicBankLabel = remember(bankSpec, isArabic) {
+        if (bankSpec.id == "EDAHABIA") {
+            if (isArabic) "الذهبية" else "Edahabia"
+        } else {
+            if (isArabic) bankSpec.shortCodeAr else bankSpec.shortCode
+        }
+    }
+
+    data class HeroSlotDisplay(
+        val balance: Double,
+        val currencyCode: String,
+        val label: String,
+        val deltaPercent: Double?,
+        val statusText: String?,
+        val statusClick: (() -> Unit)?
+    )
+
+    val heroDisplay = remember(
+        activeSlot,
+        summary.totalBalance,
+        strings.currencyCode,
+        monthlyDeltaPercent,
+        classicBankLabel,
+        userSettings,
+        binancePortfolioTotalUsd,
+        binanceHoldingsCount,
+        isArabic
+    ) {
+        when (activeSlot) {
+            CardHubSlot.CLASSIC -> HeroSlotDisplay(
+                balance = summary.totalBalance,
+                currencyCode = strings.currencyCode,
+                label = if (isArabic) "الرصيد • $classicBankLabel" else "Balance • $classicBankLabel",
+                deltaPercent = monthlyDeltaPercent,
+                statusText = null,
+                statusClick = null
+            )
+            CardHubSlot.VISA -> {
+                val providerUpper = userSettings.visaCardProvider.uppercase()
+                val providerName = when (providerUpper) {
+                    "REDOTPAY" -> "RedotPay"
+                    "BYBIT" -> "Bybit"
+                    "BINANCE" -> "Binance"
+                    else -> "Visa"
+                }
+                if (providerUpper == "BINANCE") {
+                    HeroSlotDisplay(
+                        balance = binancePortfolioTotalUsd,
+                        currencyCode = "USD",
+                        label = if (isArabic) "رصيد $providerName" else "$providerName Balance",
+                        deltaPercent = null,
+                        statusText = if (isArabic) "$binanceHoldingsCount عملة رقمية • المحفظة" else "$binanceHoldingsCount crypto holdings • Wallet",
+                        statusClick = onOpenBinanceWallet
+                    )
+                } else {
+                    HeroSlotDisplay(
+                        balance = userSettings.visaCardBalance,
+                        currencyCode = "USD",
+                        label = if (isArabic) "رصيد $providerName" else "$providerName Balance",
+                        deltaPercent = null,
+                        statusText = if (isArabic) "تعديل رصيد البطاقة" else "Edit card balance",
+                        statusClick = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
+                    )
+                }
+            }
+            CardHubSlot.THIRD -> {
+                if (!userSettings.thirdCardEnabled) {
+                    HeroSlotDisplay(
+                        balance = 0.0,
+                        currencyCode = "USD",
+                        label = if (isArabic) "بطاقة ثالثة" else "Third Card",
+                        deltaPercent = null,
+                        statusText = if (isArabic) "+ إعداد البطاقة الآن" else "+ Setup card now",
+                        statusClick = { showEditThirdCardDialog = true }
+                    )
+                } else {
+                    val providerUpper = userSettings.thirdCardProvider.uppercase()
+                    val providerName = when (providerUpper) {
+                        "REDOTPAY" -> "RedotPay"
+                        "BYBIT" -> "Bybit"
+                        "BINANCE" -> "Binance"
+                        else -> "Visa"
+                    }
+                    if (providerUpper == "BINANCE") {
+                        HeroSlotDisplay(
+                            balance = binancePortfolioTotalUsd,
+                            currencyCode = "USD",
+                            label = if (isArabic) "رصيد $providerName" else "$providerName Balance",
+                            deltaPercent = null,
+                            statusText = if (isArabic) "$binanceHoldingsCount عملة رقمية • المحفظة" else "$binanceHoldingsCount crypto holdings • Wallet",
+                            statusClick = onOpenBinanceWallet
+                        )
+                    } else {
+                        HeroSlotDisplay(
+                            balance = userSettings.thirdCardBalance,
+                            currencyCode = "USD",
+                            label = if (isArabic) "رصيد $providerName" else "$providerName Balance",
+                            deltaPercent = null,
+                            statusText = if (isArabic) "تعديل رصيد البطاقة" else "Edit card balance",
+                            statusClick = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val localBackdrop = com.example.ui.components.LocalLiquidGlassBackdrop.current
+    androidx.compose.runtime.LaunchedEffect(localBackdrop) {
+        if (localBackdrop != null) {
+            androidx.compose.runtime.snapshotFlow {
+                Triple(collapseAnim.value, pagerState.currentPage, heroDisplay.balance)
+            }.collect { localBackdrop.invalidateBackdrop() }
+        }
     }
 
     val activePeekSpec = remember(activeSlot, userSettings, bankSpec, isArabic) {
@@ -642,13 +753,43 @@ fun CardsHubScreen(
 
             Spacer(modifier = Modifier.height((18f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
 
+            val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val balanceSwipeThresholdPx = with(density) { 42.dp.toPx() }
             AnimatedHeroBalanceDisplay(
-                balance = summary.totalBalance,
-                currencyCode = strings.currencyCode,
-                monthlyDeltaPercent = monthlyDeltaPercent,
+                balance = heroDisplay.balance,
+                currencyCode = heroDisplay.currencyCode,
+                monthlyDeltaPercent = heroDisplay.deltaPercent,
                 isArabic = isArabic,
                 collapseFraction = collapseFraction,
-                onToggleStealth = onToggleStealth
+                onToggleStealth = onToggleStealth,
+                balanceLabel = heroDisplay.label,
+                secondaryStatusText = heroDisplay.statusText,
+                onSecondaryStatusClick = heroDisplay.statusClick,
+                modifier = Modifier.pointerInput(orderedSlots.size, isRtl) {
+                    var totalDragX = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDragX = 0f },
+                        onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
+                        onDragEnd = {
+                            if (abs(totalDragX) >= balanceSwipeThresholdPx && orderedSlots.size > 1) {
+                                val step = if (totalDragX < 0f) {
+                                    if (isRtl) -1 else 1
+                                } else {
+                                    if (isRtl) 1 else -1
+                                }
+                                val nextPage = (pagerState.currentPage + step).coerceIn(0, orderedSlots.lastIndex)
+                                if (nextPage != pagerState.currentPage) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(nextPage)
+                                    }
+                                }
+                            }
+                            totalDragX = 0f
+                        },
+                        onDragCancel = { totalDragX = 0f }
+                    )
+                }
             )
         }
 

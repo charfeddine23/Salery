@@ -1054,11 +1054,11 @@ private fun AuthenticatedVaultContent(
                                     onUpdateClassicCard = { name, number, expiry, cvc, bankStyle ->
                                         viewModel.updateClassicCardDetails(name, number, expiry, cvc, bankStyle)
                                     },
-                                    onUpdateVisaCard = { provider, name, number, expiry, cvc ->
-                                        viewModel.updateVisaCardDetails(provider, name, number, expiry, cvc)
+                                    onUpdateVisaCard = { provider, name, number, expiry, cvc, balance ->
+                                        viewModel.updateVisaCardDetails(provider, name, number, expiry, cvc, balance)
                                     },
-                                    onUpdateThirdCard = { provider, name, number, expiry, cvc ->
-                                        viewModel.updateThirdCardDetails(provider, name, number, expiry, cvc)
+                                    onUpdateThirdCard = { provider, name, number, expiry, cvc, balance ->
+                                        viewModel.updateThirdCardDetails(provider, name, number, expiry, cvc, balance)
                                     },
                                     onRemoveThirdCard = {
                                         viewModel.removeThirdCard()

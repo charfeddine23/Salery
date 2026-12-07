@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Delete
@@ -84,6 +85,7 @@ fun EditVisaCardDialog(
     currentCardNumber: String,
     currentExpiry: String,
     currentCvc: String,
+    currentBalance: Double = 0.0,
     secureScreenshots: Boolean = true,
     isThirdCard: Boolean = false,
     onDeleteThirdCard: (() -> Unit)? = null,
@@ -93,7 +95,8 @@ fun EditVisaCardDialog(
         holderName: String,
         cardNumber: String,
         expiryDate: String,
-        cvc: String
+        cvc: String,
+        balance: Double
     ) -> Unit
 ) {
     val strings = AppStrings.current
@@ -119,6 +122,15 @@ fun EditVisaCardDialog(
     var cvcDigits by remember {
         mutableStateOf(currentCvc.filter { it.isDigit() }.take(4))
     }
+    var balanceInput by remember {
+        mutableStateOf(
+            if (currentBalance > 0.0) {
+                java.math.BigDecimal.valueOf(currentBalance).stripTrailingZeros().toPlainString()
+            } else {
+                ""
+            }
+        )
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -126,6 +138,7 @@ fun EditVisaCardDialog(
             cardNumberDigits = ""
             expiryDigits = ""
             cvcDigits = ""
+            balanceInput = ""
         }
     }
 
@@ -134,7 +147,9 @@ fun EditVisaCardDialog(
     val expiryMonth = expiryDigits.take(2).toIntOrNull() ?: 0
     val isExpiryValid = expiryDigits.isEmpty() || (expiryDigits.length == 4 && expiryMonth in 1..12)
     val isCvcValid = cvcDigits.isEmpty() || cvcDigits.length in 3..4
-    val canSave = isNameValid && isCardNumberValid && isExpiryValid && isCvcValid
+    val parsedBalance = balanceInput.trim().replace(',', '.').toDoubleOrNull()
+    val isBalanceValid = balanceInput.isBlank() || (parsedBalance != null && parsedBalance.isFinite() && parsedBalance >= 0.0)
+    val canSave = isNameValid && isCardNumberValid && isExpiryValid && isCvcValid && isBalanceValid
 
     val effectiveSecureScreenshots = secureScreenshots || LocalScreenshotProtection.current
     val colors = LiquidGlassTheme.colors
@@ -322,6 +337,26 @@ fun EditVisaCardDialog(
                     }
                 }
 
+                if (selectedProvider != "BINANCE") {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    VisaDialogFieldBox(
+                        label = if (isArabic) "رصيد البطاقة (USD)" else "Card Balance (USD)",
+                        icon = Icons.Default.AccountBalanceWallet,
+                        value = balanceInput,
+                        onValueChange = { raw ->
+                            val normalized = raw.replace(',', '.')
+                            if (normalized.all { it.isDigit() || it == '.' } && normalized.count { it == '.' } <= 1) {
+                                balanceInput = normalized.take(12)
+                            }
+                        },
+                        placeholder = "0.00",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = !isBalanceValid,
+                        ltrInput = true,
+                        testTag = "visa_balance_input"
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Row(
@@ -350,7 +385,8 @@ fun EditVisaCardDialog(
                                 holderName.trim().ifBlank { "CARDHOLDER" }.uppercase(),
                                 cardNumberDigits,
                                 formattedExpiry,
-                                cvcDigits
+                                cvcDigits,
+                                (parsedBalance ?: 0.0).coerceAtLeast(0.0)
                             )
                         }
                     )
