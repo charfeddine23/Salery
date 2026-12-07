@@ -45,12 +45,6 @@ object CloudPendingSyncCache {
         return runCatching { settingsAdapter.fromJson(json) }.getOrNull()
     }
 
-    fun hasPending(context: Context, uid: String): Boolean {
-        val cleanUid = uid.trim()
-        if (cleanUid.isEmpty()) return false
-        return !prefs(context).getString("$KEY_PREFIX$cleanUid", null).isNullOrBlank()
-    }
-
     fun hasPendingAppearanceDirty(context: Context, uid: String): Boolean {
         val cleanUid = uid.trim()
         if (cleanUid.isEmpty()) return false
@@ -98,10 +92,6 @@ object CloudPendingSyncCache {
             .remove("$KEY_PREFIX$cleanUid")
             .remove("$APPEARANCE_DIRTY_PREFIX$cleanUid")
             .apply()
-    }
-
-    fun clearAll(context: Context) {
-        prefs(context).edit().clear().apply()
     }
 
     private fun isDefaultCardHolder(name: String): Boolean {

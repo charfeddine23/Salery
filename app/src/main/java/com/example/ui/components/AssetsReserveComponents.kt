@@ -455,6 +455,6 @@ fun formatAssetsSyncTimeCompact(millis: Long, isArabic: Boolean): String {
     if (millis <= 0L) {
         return if (isArabic) "لم تتم المزامنة بعد" else "Not synced yet"
     }
-    val fmt = SimpleDateFormat("dd MMM HH:mm", if (isArabic) Locale("ar") else Locale.US)
+    val fmt = SimpleDateFormat("dd MMM HH:mm", if (isArabic) Locale.forLanguageTag("ar") else Locale.US)
     return isolateLtr(fmt.format(Date(millis)))
 }

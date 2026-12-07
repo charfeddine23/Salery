@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Lock
@@ -180,6 +181,7 @@ fun LiquidGlassDemoScreen(
 ) {
     val isArabic = AppStrings.current is ArabicStrings
     val colors = LiquidGlassTheme.colors
+    val powerSaving = com.example.ui.theme.LocalPowerSavingMode.current
     val backdropState = rememberLiquidGlassBackdropState()
 
     var cornerRadiusDp by remember { mutableFloatStateOf(initialCornerRadiusDp) }
@@ -261,8 +263,11 @@ fun LiquidGlassDemoScreen(
         }
     }
 
-    val runtimeStatus = remember(isArabic) {
+    val runtimeStatus = remember(isArabic, powerSaving) {
         when {
+            powerSaving ->
+                if (isArabic) "وضع توفير الطاقة — التعتيم والتأثيرات متوقفة"
+                else "Power Saving active — Blur & shaders paused"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 if (isArabic) "Android 13+ AGSL مفعّل" else "Android 13+ AGSL Active"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
@@ -472,7 +477,11 @@ fun LiquidGlassDemoScreen(
                                     )
                                     Text(
                                         text = runtimeStatus,
-                                        color = colors.adaptiveCyan.copy(alpha = 0.92f),
+                                        color = if (powerSaving) {
+                                            colors.adaptiveAmber
+                                        } else {
+                                            colors.adaptiveCyan.copy(alpha = 0.92f)
+                                        },
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -488,6 +497,44 @@ fun LiquidGlassDemoScreen(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = if (isArabic) "تعديل الخصائص" else "Toggle tuning controls",
                                     tint = surfacePrimaryText
+                                )
+                            }
+                        }
+
+                        if (powerSaving) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.adaptiveAmber.copy(alpha = if (isDark) 0.16f else 0.14f))
+                                    .border(
+                                        1.dp,
+                                        colors.adaptiveAmber.copy(alpha = 0.42f),
+                                        RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("liquid_glass_power_saving_notice"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BatterySaver,
+                                    contentDescription = null,
+                                    tint = colors.adaptiveAmber,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = if (isArabic) {
+                                        "وضع توفير الطاقة مفعّل — أوقفه مؤقتاً لمعاينة التغبيش والانكسار المباشر"
+                                    } else {
+                                        "Power Saving is active — turn it off in Settings to preview live blur & refraction"
+                                    },
+                                    color = surfacePrimaryText,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

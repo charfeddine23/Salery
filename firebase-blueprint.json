@@ -135,6 +135,7 @@
         "tabularNumbersEnabled": { "type": "boolean" },
         "layoutDensity": { "type": "string", "enum": ["COMPACT", "COMFORTABLE", "LARGE"] },
         "reduceMotionEnabled": { "type": "boolean" },
+        "powerSavingModeEnabled": { "type": "boolean" },
         "hapticFeedbackEnabled": { "type": "boolean" },
         "stealthOnLaunch": { "type": "boolean" },
         "liquidGlassLabEnabled": { "type": "boolean" },

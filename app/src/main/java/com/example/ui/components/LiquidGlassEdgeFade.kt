@@ -194,7 +194,7 @@ private fun EdgeFadeBlurBand(
                 }
             }
     ) {
-        if (hasHardwareBlur && backdropState != null) {
+        if (backdropState != null && blurEffect != null) {
             Box(
                 modifier = Modifier
                     .matchParentSize()

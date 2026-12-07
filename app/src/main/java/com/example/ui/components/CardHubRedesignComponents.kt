@@ -1,0 +1,991 @@
+package com.example.ui.components
+
+import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.NorthEast
+import androidx.compose.material.icons.filled.SouthWest
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.ExpenseCategories
+import com.example.data.TransactionEntity
+import com.example.data.TransactionType
+import com.example.ui.i18n.AppStrings
+import com.example.ui.i18n.LocalStealthMode
+import com.example.ui.i18n.formatDzd
+import com.example.ui.i18n.isolateLtr
+import com.example.ui.theme.LocalPowerSavingMode
+import com.example.ui.theme.LocalReduceMotionEnabled
+import kotlinx.coroutines.launch
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private val HubSansFont = FontFamily(
+    Font(R.font.plus_jakarta_sans, FontWeight.Normal)
+)
+
+private val HubArabicFont = FontFamily(
+    Font(R.font.cairo, FontWeight.Normal)
+)
+
+@Composable
+fun hubDisplayFont(isArabic: Boolean): FontFamily = if (isArabic) HubArabicFont else HubSansFont
+
+internal data class CardHubSurfacePalette(
+    val isDark: Boolean,
+    val heroTop: Color,
+    val heroMid: Color,
+    val heroBottom: Color,
+    val sheetBg: Color,
+    val sheetCardBg: Color,
+    val actionPillBg: Color,
+    val actionPillContent: Color,
+    val iconTileBg: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val linkViolet: Color,
+    val editActionBg: Color,
+    val deleteActionBg: Color,
+    val dividerColor: Color
+)
+
+@Composable
+internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
+    return remember(isDark) {
+        if (isDark) {
+            CardHubSurfacePalette(
+                isDark = true,
+                heroTop = Color(0xFF3111B8),
+                heroMid = Color(0xFF200A7E),
+                heroBottom = Color(0xFF140552),
+                sheetBg = Color(0xFF0E111E),
+                sheetCardBg = Color(0xFF15192B),
+                actionPillBg = Color(0xFF1B2036),
+                actionPillContent = Color(0xFFF1F5F9),
+                iconTileBg = Color(0xFF1C2138),
+                textPrimary = Color(0xFFF8FAFC),
+                textSecondary = Color(0xFFCBD5E1),
+                textMuted = Color(0xFF94A3B8),
+                linkViolet = Color(0xFFA78BFA),
+                editActionBg = Color(0xFF5B3DF5),
+                deleteActionBg = Color(0xFFEF4444),
+                dividerColor = Color(0xFF232842)
+            )
+        } else {
+            CardHubSurfacePalette(
+                isDark = false,
+                heroTop = Color(0xFF3914CC),
+                heroMid = Color(0xFF270B9A),
+                heroBottom = Color(0xFF180566),
+                sheetBg = Color(0xFFFFFFFF),
+                sheetCardBg = Color(0xFFFFFFFF),
+                actionPillBg = Color(0xFFF3F4F8),
+                actionPillContent = Color(0xFF11131D),
+                iconTileBg = Color(0xFFF3F4F8),
+                textPrimary = Color(0xFF11131D),
+                textSecondary = Color(0xFF4B5563),
+                textMuted = Color(0xFF6B7280),
+                linkViolet = Color(0xFF4E22E8),
+                editActionBg = Color(0xFF5628FA),
+                deleteActionBg = Color(0xFFEF4444),
+                dividerColor = Color(0xFFF1F2F6)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CardHubHeroTopBar(
+    avatarUrl: String?,
+    displayName: String,
+    isArabic: Boolean,
+    isReorderMode: Boolean,
+    pendingAlertsCount: Int,
+    hasUpdateAvailable: Boolean,
+    onAvatarClick: () -> Unit,
+    onCardsManageClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+    val cleanUrl = avatarUrl?.trim().orEmpty()
+    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, cleanUrl) {
+        value = if (cleanUrl.isBlank()) {
+            null
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val client = okhttp3.OkHttpClient.Builder()
+                        .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                    val req = okhttp3.Request.Builder().url(cleanUrl).header("Accept", "image/*").build()
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            resp.body?.bytes()?.takeIf { it.isNotEmpty() }?.let {
+                                BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
+                            }
+                        } else null
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Left: User Avatar (opens Drawer / Settings & Account)
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f))
+                .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = false, radius = 24.dp, color = Color.White),
+                    onClick = onAvatarClick
+                )
+                .testTag("top_bar_logo_menu_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            if (avatarBitmap != null) {
+                Image(
+                    bitmap = avatarBitmap!!,
+                    contentDescription = if (isArabic) "القائمة والحساب" else "Account and menu",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                val initial = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "V"
+                Text(
+                    text = initial,
+                    color = Color.White,
+                    fontFamily = font,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Right: Two sleek circular dark-translucent utility icons (Manage Cards + Notifications/Sync)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .background(
+                        if (isReorderMode) Color.White.copy(alpha = 0.28f)
+                        else Color.White.copy(alpha = 0.13f)
+                    )
+                    .border(
+                        1.dp,
+                        if (isReorderMode) Color.White.copy(alpha = 0.6f)
+                        else Color.White.copy(alpha = 0.20f),
+                        CircleShape
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = false, radius = 22.dp, color = Color.White),
+                        onClick = onCardsManageClick
+                    )
+                    .testTag("cards_hub_reorder_toggle"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CreditCard,
+                    contentDescription = if (isArabic) "إدارة وترتيب البطاقات" else "Manage & reorder cards",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.13f))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(bounded = false, radius = 22.dp, color = Color.White),
+                        onClick = onNotificationsClick
+                    )
+                    .testTag("cards_hub_notifications_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = if (isArabic) "مزامنة الرسائل والتنبيهات" else "SMS Sync & notifications",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+                if (pendingAlertsCount > 0 || hasUpdateAvailable) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (hasUpdateAvailable) Color(0xFF22C55E) else Color(0xFFF59E0B))
+                            .border(1.dp, Color(0xFF24098E), CircleShape)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AnimatedHeroBalanceDisplay(
+    balance: Double,
+    currencyCode: String,
+    monthlyDeltaPercent: Double?,
+    isArabic: Boolean,
+    collapseFraction: Float,
+    onToggleStealth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
+    val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
+
+    val animatedBalance by animateFloatAsState(
+        targetValue = balance.toFloat(),
+        animationSpec = if (reduceMotion) tween(0) else tween(durationMillis = 720, easing = FastOutSlowInEasing),
+        label = "hub_hero_balance_countup"
+    )
+
+    val displayAmount = animatedBalance.toDouble()
+    val integerPart = displayAmount.toLong()
+    val decimalPart = ((abs(displayAmount) - abs(integerPart).toDouble()) * 100.0).roundToInt().coerceIn(0, 99)
+
+    val formattedInt = remember(integerPart) {
+        val symbols = DecimalFormatSymbols(Locale.US).apply { groupingSeparator = ',' }
+        DecimalFormat("#,##0", symbols).format(integerPart)
+    }
+    val decimalString = remember(decimalPart) {
+        String.format(Locale.US, ".%02d", decimalPart)
+    }
+
+    val expandedAlpha = (1f - collapseFraction * 1.45f).coerceIn(0f, 1f)
+    val fontSizeSp = (37f - collapseFraction * 14f).sp
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onToggleStealth)
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+                .testTag("cards_hub_balance_stealth")
+        ) {
+            Text(
+                text = if (isArabic) "الرصيد" else "Balance",
+                color = Color.White.copy(alpha = 0.78f),
+                fontFamily = font,
+                fontSize = (13.5f - collapseFraction * 1.5f).sp,
+                fontWeight = FontWeight.Medium
+            )
+            Icon(
+                imageVector = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                contentDescription = if (isArabic) "إخفاء أو إظهار الرصيد" else "Toggle balance visibility",
+                tint = Color.White.copy(alpha = 0.68f),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            if (isStealth) {
+                Text(
+                    text = "•••••• $currencyCode",
+                    color = Color.White,
+                    fontFamily = font,
+                    fontSize = fontSizeSp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+            } else {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                            append(formattedInt)
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = Color.White.copy(alpha = 0.56f),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = (fontSizeSp.value * 0.72f).sp
+                            )
+                        ) {
+                            append(decimalString)
+                            append(" ")
+                            append(currencyCode)
+                        }
+                    },
+                    fontFamily = font,
+                    fontSize = fontSizeSp,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (expandedAlpha > 0.04f && monthlyDeltaPercent != null) {
+            val isPositive = monthlyDeltaPercent >= 0.0
+            val formattedPct = String.format(Locale.US, "%.2f%%", abs(monthlyDeltaPercent))
+            Spacer(modifier = Modifier.height((8f * expandedAlpha).dp))
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { alpha = expandedAlpha }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = if (isPositive) {
+                        Icons.AutoMirrored.Filled.TrendingUp
+                    } else {
+                        Icons.AutoMirrored.Filled.TrendingDown
+                    },
+                    contentDescription = null,
+                    tint = if (isPositive) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = if (isArabic) {
+                        "${if (isPositive) "+" else "-"}$formattedPct هذا الشهر"
+                    } else {
+                        "${if (isPositive) "+" else "-"}$formattedPct this month"
+                    },
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontFamily = font,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompactPeekingCardStrip(
+    cardLabel: String,
+    maskedDigits: String,
+    gradientColors: List<Color>,
+    isArabic: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
+    val last4 = remember(maskedDigits) {
+        val digitsOnly = maskedDigits.filter { it.isDigit() }
+        if (digitsOnly.length >= 4) digitsOnly.takeLast(4) else "••••"
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .height(42.dp)
+            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = if (gradientColors.size >= 2) gradientColors else listOf(Color(0xFF4B21EA), Color(0xFF7B4DFF))
+                )
+            )
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.24f),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = if (isStealth) "•••• ••••" else "•••• $last4",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontFamily = font,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                text = cardLabel,
+                color = Color.White,
+                fontFamily = font,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CardHubQuickActionsRow(
+    isArabic: Boolean,
+    palette: CardHubSurfacePalette,
+    onDepositClick: () -> Unit,
+    onSwitchCardsClick: () -> Unit,
+    onWithdrawClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Deposit Pill
+        Surface(
+            onClick = onDepositClick,
+            shape = CircleShape,
+            color = palette.actionPillBg,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("cards_hub_deposit_btn")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NorthEast,
+                    contentDescription = null,
+                    tint = palette.actionPillContent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isArabic) "إيداع" else "Deposit",
+                    color = palette.actionPillContent,
+                    fontFamily = font,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Center Swap / Manage Circle Button
+        Surface(
+            onClick = onSwitchCardsClick,
+            shape = CircleShape,
+            color = palette.actionPillBg,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("cards_hub_transfer_btn")
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.SwapVert,
+                    contentDescription = if (isArabic) "تبديل البطاقات والمزامنة" else "Switch cards & sync",
+                    tint = palette.actionPillContent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // Withdraw Pill
+        Surface(
+            onClick = onWithdrawClick,
+            shape = CircleShape,
+            color = palette.actionPillBg,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("cards_hub_withdraw_btn")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SouthWest,
+                    contentDescription = null,
+                    tint = palette.actionPillContent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isArabic) "سحب" else "Withdraw",
+                    color = palette.actionPillContent,
+                    fontFamily = font,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SwipeableHubTransactionRow(
+    transaction: TransactionEntity,
+    currencyCode: String,
+    isArabic: Boolean,
+    palette: CardHubSurfacePalette,
+    isOpened: Boolean,
+    onRevealChange: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = AppStrings.current
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    val revealWidthDp = 148.dp
+    val revealWidthPx = with(density) { revealWidthDp.toPx() }
+    val swipeSign = if (isRtl) 1f else -1f
+    val maxOffsetPx = swipeSign * revealWidthPx
+
+    val offsetX = remember(transaction.id) { Animatable(0f) }
+
+    LaunchedEffect(isOpened, isRtl) {
+        val target = if (isOpened) maxOffsetPx else 0f
+        if (abs(offsetX.value - target) > 1f) {
+            offsetX.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+            )
+        }
+    }
+
+    val openProgress = (abs(offsetX.value) / revealWidthPx).coerceIn(0f, 1f)
+    val isIncome = transaction.type == TransactionType.INCOME
+    val amountColor = if (isIncome) Color(0xFF16A34A) else palette.textPrimary
+    val prefix = if (isIncome) "+" else "-"
+    val categoryIcon = ExpenseCategories.getIcon(transaction.category)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        // Background Action Tray (Edit + Delete revealed on swipe, matching 00:20-00:23)
+        if (openProgress > 0.02f) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .padding(vertical = 3.dp)
+                    .graphicsLayer { alpha = (openProgress * 1.4f).coerceIn(0f, 1f) },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(68.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.editActionBg)
+                        .clickable {
+                            onRevealChange(false)
+                            onEdit()
+                        }
+                        .testTag("cards_hub_tx_edit_${transaction.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = if (isArabic) "تعديل المعاملة" else "Edit transaction",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isArabic) "تعديل" else "Edit",
+                            color = Color.White,
+                            fontFamily = font,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(68.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.deleteActionBg)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onRevealChange(false)
+                            onDelete()
+                        }
+                        .testTag("cards_hub_tx_delete_${transaction.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = if (isArabic) "حذف المعاملة" else "Delete transaction",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            text = if (isArabic) "حذف" else "Delete",
+                            color = Color.White,
+                            fontFamily = font,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
+        // Foreground Transaction Row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.sheetCardBg)
+                .pointerInput(transaction.id, isRtl) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                val openThreshold = revealWidthPx * 0.42f
+                                val shouldOpen = abs(offsetX.value) >= openThreshold
+                                if (shouldOpen != isOpened) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onRevealChange(shouldOpen)
+                                offsetX.animateTo(
+                                    targetValue = if (shouldOpen) maxOffsetPx else 0f,
+                                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+                                )
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                val target = if (isOpened) maxOffsetPx else 0f
+                                offsetX.animateTo(target, spring(dampingRatio = 0.85f, stiffness = 420f))
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                val next = offsetX.value + dragAmount
+                                val clamped = if (isRtl) {
+                                    next.coerceIn(0f, revealWidthPx)
+                                } else {
+                                    next.coerceIn(-revealWidthPx, 0f)
+                                }
+                                offsetX.snapTo(clamped)
+                            }
+                        }
+                    )
+                }
+                .clickable {
+                    if (isOpened) {
+                        onRevealChange(false)
+                    } else {
+                        onEdit()
+                    }
+                }
+                .padding(horizontal = 4.dp, vertical = 10.dp)
+                .testTag("cards_hub_tx_row_${transaction.id}"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.iconTileBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = categoryIcon,
+                    contentDescription = null,
+                    tint = if (isIncome) Color(0xFF16A34A) else palette.textPrimary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = transaction.title.ifBlank { strings.categoryName(transaction.category) },
+                    color = palette.textPrimary,
+                    fontFamily = font,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = isolateLtr(formatHubRelativeTimestamp(transaction.dateMillis, isArabic)),
+                    color = palette.textMuted,
+                    fontFamily = font,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = if (isStealth) "••••••" else "$prefix${formatDzd(transaction.amount, currencyCode)}",
+                    color = amountColor,
+                    fontFamily = font,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EmptyHubTransactionsCard(
+    isArabic: Boolean,
+    palette: CardHubSurfacePalette,
+    onAddDeposit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val font = hubDisplayFont(isArabic)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(palette.actionPillBg.copy(alpha = 0.65f))
+            .border(1.dp, palette.dividerColor, RoundedCornerShape(20.dp))
+            .padding(horizontal = 20.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(palette.linkViolet.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ReceiptLong,
+                contentDescription = null,
+                tint = palette.linkViolet,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = if (isArabic) "لا توجد معاملات بعد" else "No transactions yet",
+            color = palette.textPrimary,
+            fontFamily = font,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = if (isArabic) {
+                "ابدأ بتسجيل أول إيداع أو سحب لتظهر هنا مع السحب للتعديل والحذف."
+            } else {
+                "Record your first deposit or withdrawal to track it here."
+            },
+            color = palette.textMuted,
+            fontFamily = font,
+            fontSize = 13.sp,
+            lineHeight = 18.sp
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Button(
+            onClick = onAddDeposit,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.editActionBg,
+                contentColor = Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.height(44.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (isArabic) "إضافة معاملة" else "Add Transaction",
+                fontFamily = font,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+private fun formatHubRelativeTimestamp(dateMillis: Long, isArabic: Boolean): String {
+    if (dateMillis <= 0L) return if (isArabic) "الآن" else "Just now"
+    val nowCal = Calendar.getInstance()
+    val txCal = Calendar.getInstance().apply { timeInMillis = dateMillis }
+    val timeStr = SimpleDateFormat("HH:mm", Locale.US).format(Date(dateMillis))
+
+    val sameYear = nowCal.get(Calendar.YEAR) == txCal.get(Calendar.YEAR)
+    val nowDay = nowCal.get(Calendar.DAY_OF_YEAR)
+    val txDay = txCal.get(Calendar.DAY_OF_YEAR)
+
+    return when {
+        sameYear && nowDay == txDay -> {
+            if (isArabic) "اليوم، $timeStr" else "Today, $timeStr"
+        }
+        sameYear && nowDay - txDay == 1 -> {
+            if (isArabic) "أمس، $timeStr" else "Yesterday, $timeStr"
+        }
+        else -> {
+            val dateFmt = SimpleDateFormat("MMM d, HH:mm", Locale.US)
+            dateFmt.format(Date(dateMillis))
+        }
+    }
+}

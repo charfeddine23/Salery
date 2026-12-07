@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.HistoryToggleOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.RestartAlt
@@ -443,7 +443,7 @@ fun SmsHeroBalanceCard(
                                     if (hasFreshBaseline && baselineMillis > 0L) {
                                         val dateFmt = remember(baselineMillis, isArabic) {
                                             isolateLtr(
-                                                SimpleDateFormat("dd/MM HH:mm", if (isArabic) Locale("ar") else Locale.US)
+                                                SimpleDateFormat("dd/MM HH:mm", if (isArabic) Locale.forLanguageTag("ar") else Locale.US)
                                                     .format(Date(baselineMillis))
                                             )
                                         }
@@ -716,7 +716,7 @@ fun SmsAnnualTaxSummaryCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ReceiptLong,
+                                imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                                 contentDescription = null,
                                 tint = colors.adaptiveAmber,
                                 modifier = Modifier.size(18.dp)

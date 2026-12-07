@@ -25,6 +25,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,30 +43,41 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
@@ -77,6 +89,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,6 +113,9 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -117,29 +133,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.compose.ui.zIndex
 import com.example.data.AlgerianBankCardCatalog
 import com.example.data.AlgerianBankCardSpec
 import com.example.data.AlgerianBankMotif
 import com.example.data.CardHubOrder
 import com.example.data.CardHubSlot
+import com.example.data.TransactionEntity
+import com.example.data.TransactionType
 import com.example.data.UserSettings
+import com.example.ui.components.AnimatedHeroBalanceDisplay
+import com.example.ui.components.CardHubHeroTopBar
+import com.example.ui.components.CardHubQuickActionsRow
+import com.example.ui.components.CompactPeekingCardStrip
 import com.example.ui.components.EditCardDialog
 import com.example.ui.components.EditVisaCardDialog
+import com.example.ui.components.EmptyHubTransactionsCard
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LocalEdgeFadeOuterPadding
 import com.example.ui.components.McaChampagneGold
 import com.example.ui.components.McaClubCalligraphyMark
 import com.example.ui.components.McaShieldCrest
+import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.SwipeableHubTransactionRow
 import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.drawMcaFanCardBackground
 import com.example.ui.components.formatCardDigitsDisplay
-import java.util.Locale
+import com.example.ui.components.hubDisplayFont
+import com.example.ui.components.rememberCardHubPalette
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
 import com.example.ui.i18n.LocalStealthMode
@@ -149,20 +176,34 @@ import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
+import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.adaptiveContentWidth
 import com.example.ui.theme.breathingGlow
 import com.example.viewmodel.FinancialSummary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Cards Hub Screen ("البطاقات").
- * Houses the ultra-tactile Neumorphic Algerian Edahabia card (navigates to full Dashboard)
- * and the secondary luxury Visa card (navigates to Coming Soon placeholder).
+ * Features the collapsible royal-indigo Hero Header, live animated balance, horizontal swipeable card deck,
+ * Deposit / Transfer / Withdraw quick actions, and swipe-to-edit/delete recent transactions.
  */
 @Composable
 fun CardsHubScreen(
     summary: FinancialSummary,
     userSettings: UserSettings,
+    transactions: List<TransactionEntity> = emptyList(),
+    userAvatarUrl: String? = null,
+    userDisplayName: String = userSettings.localUsername.ifBlank {
+        listOf(userSettings.firstName, userSettings.lastName).filter { it.isNotBlank() }.joinToString(" ")
+    },
+    hasAppUpdateAvailable: Boolean = false,
     binancePortfolioTotalUsd: Double = 0.0,
     binanceHoldingsCount: Int = 0,
     onOpenDashboard: () -> Unit,
@@ -176,6 +217,14 @@ fun CardsHubScreen(
     latestSmsBalance: Double? = null,
     pendingSmsCount: Int = 0,
     onOpenBaridiMobSync: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {},
+    onToggleStealth: () -> Unit = {},
+    onToggleScreenshotShield: () -> Unit = {},
+    onQuickDeposit: () -> Unit = {},
+    onQuickWithdraw: () -> Unit = {},
+    onEditTransaction: (TransactionEntity) -> Unit = {},
+    onDeleteTransaction: (TransactionEntity) -> Unit = {},
     isCloudSyncPending: Boolean = false,
     outerContentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
@@ -184,42 +233,28 @@ fun CardsHubScreen(
     val colors = LiquidGlassTheme.colors
     val isArabic = strings is ArabicStrings
     val isDark = colors.isDark
-    val layoutInfo = LocalAdaptiveLayoutInfo.current
     val dimens = LocalAdaptiveDimens.current
-    val typo = LocalAdaptiveTypography.current
+    val palette = rememberCardHubPalette(isDark)
+    val font = hubDisplayFont(isArabic)
 
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val isScreenshotBlocked = userSettings.screenshotProtectionEnabled
 
     var showEditClassicCardDialog by remember { mutableStateOf(false) }
     var showEditVisaCardDialog by remember { mutableStateOf(false) }
     var showEditThirdCardDialog by remember { mutableStateOf(false) }
-    var isReorderMode by remember { mutableStateOf(false) }
+    var showManageCardsDialog by remember { mutableStateOf(false) }
+    var openedSwipeTxId by remember { mutableStateOf<Long?>(null) }
 
-    BackHandler(enabled = isReorderMode) {
-        isReorderMode = false
+    BackHandler(enabled = showManageCardsDialog) {
+        showManageCardsDialog = false
     }
 
     val orderedSlots = remember(userSettings.cardHubOrderJson) {
         CardHubOrder.parse(userSettings.cardHubOrderJson)
-    }
-    val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val spacingPx = with(density) { dimens.spacingLg.toPx() }
-    var draggedSlot by remember { mutableStateOf<CardHubSlot?>(null) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val slotHeights = remember { mutableStateMapOf<CardHubSlot, Float>() }
-    var keepReorderItemAnim by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isReorderMode) {
-        if (isReorderMode) {
-            keepReorderItemAnim = true
-        } else {
-            draggedSlot = null
-            dragOffsetY = 0f
-            kotlinx.coroutines.delay(420L)
-            keepReorderItemAnim = false
-        }
     }
 
     fun openCardEditorWithStepUp(onVerified: () -> Unit) {
@@ -290,557 +325,709 @@ fun CardsHubScreen(
         )
     }
 
-    val primaryCardSection: @Composable (Modifier) -> Unit = { sectionMod ->
-        val bankSpec = AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
-        Column(modifier = sectionMod) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = when (bankSpec.id) {
-                        "EDAHABIA" -> strings.edahabiaCardTitle
-                        "EDAHABIA_MCA" -> if (isArabic) {
-                            "البطاقة الذهبية • مولودية الجزائر"
+    if (showManageCardsDialog) {
+        ManageAndReorderCardsDialog(
+            orderedSlots = orderedSlots,
+            userSettings = userSettings,
+            isArabic = isArabic,
+            isDark = isDark,
+            isScreenshotProtected = isScreenshotBlocked,
+            onToggleScreenshotShield = onToggleScreenshotShield,
+            onUpdateCardOrder = onUpdateCardOrder,
+            onEditSlot = { slot ->
+                showManageCardsDialog = false
+                when (slot) {
+                    CardHubSlot.CLASSIC -> openCardEditorWithStepUp { showEditClassicCardDialog = true }
+                    CardHubSlot.VISA -> openCardEditorWithStepUp { showEditVisaCardDialog = true }
+                    CardHubSlot.THIRD -> {
+                        if (userSettings.thirdCardEnabled) {
+                            openCardEditorWithStepUp { showEditThirdCardDialog = true }
                         } else {
-                            "Edahabia • MC Alger FAN"
+                            showEditThirdCardDialog = true
                         }
-                        else -> if (isArabic) "${bankSpec.nameAr} (${bankSpec.shortCodeAr})" else bankSpec.nameEn
-                    },
-                    color = colors.textPrimary,
-                    fontSize = typo.body,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = strings.currentAccount,
-                    color = colors.adaptiveCyan,
-                    fontSize = typo.caption,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            EdahabiaCardRealistic(
-                summary = summary,
-                userSettings = userSettings,
-                bankSpec = bankSpec,
-                isArabic = isArabic,
-                isDark = isDark,
-                onClick = onOpenDashboard,
-                onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
-            )
-        }
-    }
-
-    val secondaryCardSection: @Composable (Modifier) -> Unit = { sectionMod ->
-        val visaProvider = userSettings.visaCardProvider.uppercase()
-        val visaSectionTitle = when (visaProvider) {
-            "REDOTPAY" -> if (isArabic) "بطاقة ريدوت باي الدولية" else "RedotPay Visa Card"
-            "BYBIT" -> if (isArabic) "بطاقة بايبت الدولية" else "Bybit Card"
-            "BINANCE" -> if (isArabic) "بطاقة بينانس الدولية" else "Binance Visa Card"
-            else -> strings.visaCardTitle
-        }
-        val visaBadgeColor = when (visaProvider) {
-            "REDOTPAY" -> if (isDark) Color(0xFFFB7185) else colors.adaptiveRose
-            "BYBIT" -> if (isDark) Color(0xFFF7A600) else colors.adaptiveAmber
-            "BINANCE" -> if (isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
-            else -> colors.adaptiveCyan
-        }
-        val visaBadgeText = when (visaProvider) {
-            "REDOTPAY", "BYBIT", "BINANCE" -> if (isArabic) "مفعّلة" else "ACTIVE"
-            else -> strings.comingSoon
-        }
-
-        Column(modifier = sectionMod) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = visaSectionTitle,
-                    color = colors.textPrimary,
-                    fontSize = typo.body,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(visaBadgeColor.copy(alpha = 0.15f))
-                        .border(1.dp, visaBadgeColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = visaBadgeText,
-                        color = visaBadgeColor,
-                        fontSize = typo.caption,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            val openVisaAction = {
-                if (visaProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-            }
-            VisaCardRealistic(
-                provider = visaProvider,
-                holderName = userSettings.visaCardHolderName,
-                cardNumber = userSettings.visaCardNumber,
-                expiry = userSettings.visaCardExpiry,
-                cvc = userSettings.visaCardCvc,
-                cardTestTag = "visa_hub_card",
-                binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                binanceHoldingsCount = binanceHoldingsCount,
-                isArabic = isArabic,
-                isDark = isDark,
-                onClick = openVisaAction,
-                onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
-            )
-        }
-    }
-
-    val thirdCardSection: @Composable (Modifier) -> Unit = { sectionMod ->
-        if (userSettings.thirdCardEnabled) {
-            val thirdProvider = userSettings.thirdCardProvider.uppercase()
-            val thirdSectionTitle = when (thirdProvider) {
-                "REDOTPAY" -> if (isArabic) "البطاقة الثالثة • ريدوت باي" else "Third Card • RedotPay"
-                "BYBIT" -> if (isArabic) "البطاقة الثالثة • بايبت" else "Third Card • Bybit"
-                "BINANCE" -> if (isArabic) "البطاقة الثالثة • بينانس" else "Third Card • Binance"
-                else -> if (isArabic) "البطاقة الثالثة • فيزا" else "Third Card • Visa"
-            }
-            val thirdBadgeColor = when (thirdProvider) {
-                "REDOTPAY" -> if (isDark) Color(0xFFFB7185) else colors.adaptiveRose
-                "BYBIT" -> if (isDark) Color(0xFFF7A600) else colors.adaptiveAmber
-                "BINANCE" -> if (isDark) Color(0xFFF0B90B) else colors.adaptiveAmber
-                else -> colors.adaptiveCyan
-            }
-
-            Column(modifier = sectionMod) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = thirdSectionTitle,
-                        color = colors.textPrimary,
-                        fontSize = typo.body,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(thirdBadgeColor.copy(alpha = 0.15f))
-                            .border(1.dp, thirdBadgeColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                            .clickable { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
-                            .testTag("edit_third_card_badge")
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = if (isArabic) "تعديل" else "EDIT",
-                            color = thirdBadgeColor,
-                            fontSize = typo.caption,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
                     }
                 }
+            },
+            onDismiss = { showManageCardsDialog = false }
+        )
+    }
 
-                Spacer(modifier = Modifier.height(6.dp))
-
-                val openThirdAction = {
-                    if (thirdProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
-                }
-                VisaCardRealistic(
-                    provider = thirdProvider,
-                    holderName = userSettings.thirdCardHolderName,
-                    cardNumber = userSettings.thirdCardNumber,
-                    expiry = userSettings.thirdCardExpiry,
-                    cvc = userSettings.thirdCardCvc,
-                    cardTestTag = "third_hub_card",
-                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
-                    binanceHoldingsCount = binanceHoldingsCount,
-                    isArabic = isArabic,
-                    isDark = isDark,
-                    onClick = openThirdAction,
-                    onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
-                )
-            }
+    // Real monthly net percentage calculation from user transactions (no fake/hardcoded data)
+    val monthlyDeltaPercent = remember(transactions, summary.totalBalance) {
+        if (transactions.isEmpty()) {
+            null
         } else {
-            Box(modifier = sectionMod, contentAlignment = Alignment.Center) {
-                AddThirdCardSlotCard(
-                    isArabic = isArabic,
-                    onClick = { showEditThirdCardDialog = true }
-                )
+            val nowCal = Calendar.getInstance()
+            val curYear = nowCal.get(Calendar.YEAR)
+            val curMonth = nowCal.get(Calendar.MONTH)
+            var monthIncome = 0.0
+            var monthExpense = 0.0
+            transactions.forEach { tx ->
+                val cal = Calendar.getInstance().apply { timeInMillis = tx.dateMillis }
+                if (cal.get(Calendar.YEAR) == curYear && cal.get(Calendar.MONTH) == curMonth) {
+                    if (tx.type == TransactionType.INCOME) monthIncome += tx.amount else monthExpense += tx.amount
+                }
+            }
+            val monthNet = monthIncome - monthExpense
+            if (monthIncome == 0.0 && monthExpense == 0.0) {
+                0.0
+            } else {
+                val priorBalance = summary.totalBalance - monthNet
+                when {
+                    abs(priorBalance) >= 1.0 -> ((monthNet / abs(priorBalance)) * 100.0).coerceIn(-999.0, 999.0)
+                    monthIncome > 0.0 -> ((monthNet / monthIncome) * 100.0).coerceIn(-999.0, 999.0)
+                    else -> -100.0
+                }
             }
         }
     }
 
-    val renderSlot: @Composable (CardHubSlot, Modifier) -> Unit = { slot, slotMod ->
-        when (slot) {
-            CardHubSlot.CLASSIC -> primaryCardSection(slotMod)
-            CardHubSlot.VISA -> secondaryCardSection(slotMod)
-            CardHubSlot.THIRD -> thirdCardSection(slotMod)
-        }
+    val recentTransactions = remember(transactions) {
+        transactions.sortedByDescending { it.dateMillis }.take(30)
     }
 
+    val pagerState = rememberPagerState(pageCount = { orderedSlots.size })
     val listState = rememberLazyListState()
     val localOuterPadding = LocalEdgeFadeOuterPadding.current
     val hasExplicitOuterPadding = outerContentPadding.calculateTopPadding() > 0.dp ||
         outerContentPadding.calculateBottomPadding() > 0.dp
     val effectiveOuterPadding = if (hasExplicitOuterPadding) outerContentPadding else localOuterPadding
 
-    val cardsBody: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .adaptiveContentWidth(dimens.contentMaxWidth),
-                contentPadding = PaddingValues(
-                    start = dimens.screenPaddingH,
-                    end = dimens.screenPaddingH,
-                    top = effectiveOuterPadding.calculateTopPadding(),
-                    bottom = effectiveOuterPadding.calculateBottomPadding()
-                ),
-                verticalArrangement = Arrangement.spacedBy(dimens.spacingLg)
-            ) {
-        // Section Header: Contextual subtitle, Reorder Toggle & Active Badges
-        item(key = "cards_hub_header") {
-            Spacer(modifier = Modifier.height(dimens.spacingXs))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.cardsHubSubtitle,
-                    color = colors.textMuted,
-                    fontSize = typo.bodySm,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+    // Collapsible hero height state
+    val expandedHeroDp = 426.dp
+    val collapsedHeroDp = 166.dp
+    val maxCollapsePx = with(density) { (expandedHeroDp - collapsedHeroDp).toPx() }
+    val collapseAnim = remember { Animatable(0f) }
 
-                Spacer(modifier = Modifier.width(dimens.spacingSm))
+    val nestedScrollConnection = remember(maxCollapsePx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                // Collapsing hero on scroll up (dy < 0)
+                if (dy < 0f && collapseAnim.value < maxCollapsePx) {
+                    val consumed = (-dy).coerceAtMost(maxCollapsePx - collapseAnim.value)
+                    scope.launch { collapseAnim.snapTo(collapseAnim.value + consumed) }
+                    return Offset(0f, -consumed)
+                }
+                return Offset.Zero
+            }
 
-                // Merged Active Cards Count + Sort Arrows Toggle Pill (ultra-smooth spring & haptic)
-                val toggleInteraction = remember { MutableInteractionSource() }
-                val isTogglePressed by toggleInteraction.collectIsPressedAsState()
-                val togglePressScale by animateFloatAsState(
-                    targetValue = if (isTogglePressed) 0.94f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.72f,
-                        stiffness = 500f
-                    ),
-                    label = "reorder_toggle_press_scale"
-                )
-                val toggleBgColor by animateColorAsState(
-                    targetValue = if (isReorderMode) {
-                        colors.adaptiveCyan.copy(alpha = if (isDark) 0.24f else 0.14f)
-                    } else {
-                        if (isDark) colors.glassCard else colors.glassCard
-                    },
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                    label = "reorder_toggle_bg"
-                )
-                val toggleBorderColor by animateColorAsState(
-                    targetValue = if (isReorderMode) colors.adaptiveCyan.copy(alpha = 0.72f) else colors.glassBorderSubtle,
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                    label = "reorder_toggle_border"
-                )
-                val toggleTintColor by animateColorAsState(
-                    targetValue = if (isReorderMode) colors.adaptiveCyan else colors.textPrimary,
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                    label = "reorder_toggle_tint"
-                )
-                val toggleDividerColor by animateColorAsState(
-                    targetValue = if (isReorderMode) colors.adaptiveCyan.copy(alpha = 0.45f) else colors.glassBorderSubtle,
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                    label = "reorder_toggle_divider"
-                )
-                val toggleBorderWidth by animateDpAsState(
-                    targetValue = if (isReorderMode) 1.3.dp else 1.dp,
-                    animationSpec = tween(durationMillis = 240),
-                    label = "reorder_toggle_border_w"
-                )
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                val dy = available.y
+                // Expanding hero when scrolling down at top of list
+                if (dy > 0f && collapseAnim.value > 0f) {
+                    val expand = dy.coerceAtMost(collapseAnim.value)
+                    scope.launch { collapseAnim.snapTo(collapseAnim.value - expand) }
+                    return Offset(0f, expand)
+                }
+                return Offset.Zero
+            }
 
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .graphicsLayer {
-                            scaleX = togglePressScale
-                            scaleY = togglePressScale
-                        }
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(toggleBgColor)
-                        .border(
-                            width = toggleBorderWidth,
-                            color = toggleBorderColor,
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .clickable(
-                            interactionSource = toggleInteraction,
-                            indication = ripple(bounded = true, color = colors.adaptiveCyan)
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            draggedSlot = null
-                            dragOffsetY = 0f
-                            isReorderMode = !isReorderMode
-                        }
-                        .testTag("cards_hub_reorder_toggle")
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = 0.85f,
-                                stiffness = 420f
-                            )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CompositionLocalProvider(
-                        LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            AnimatedContent(
-                                targetState = isReorderMode,
-                                transitionSpec = {
-                                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.78f, animationSpec = spring(0.75f, 450f)))
-                                        .togetherWith(fadeOut(tween(130)) + scaleOut(targetScale = 0.78f, animationSpec = tween(130)))
-                                },
-                                label = "reorder_toggle_icon"
-                            ) { active ->
-                                Icon(
-                                    imageVector = if (active) Icons.Default.Check else Icons.Default.SwapVert,
-                                    contentDescription = if (isArabic) {
-                                        if (active) "حفظ ترتيب البطاقات" else "ترتيب البطاقات"
-                                    } else {
-                                        if (active) "Done reordering" else "Reorder cards"
-                                    },
-                                    tint = toggleTintColor,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(13.dp)
-                                    .background(toggleDividerColor)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.adaptiveEmerald)
-                            )
-                            Text(
-                                text = if (userSettings.thirdCardEnabled) {
-                                    if (isArabic) "3 بطاقات" else "3 Cards"
-                                } else {
-                                    if (isArabic) "بطاقتان" else "2 Cards"
-                                },
-                                color = toggleTintColor,
-                                fontSize = typo.caption,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (collapseAnim.value in 1f..(maxCollapsePx - 1f)) {
+                    val target = if (collapseAnim.value > maxCollapsePx * 0.45f) maxCollapsePx else 0f
+                    collapseAnim.animateTo(
+                        targetValue = target,
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
+                    )
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val collapseFraction = (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f)
+    val currentHeroDp = expandedHeroDp - with(density) { collapseAnim.value.toDp() }
+
+    val activeSlot = orderedSlots.getOrElse(pagerState.currentPage) { CardHubSlot.CLASSIC }
+    val bankSpec = remember(userSettings.classicCardBankStyle) {
+        AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
+    }
+
+    val activePeekSpec = remember(activeSlot, userSettings, bankSpec, isArabic) {
+        when (activeSlot) {
+            CardHubSlot.CLASSIC -> Triple(
+                if (bankSpec.id == "EDAHABIA") strings.edahabiaCardTitle else if (isArabic) bankSpec.shortCodeAr else bankSpec.nameEn,
+                userSettings.classicCardNumber,
+                bankSpec.gradientHexes.map { Color(it) }
+            )
+            CardHubSlot.VISA -> Triple(
+                when (userSettings.visaCardProvider.uppercase()) {
+                    "REDOTPAY" -> "RedotPay"
+                    "BYBIT" -> "Bybit"
+                    "BINANCE" -> "Binance"
+                    else -> "VISA"
+                },
+                userSettings.visaCardNumber,
+                listOf(Color(0xFF4E22E8), Color(0xFF7D58FF))
+            )
+            CardHubSlot.THIRD -> Triple(
+                if (userSettings.thirdCardEnabled) {
+                    when (userSettings.thirdCardProvider.uppercase()) {
+                        "REDOTPAY" -> "RedotPay"
+                        "BYBIT" -> "Bybit"
+                        "BINANCE" -> "Binance"
+                        else -> "VISA"
                     }
+                } else {
+                    if (isArabic) "بطاقة جديدة" else "New Card"
+                },
+                if (userSettings.thirdCardEnabled) userSettings.thirdCardNumber else "••••",
+                listOf(Color(0xFF34169A), Color(0xFF5D34FF))
+            )
+        }
+    }
+
+    val openSlotAction: (CardHubSlot) -> Unit = { slot ->
+        when (slot) {
+            CardHubSlot.CLASSIC -> onOpenDashboard()
+            CardHubSlot.VISA -> {
+                if (userSettings.visaCardProvider.equals("BINANCE", ignoreCase = true)) {
+                    onOpenBinanceWallet()
+                } else {
+                    onOpenVisaDetails()
+                }
+            }
+            CardHubSlot.THIRD -> {
+                if (!userSettings.thirdCardEnabled) {
+                    showEditThirdCardDialog = true
+                } else if (userSettings.thirdCardProvider.equals("BINANCE", ignoreCase = true)) {
+                    onOpenBinanceWallet()
+                } else {
+                    onOpenVisaDetails()
                 }
             }
         }
+    }
 
-        if (isCloudSyncPending) {
-            val skeletonCount = if (userSettings.thirdCardEnabled) 3 else 2
-            itemsIndexed(
-                items = (0 until skeletonCount).toList(),
-                key = { _, idx -> "cloud_card_skeleton_$idx" }
-            ) { idx, _ ->
-                CloudCardShimmerPlaceholder(
-                    isDark = isDark,
-                    index = idx
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.heroTop, palette.heroMid, palette.heroBottom)
                 )
-            }
-        } else if (!isReorderMode && layoutInfo.columns >= 2) {
-            item(key = "tablet_top_row_${orderedSlots[0].id}_${orderedSlots[1].id}") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    androidx.compose.runtime.key(orderedSlots[0].id) {
-                        renderSlot(orderedSlots[0], Modifier.weight(1f))
-                    }
-                    androidx.compose.runtime.key(orderedSlots[1].id) {
-                        renderSlot(orderedSlots[1], Modifier.weight(1f))
+            )
+            .nestedScroll(nestedScrollConnection)
+    ) {
+        // 1. Royal Indigo Collapsible Hero Header
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(currentHeroDp)
+                .statusBarsPadding()
+                .padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CardHubHeroTopBar(
+                avatarUrl = userAvatarUrl,
+                displayName = userDisplayName,
+                isArabic = isArabic,
+                isReorderMode = showManageCardsDialog,
+                pendingAlertsCount = pendingSmsCount,
+                hasUpdateAvailable = hasAppUpdateAvailable,
+                onAvatarClick = onOpenDrawer,
+                onCardsManageClick = { showManageCardsDialog = true },
+                onNotificationsClick = {
+                    if (hasAppUpdateAvailable && pendingSmsCount == 0) {
+                        onOpenUpdateDialog()
+                    } else {
+                        onOpenBaridiMobSync()
                     }
                 }
-            }
-            item(key = "tablet_bottom_${orderedSlots[2].id}") {
-                androidx.compose.runtime.key(orderedSlots[2].id) {
-                    renderSlot(
-                        orderedSlots[2],
-                        Modifier
+            )
+
+            AnimatedHeroBalanceDisplay(
+                balance = summary.totalBalance,
+                currencyCode = strings.currencyCode,
+                monthlyDeltaPercent = monthlyDeltaPercent,
+                isArabic = isArabic,
+                collapseFraction = collapseFraction,
+                onToggleStealth = onToggleStealth
+            )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Crossfade between Full Card Pager (Expanded) and Peeking Card Strip (Collapsed)
+            val cardAlpha = (1f - collapseFraction * 1.9f).coerceIn(0f, 1f)
+            val peekAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                if (cardAlpha > 0.02f) {
+                    Column(
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 540.dp)
-                    )
-                }
-            }
-        } else {
-            itemsIndexed(
-                items = orderedSlots,
-                key = { _, slot -> slot.id }
-            ) { index, slot ->
-                val isBeingDragged = isReorderMode && draggedSlot == slot
-                val currentOrdered by rememberUpdatedState(orderedSlots)
-                val currentOnUpdateOrder by rememberUpdatedState(onUpdateCardOrder)
-
-                val animatedLiftScale by animateFloatAsState(
-                    targetValue = if (isBeingDragged) 1.025f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = 0.84f,
-                        stiffness = 380f
-                    ),
-                    label = "card_drag_lift_scale_${slot.id}"
-                )
-
-                val itemBaseModifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .zIndex(if (isBeingDragged) 2f else 0f)
-                    .onSizeChanged { slotHeights[slot] = it.height.toFloat() }
-                    .graphicsLayer {
-                        translationY = if (isBeingDragged) dragOffsetY else 0f
-                        scaleX = animatedLiftScale
-                        scaleY = animatedLiftScale
-                    }
-                    .then(
-                        if (keepReorderItemAnim) {
-                            Modifier.animateItem(
-                                placementSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )
+                            .graphicsLayer {
+                                alpha = cardAlpha
+                                val s = 1f - collapseFraction * 0.08f
+                                scaleX = s
+                                scaleY = s
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (isCloudSyncPending) {
+                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                CloudCardShimmerPlaceholder(isDark = true, index = 0)
+                            }
                         } else {
-                            Modifier
-                        }
-                    )
-
-                ReorderableCardSlotFrame(
-                    slot = slot,
-                    index = index,
-                    totalCount = orderedSlots.size,
-                    isArabic = isArabic,
-                    isDark = isDark,
-                    isReorderMode = isReorderMode,
-                    isDragging = isBeingDragged,
-                    onMoveUp = {
-                        val updated = CardHubOrder.moveUp(orderedSlots, slot)
-                        if (updated != orderedSlots) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onUpdateCardOrder(updated)
-                        }
-                    },
-                    onMoveDown = {
-                        val updated = CardHubOrder.moveDown(orderedSlots, slot)
-                        if (updated != orderedSlots) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onUpdateCardOrder(updated)
-                        }
-                    },
-                    dragHandleModifier = Modifier.pointerInput(slot) {
-                        detectVerticalDragGestures(
-                            onDragStart = {
-                                draggedSlot = slot
-                                dragOffsetY = 0f
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            },
-                            onDragEnd = {
-                                draggedSlot = null
-                                dragOffsetY = 0f
-                            },
-                            onDragCancel = {
-                                draggedSlot = null
-                                dragOffsetY = 0f
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                val liveOrder = currentOrdered
-                                val liveIdx = liveOrder.indexOf(slot)
-                                if (liveIdx < 0) return@detectVerticalDragGestures
-                                dragOffsetY += dragAmount
-
-                                if (dragOffsetY > 0f && liveIdx < liveOrder.lastIndex) {
-                                    val nextSlot = liveOrder[liveIdx + 1]
-                                    val neighborHeight = (slotHeights[nextSlot] ?: 560f) + spacingPx
-                                    if (dragOffsetY > neighborHeight * 0.52f) {
-                                        val updated = CardHubOrder.move(liveOrder, liveIdx, liveIdx + 1)
-                                        currentOnUpdateOrder(updated)
-                                        dragOffsetY -= neighborHeight
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                } else if (dragOffsetY < 0f && liveIdx > 0) {
-                                    val prevSlot = liveOrder[liveIdx - 1]
-                                    val neighborHeight = (slotHeights[prevSlot] ?: 560f) + spacingPx
-                                    if (-dragOffsetY > neighborHeight * 0.52f) {
-                                        val updated = CardHubOrder.move(liveOrder, liveIdx, liveIdx - 1)
-                                        currentOnUpdateOrder(updated)
-                                        dragOffsetY += neighborHeight
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                pageSpacing = 12.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { page ->
+                                val slot = orderedSlots[page]
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .widthIn(max = 540.dp)
+                                ) {
+                                    when (slot) {
+                                        CardHubSlot.CLASSIC -> {
+                                            EdahabiaCardRealistic(
+                                                summary = summary,
+                                                userSettings = userSettings,
+                                                bankSpec = bankSpec,
+                                                isArabic = isArabic,
+                                                isDark = isDark,
+                                                onClick = onOpenDashboard,
+                                                onLongPressEdit = { openCardEditorWithStepUp { showEditClassicCardDialog = true } }
+                                            )
+                                        }
+                                        CardHubSlot.VISA -> {
+                                            val visaProvider = userSettings.visaCardProvider.uppercase()
+                                            VisaCardRealistic(
+                                                provider = visaProvider,
+                                                holderName = userSettings.visaCardHolderName,
+                                                cardNumber = userSettings.visaCardNumber,
+                                                expiry = userSettings.visaCardExpiry,
+                                                cvc = userSettings.visaCardCvc,
+                                                cardTestTag = "visa_hub_card",
+                                                binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                                                binanceHoldingsCount = binanceHoldingsCount,
+                                                isArabic = isArabic,
+                                                isDark = isDark,
+                                                onClick = {
+                                                    if (visaProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
+                                                },
+                                                onLongPressEdit = { openCardEditorWithStepUp { showEditVisaCardDialog = true } }
+                                            )
+                                        }
+                                        CardHubSlot.THIRD -> {
+                                            if (userSettings.thirdCardEnabled) {
+                                                val thirdProvider = userSettings.thirdCardProvider.uppercase()
+                                                VisaCardRealistic(
+                                                    provider = thirdProvider,
+                                                    holderName = userSettings.thirdCardHolderName,
+                                                    cardNumber = userSettings.thirdCardNumber,
+                                                    expiry = userSettings.thirdCardExpiry,
+                                                    cvc = userSettings.thirdCardCvc,
+                                                    cardTestTag = "third_hub_card",
+                                                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                                                    binanceHoldingsCount = binanceHoldingsCount,
+                                                    isArabic = isArabic,
+                                                    isDark = isDark,
+                                                    onClick = {
+                                                        if (thirdProvider == "BINANCE") onOpenBinanceWallet() else onOpenVisaDetails()
+                                                    },
+                                                    onLongPressEdit = { openCardEditorWithStepUp { showEditThirdCardDialog = true } }
+                                                )
+                                            } else {
+                                                AddThirdCardSlotCard(
+                                                    isArabic = isArabic,
+                                                    onClick = { showEditThirdCardDialog = true }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        )
-                    },
-                    modifier = itemBaseModifier
-                ) {
-                    renderSlot(slot, Modifier.fillMaxWidth())
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Clean Pager Dots
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                orderedSlots.forEachIndexed { idx, _ ->
+                                    val selected = pagerState.currentPage == idx
+                                    Box(
+                                        modifier = Modifier
+                                            .height(6.dp)
+                                            .width(if (selected) 18.dp else 6.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (selected) Color.White else Color.White.copy(alpha = 0.34f)
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (peekAlpha > 0.02f) {
+                    CompactPeekingCardStrip(
+                        cardLabel = activePeekSpec.first,
+                        maskedDigits = activePeekSpec.second,
+                        gradientColors = activePeekSpec.third,
+                        isArabic = isArabic,
+                        onClick = { openSlotAction(activeSlot) },
+                        modifier = Modifier
+                            .graphicsLayer { alpha = peekAlpha }
+                            .offset(y = 12.dp)
+                    )
                 }
             }
         }
 
-        item(key = "cards_hub_bottom_spacer") {
-            Spacer(modifier = Modifier.height(dimens.spacingLg))
-        }
+        // 2. Rounded White / Dark-Obsidian Sheet Body below the Hero
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = (currentHeroDp - 16.dp).coerceAtLeast(130.dp)),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = palette.sheetBg,
+            shadowElevation = 20.dp
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .adaptiveContentWidth(dimens.contentMaxWidth),
+                    contentPadding = PaddingValues(
+                        start = 18.dp,
+                        end = 18.dp,
+                        top = 18.dp,
+                        bottom = effectiveOuterPadding.calculateBottomPadding() + 96.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item(key = "hub_quick_actions") {
+                        CardHubQuickActionsRow(
+                            isArabic = isArabic,
+                            palette = palette,
+                            onDepositClick = onQuickDeposit,
+                            onSwitchCardsClick = { showManageCardsDialog = true },
+                            onWithdrawClick = onQuickWithdraw
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+
+                    item(key = "hub_recent_tx_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "أحدث المعاملات" else "Recent Transactions",
+                                color = palette.textPrimary,
+                                fontFamily = font,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isArabic) "عرض الكل" else "View All",
+                                color = palette.linkViolet,
+                                fontFamily = font,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onOpenDashboard)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .testTag("cards_hub_view_all_btn")
+                            )
+                        }
+                    }
+
+                    if (recentTransactions.isEmpty()) {
+                        item(key = "hub_empty_tx") {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            EmptyHubTransactionsCard(
+                                isArabic = isArabic,
+                                palette = palette,
+                                onAddDeposit = onQuickDeposit
+                            )
+                        }
+                    } else {
+                        items(
+                            items = recentTransactions,
+                            key = { tx -> "hub_tx_${tx.id}" }
+                        ) { tx ->
+                            SwipeableHubTransactionRow(
+                                transaction = tx,
+                                currencyCode = strings.currencyCode,
+                                isArabic = isArabic,
+                                palette = palette,
+                                isOpened = openedSwipeTxId == tx.id,
+                                onRevealChange = { open ->
+                                    openedSwipeTxId = if (open) tx.id else if (openedSwipeTxId == tx.id) null else openedSwipeTxId
+                                },
+                                onEdit = { onEditTransaction(tx) },
+                                onDelete = {
+                                    if (openedSwipeTxId == tx.id) openedSwipeTxId = null
+                                    onDeleteTransaction(tx)
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
 
-    Box(modifier = modifier.fillMaxSize()) {
-        cardsBody()
+@Composable
+private fun ManageAndReorderCardsDialog(
+    orderedSlots: List<CardHubSlot>,
+    userSettings: UserSettings,
+    isArabic: Boolean,
+    isDark: Boolean,
+    isScreenshotProtected: Boolean,
+    onToggleScreenshotShield: () -> Unit,
+    onUpdateCardOrder: (List<CardHubSlot>) -> Unit,
+    onEditSlot: (CardHubSlot) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LiquidGlassTheme.colors
+    val font = hubDisplayFont(isArabic)
+    val isStealth = LocalStealthMode.current
+    val bankSpec = AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
+        )
+    ) {
+        ProvideFullBlurDialogSurface {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = colors.dialogBackground,
+                    border = BorderStroke(1.dp, colors.glassBorder),
+                    shadowElevation = 24.dp,
+                    modifier = Modifier
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "إدارة وترتيب البطاقات" else "Manage & Order Cards",
+                                color = colors.textPrimary,
+                                fontFamily = font,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = if (isArabic) "إغلاق" else "Close",
+                                    tint = colors.textMuted
+                                )
+                            }
+                        }
+
+                        orderedSlots.forEachIndexed { index, slot ->
+                            val (title, subtitle) = when (slot) {
+                                CardHubSlot.CLASSIC -> {
+                                    val titleTxt = if (isArabic) bankSpec.nameAr else bankSpec.nameEn
+                                    val subTxt = formatCardDigitsDisplay(userSettings.classicCardNumber, isStealth)
+                                    titleTxt to subTxt
+                                }
+                                CardHubSlot.VISA -> {
+                                    val titleTxt = when (userSettings.visaCardProvider.uppercase()) {
+                                        "REDOTPAY" -> if (isArabic) "بطاقة RedotPay" else "RedotPay Visa"
+                                        "BYBIT" -> if (isArabic) "بطاقة Bybit" else "Bybit Card"
+                                        "BINANCE" -> if (isArabic) "بطاقة Binance" else "Binance Card"
+                                        else -> if (isArabic) "بطاقة Visa الدولية" else "International Visa"
+                                    }
+                                    val subTxt = formatCardDigitsDisplay(userSettings.visaCardNumber, isStealth)
+                                    titleTxt to subTxt
+                                }
+                                CardHubSlot.THIRD -> {
+                                    if (userSettings.thirdCardEnabled) {
+                                        val titleTxt = if (isArabic) "البطاقة الثالثة • ${userSettings.thirdCardProvider}" else "Third Card • ${userSettings.thirdCardProvider}"
+                                        titleTxt to formatCardDigitsDisplay(userSettings.thirdCardNumber, isStealth)
+                                    } else {
+                                        (if (isArabic) "إضافة بطاقة ثالثة" else "Add Third Card") to
+                                            (if (isArabic) "اضغط لإعداد بطاقة جديدة" else "Tap edit to add a 3rd card")
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(colors.glassSurface)
+                                    .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = title,
+                                        color = colors.textPrimary,
+                                        fontFamily = font,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = subtitle,
+                                        color = colors.textMuted,
+                                        fontFamily = font,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = {
+                                        val updated = CardHubOrder.moveUp(orderedSlots, slot)
+                                        if (updated != orderedSlots) onUpdateCardOrder(updated)
+                                    },
+                                    enabled = index > 0,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("card_move_up_${slot.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowUp,
+                                        contentDescription = if (isArabic) "تقديم" else "Move earlier",
+                                        tint = if (index > 0) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val updated = CardHubOrder.moveDown(orderedSlots, slot)
+                                        if (updated != orderedSlots) onUpdateCardOrder(updated)
+                                    },
+                                    enabled = index < orderedSlots.lastIndex,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .testTag("card_move_down_${slot.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = if (isArabic) "تأخير" else "Move later",
+                                        tint = if (index < orderedSlots.lastIndex) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onEditSlot(slot) },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = if (isArabic) "تعديل البطاقة" else "Edit card",
+                                        tint = colors.primaryNeon,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = colors.glassBorderSubtle)
+
+                        // Quick Shield Protection row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.glassSurface)
+                                .clickable(onClick = onToggleScreenshotShield)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("cards_hub_shield_top_button"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = null,
+                                    tint = if (isScreenshotProtected) colors.adaptiveEmerald else colors.textMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = if (isArabic) "حماية منع تصوير الشاشة" else "Screenshot Shield",
+                                    color = colors.textPrimary,
+                                    fontFamily = font,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                text = if (isScreenshotProtected) {
+                                    if (isArabic) "مفعّلة" else "ON"
+                                } else {
+                                    if (isArabic) "معطّلة" else "OFF"
+                                },
+                                color = if (isScreenshotProtected) colors.adaptiveEmerald else colors.textMuted,
+                                fontFamily = font,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
 
 @Composable
 private fun CloudCardShimmerPlaceholder(
@@ -3106,250 +3293,3 @@ private fun DrawScope.drawAlgerianBankArtwork(
         )
     }
 }
-
-@Composable
-private fun ReorderableCardSlotFrame(
-    slot: CardHubSlot,
-    index: Int,
-    totalCount: Int,
-    isArabic: Boolean,
-    isDark: Boolean,
-    isReorderMode: Boolean,
-    isDragging: Boolean,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
-    dragHandleModifier: Modifier,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val colors = LiquidGlassTheme.colors
-    val typo = LocalAdaptiveTypography.current
-
-    val slotLabel = when (slot) {
-        CardHubSlot.CLASSIC -> if (isArabic) "البطاقة الأساسية" else "Primary Card"
-        CardHubSlot.VISA -> if (isArabic) "البطاقة الدولية" else "Secondary Card"
-        CardHubSlot.THIRD -> if (isArabic) "البطاقة الثالثة" else "Third Card"
-    }
-
-    // Single unified critically-damped spring progress so frame background, border stroke,
-    // card GPU scale, and header controls move in exact lockstep at 120fps without re-measuring Canvas cards.
-    val reorderProgress by animateFloatAsState(
-        targetValue = if (isReorderMode) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.88f,
-            stiffness = 320f
-        ),
-        label = "reorder_frame_progress"
-    )
-
-    val dragBorderColor by animateColorAsState(
-        targetValue = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan.copy(alpha = if (isDark) 0.50f else 0.44f),
-        animationSpec = tween(durationMillis = 180),
-        label = "reorder_drag_border_color"
-    )
-
-    val frameBaseBg = if (isDark) Color(0xFF0B1324).copy(alpha = 0.72f) else colors.glassCard.copy(alpha = 0.85f)
-    val frameCornerShape = remember { RoundedCornerShape(24.dp) }
-
-    Column(
-        modifier = modifier
-            .then(
-                if (isDragging) {
-                    Modifier.shadow(
-                        elevation = 18.dp,
-                        shape = frameCornerShape,
-                        spotColor = colors.adaptiveEmerald.copy(alpha = 0.45f)
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .drawBehind {
-                if (reorderProgress > 0.005f) {
-                    val cornerPx = 24.dp.toPx()
-                    val strokePx = (if (isDragging) 2.dp else 1.25.dp).toPx()
-                    val halfStroke = strokePx * 0.5f
-                    drawRoundRect(
-                        color = frameBaseBg.copy(alpha = frameBaseBg.alpha * reorderProgress),
-                        topLeft = Offset.Zero,
-                        size = size,
-                        cornerRadius = CornerRadius(cornerPx, cornerPx)
-                    )
-                    drawRoundRect(
-                        color = dragBorderColor.copy(alpha = dragBorderColor.alpha * reorderProgress),
-                        topLeft = Offset(halfStroke, halfStroke),
-                        size = Size(
-                            (size.width - strokePx).coerceAtLeast(0f),
-                            (size.height - strokePx).coerceAtLeast(0f)
-                        ),
-                        cornerRadius = CornerRadius(
-                            (cornerPx - halfStroke).coerceAtLeast(0f),
-                            (cornerPx - halfStroke).coerceAtLeast(0f)
-                        ),
-                        style = Stroke(width = strokePx)
-                    )
-                }
-            }
-    ) {
-        AnimatedVisibility(
-            visible = isReorderMode,
-            enter = fadeIn(tween(durationMillis = 220, delayMillis = 25, easing = FastOutSlowInEasing)) +
-                expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = 0.88f,
-                        stiffness = 320f,
-                        visibilityThreshold = IntSize.VisibilityThreshold
-                    ),
-                    expandFrom = Alignment.Top
-                ) +
-                scaleIn(
-                    initialScale = 0.96f,
-                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 320f)
-                ),
-            exit = fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing)) +
-                shrinkVertically(
-                    animationSpec = spring(
-                        dampingRatio = 0.90f,
-                        stiffness = 340f,
-                        visibilityThreshold = IntSize.VisibilityThreshold
-                    ),
-                    shrinkTowards = Alignment.Top
-                ) +
-                scaleOut(
-                    targetScale = 0.96f,
-                    animationSpec = tween(durationMillis = 150)
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.adaptiveCyan.copy(alpha = 0.18f))
-                            .border(1.dp, colors.adaptiveCyan.copy(alpha = 0.50f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "#${index + 1}",
-                            color = colors.adaptiveCyan,
-                            fontSize = typo.caption,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        text = slotLabel,
-                        color = colors.textPrimary,
-                        fontSize = typo.bodySm,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    IconButton(
-                        onClick = onMoveUp,
-                        enabled = index > 0,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("card_move_up_${slot.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = if (isArabic) "نقل للأعلى" else "Move up",
-                            tint = if (index > 0) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onMoveDown,
-                        enabled = index < totalCount - 1,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("card_move_down_${slot.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isArabic) "نقل للأسفل" else "Move down",
-                            tint = if (index < totalCount - 1) colors.textPrimary else colors.textMuted.copy(alpha = 0.35f)
-                        )
-                    }
-
-                    Box(
-                        modifier = dragHandleModifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (isDragging) colors.adaptiveEmerald.copy(alpha = 0.24f)
-                                else colors.adaptiveCyan.copy(alpha = 0.14f)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan.copy(alpha = 0.42f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .testTag("card_drag_handle_${slot.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DragHandle,
-                            contentDescription = if (isArabic) "اسحب لإعادة الترتيب" else "Drag to reorder",
-                            tint = if (isDragging) colors.adaptiveEmerald else colors.adaptiveCyan,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Scale the card purely on the GPU so its Canvas width never changes during animation.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    val s = 1f - (0.055f * reorderProgress)
-                    scaleX = s
-                    scaleY = s
-                }
-        ) {
-            content()
-        }
-
-        AnimatedVisibility(
-            visible = isReorderMode,
-            enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.88f,
-                    stiffness = 320f,
-                    visibilityThreshold = IntSize.VisibilityThreshold
-                )
-            ),
-            exit = shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.90f,
-                    stiffness = 340f,
-                    visibilityThreshold = IntSize.VisibilityThreshold
-                )
-            )
-        ) {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-    }
-}
-
-

@@ -34,7 +34,6 @@ interface StringsBundle {
     val comingSoon: String
     val visaComingSoonDesc: String
     val backToCards: String
-    val activeCardsCount: String
     val currentAccount: String
     val editCardTitle: String
     val editCardSubtitle: String
@@ -113,7 +112,6 @@ interface StringsBundle {
     val themeLight: String
     val themeSystem: String
 
-    val biometricUnlock: String
     val biometricPromptTitle: String
     val biometricPromptSubtitle: String
     val biometricUnlockAction: String
@@ -201,7 +199,6 @@ object EnglishStrings : StringsBundle {
     override val comingSoon = "Coming Soon"
     override val visaComingSoonDesc = "International payments, online subscriptions and multi-currency balances will be available very soon in Vaultix."
     override val backToCards = "Back to Cards"
-    override val activeCardsCount = "2 Cards Active"
     override val currentAccount = "Current Account • CCP"
     override val editCardTitle = "Edit Classic Card"
     override val editCardSubtitle = "Customize your personal Algérie Poste card details"
@@ -280,7 +277,6 @@ object EnglishStrings : StringsBundle {
     override val themeLight = "Light"
     override val themeSystem = "System"
 
-    override val biometricUnlock = "Biometric Unlock (Fingerprint / Face)"
     override val biometricPromptTitle = "Unlock Vaultix"
     override val biometricPromptSubtitle = "Touch fingerprint sensor or verify face to continue"
     override val biometricUnlockAction = "Unlock with Biometrics"
@@ -393,7 +389,6 @@ object ArabicStrings : StringsBundle {
     override val comingSoon = "قريباً"
     override val visaComingSoonDesc = "خدمات الدفع الدولي، الاشتراكات العالمية وحسابات العملات الأجنبية ستتوفر قريباً جداً في Vaultix."
     override val backToCards = "العودة إلى البطاقات"
-    override val activeCardsCount = "بطاقتان نشطتان"
     override val currentAccount = "حساب بريدي جاري"
     override val editCardTitle = "تعديل معلومات البطاقة"
     override val editCardSubtitle = "تخصيص بيانات بطاقة بريد الجزائر الكلاسيكية"
@@ -471,7 +466,6 @@ object ArabicStrings : StringsBundle {
     override val themeLight = "فاتح"
     override val themeSystem = "تلقائي"
 
-    override val biometricUnlock = "فتح القفل بالبصمة والتعرف على الوجه"
     override val biometricPromptTitle = "فتح قفل $APP_NAME"
     override val biometricPromptSubtitle = "المس مستشعر البصمة أو تحقق من الوجه للمتابعة"
     override val biometricUnlockAction = "فتح القفل بالبصمة"
@@ -618,7 +612,7 @@ fun formatDate(millis: Long): String {
 }
 
 fun formatDate(millis: Long, isArabic: Boolean): String {
-    val locale = if (isArabic) Locale("ar") else Locale.US
+    val locale = if (isArabic) Locale.forLanguageTag("ar") else Locale.US
     val sdf = SimpleDateFormat("dd MMM yyyy", locale)
     return sdf.format(Date(millis))
 }

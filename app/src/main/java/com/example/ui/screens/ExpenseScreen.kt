@@ -26,10 +26,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -213,7 +213,7 @@ fun ExpenseScreen(
                             LiquidEmptyStateCard(
                                 title = strings.emptyExpensesTitle,
                                 description = strings.emptyExpensesDesc,
-                                icon = Icons.Default.TrendingDown,
+                                icon = Icons.AutoMirrored.Filled.TrendingDown,
                                 iconColor = colors.adaptiveRose,
                                 actionText = strings.addFirstExpense,
                                 onActionClick = onAddExpenseClick
@@ -297,7 +297,7 @@ fun ExpenseScreen(
                         LiquidEmptyStateCard(
                             title = strings.emptyExpensesTitle,
                             description = strings.emptyExpensesDesc,
-                            icon = Icons.Default.TrendingDown,
+                            icon = Icons.AutoMirrored.Filled.TrendingDown,
                             iconColor = colors.adaptiveRose,
                             actionText = strings.addFirstExpense,
                             onActionClick = onAddExpenseClick

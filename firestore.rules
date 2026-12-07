@@ -39,6 +39,14 @@ service cloud.firestore {
       return val is number && val >= minVal && val <= maxVal;
     }
 
+    function optIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function optIntMin(val, minVal) {
+      return val is int && val >= minVal;
+    }
+
     function isValidUserProfile(data, userId) {
       return data.userId is string &&
              data.userId == userId &&
@@ -100,14 +108,13 @@ service cloud.firestore {
 
     function isValidVaultSettingsPrimary(data, userId) {
       return data.userId == userId &&
-             data.userId == request.auth.uid &&
              data.salaryAmount is number && data.salaryAmount >= 0 &&
              data.salaryPayday is int && data.salaryPayday >= 1 && data.salaryPayday <= 31 &&
              optStr(data.salaryEmployer, 120) &&
              data.salaryAutoCredit is bool &&
              optStr(data.get('lastCreditedMonthYear', ''), 20) &&
              data.get('biometricEnabled', false) is bool &&
-             (data.get('autoLockTimeoutSeconds', 30) is int && data.get('autoLockTimeoutSeconds', 30) >= -1 && data.get('autoLockTimeoutSeconds', 30) <= 3600) &&
+             optIntRange(data.get('autoLockTimeoutSeconds', 30), -1, 3600) &&
              data.get('hasCompletedPermissionsOnboarding', false) is bool &&
              data.savingsWalletBalance is number && data.savingsWalletBalance >= 0 &&
              data.savingsGoalAmount is number && data.savingsGoalAmount >= 0 &&
@@ -145,6 +152,7 @@ service cloud.firestore {
              data.get('tabularNumbersEnabled', false) is bool &&
              data.get('layoutDensity', 'COMFORTABLE') in ['COMPACT', 'COMFORTABLE', 'LARGE'] &&
              data.get('reduceMotionEnabled', false) is bool &&
+             data.get('powerSavingModeEnabled', false) is bool &&
              data.get('hapticFeedbackEnabled', true) is bool &&
              data.get('stealthOnLaunch', false) is bool &&
              data.get('liquidGlassLabEnabled', false) is bool &&
@@ -158,7 +166,7 @@ service cloud.firestore {
              optRange(data.get('liquidGlassSpecularStrength', 0.85), 0.0, 1.401) &&
              optRange(data.get('liquidGlassTintAlpha', 0.40), 0.119, 0.781) &&
              optRange(data.get('liquidGlassAccentGlowAlpha', 0.24), 0.0, 0.501) &&
-             (data.get('lastBackupTimestamp', 0) is int && data.get('lastBackupTimestamp', 0) >= 0) &&
+             optIntMin(data.get('lastBackupTimestamp', 0), 0) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -357,7 +365,7 @@ service cloud.firestore {
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
                            'amoledBlackEnabled', 'glassIntensity',
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
-                           'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
+                           'layoutDensity', 'reduceMotionEnabled', 'powerSavingModeEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
                            'liquidGlassLabEnabled', 'liquidGlassCornerRadiusDp', 'liquidGlassBlurRadiusDp',
                            'liquidGlassRefractionStrength', 'liquidGlassEdgeFalloff', 'liquidGlassLensZoom',
@@ -385,7 +393,7 @@ service cloud.firestore {
                            'breathingGlowEnabled', 'screenshotProtectionEnabled',
                            'amoledBlackEnabled', 'glassIntensity',
                            'cornerStyle', 'fontStylePreference', 'tabularNumbersEnabled',
-                           'layoutDensity', 'reduceMotionEnabled', 'hapticFeedbackEnabled',
+                           'layoutDensity', 'reduceMotionEnabled', 'powerSavingModeEnabled', 'hapticFeedbackEnabled',
                            'stealthOnLaunch',
                            'liquidGlassLabEnabled', 'liquidGlassCornerRadiusDp', 'liquidGlassBlurRadiusDp',
                            'liquidGlassRefractionStrength', 'liquidGlassEdgeFalloff', 'liquidGlassLensZoom',

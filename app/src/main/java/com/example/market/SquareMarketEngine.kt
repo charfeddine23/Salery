@@ -541,9 +541,9 @@ object SquareMarketCatalog {
                 extractedToday.forEach { (key, pt) ->
                     val prevPt = completePrev[key]
                     completePrev[key] = SquareAssetPricePoint(
-                        primaryPrice = if ((prevPt?.primaryPrice ?: 0.0) > 0.0) prevPt!!.primaryPrice else pt.primaryPrice,
-                        secondaryPrice = if ((prevPt?.secondaryPrice ?: 0.0) > 0.0) prevPt!!.secondaryPrice else pt.secondaryPrice,
-                        usdPrice = if ((prevPt?.usdPrice ?: 0.0) > 0.0) prevPt!!.usdPrice else pt.usdPrice
+                        primaryPrice = prevPt?.primaryPrice?.takeIf { it > 0.0 } ?: pt.primaryPrice,
+                        secondaryPrice = prevPt?.secondaryPrice?.takeIf { it > 0.0 } ?: pt.secondaryPrice,
+                        usdPrice = prevPt?.usdPrice?.takeIf { it > 0.0 } ?: pt.usdPrice
                     )
                 }
                 SquareDailyBaselineState(
@@ -561,11 +561,12 @@ object SquareMarketCatalog {
                 extractedToday.forEach { (key, pt) ->
                     val oldPt = updatedPrev[key]
                     updatedPrev[key] = SquareAssetPricePoint(
-                        primaryPrice = if ((oldPt?.primaryPrice ?: 0.0) > 0.0) oldPt!!.primaryPrice else pt.primaryPrice,
-                        secondaryPrice = if ((oldPt?.secondaryPrice ?: 0.0) > 0.0) oldPt!!.secondaryPrice else pt.secondaryPrice,
-                        usdPrice = if ((oldPt?.usdPrice ?: 0.0) > 0.0) oldPt!!.usdPrice else pt.usdPrice
+                        primaryPrice = oldPt?.primaryPrice?.takeIf { it > 0.0 } ?: pt.primaryPrice,
+                        secondaryPrice = oldPt?.secondaryPrice?.takeIf { it > 0.0 } ?: pt.secondaryPrice,
+                        usdPrice = oldPt?.usdPrice?.takeIf { it > 0.0 } ?: pt.usdPrice
                     )
                 }
+
                 SquareDailyBaselineState(
                     previousDayDate = existing.previousDayDate.ifBlank { todayKey },
                     previousDayPrices = updatedPrev,

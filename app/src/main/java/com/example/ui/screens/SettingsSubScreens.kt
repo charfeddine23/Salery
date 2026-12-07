@@ -1053,11 +1053,12 @@ private fun EditAccountProfileDialog(
         currentAvatarBitmap,
         googleAvatarBitmap
     ) {
+        val localUri = pickedPhotoUri
         value = when {
             removeCustomPhoto -> googleAvatarBitmap
-            pickedPhotoUri != null -> withContext(Dispatchers.IO) {
+            localUri != null -> withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(pickedPhotoUri!!)?.use { stream ->
+                    context.contentResolver.openInputStream(localUri)?.use { stream ->
                         BitmapFactory.decodeStream(stream)?.asImageBitmap()
                     }
                 }.getOrNull()

@@ -1,6 +1,8 @@
 package com.example.data
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CardGiftcard
@@ -12,11 +14,9 @@ import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Paid
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.Color
@@ -190,7 +190,7 @@ object ExpenseCategories {
         id = "investment",
         nameEn = "Investment Return",
         nameAr = "عائد استثمار",
-        icon = Icons.Default.TrendingUp,
+        icon = Icons.AutoMirrored.Filled.TrendingUp,
         color = Color(0xFF3B82F6),
         isExpense = false
     )
@@ -199,7 +199,7 @@ object ExpenseCategories {
         id = "transfer",
         nameEn = "Bank Transfer",
         nameAr = "تحويل مالي",
-        icon = Icons.Default.Send,
+        icon = Icons.AutoMirrored.Filled.Send,
         color = Color(0xFF6366F1),
         isExpense = false
     )

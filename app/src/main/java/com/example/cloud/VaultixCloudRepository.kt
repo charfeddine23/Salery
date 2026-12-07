@@ -121,33 +121,6 @@ class VaultixCloudRepository(
         return rounded.coerceIn(min, max)
     }
 
-    fun observeUserProfile(userId: String): Flow<CloudUserProfile?> = flow {
-        val signedInUid = requireUserId()
-        check(signedInUid == userId) { "Signed-in user mismatch for profile stream." }
-        val path = "users/$userId"
-        emitAll(
-            userDocRef(userId)
-                .snapshots()
-                .map { snapshot ->
-                    snapshot.toObject(
-                        CloudUserProfile::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
-                }
-                .catch { error ->
-                    val firestoreError = generateSequence(error) { it.cause }
-                        .filterIsInstance<FirebaseFirestoreException>()
-                        .firstOrNull()
-                    if (firestoreError == null && error is CancellationException) throw error
-                    val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
-                        handleFirestoreError(toLog, OperationType.GET, path)
-                    }
-                    throw error
-                }
-        )
-    }
-
     private val knownValidDocPaths: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private suspend fun upsertDocSafely(

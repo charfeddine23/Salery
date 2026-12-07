@@ -1932,13 +1932,6 @@ object AlgPosteSmsInboxScanner {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun scanInbox(
-        context: Context,
-        maxRowsToInspect: Int = 500,
-        minTimestampMillis: Long = 0L
-    ): List<SmsSuggestionEntry> =
-        scanInboxWithBalances(context, maxRowsToInspect, minTimestampMillis).suggestions
-
     private fun readIncomingSmsMessages(
         context: Context,
         maxRowsToInspect: Int
@@ -2069,9 +2062,5 @@ object AlgPosteSmsInboxScanner {
             )?.let { snapshots.add(it) }
         }
         return snapshots.distinctBy { it.id }.sortedBy { it.timestampMillis }
-    }
-
-    fun scanLatestBalanceSnapshot(context: Context, maxRowsToInspect: Int = 500): SmsBalanceSnapshot? {
-        return scanAllBalanceSnapshots(context, maxRowsToInspect).maxByOrNull { it.timestampMillis }
     }
 }

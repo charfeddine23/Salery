@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Atm
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.filled.Fastfood
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Paid
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Storefront
@@ -77,7 +77,7 @@ object SmsSuggestionReasonCatalog {
         SmsReasonPreset("housing", "housing", "كراء وسكن", "Rent & Housing", Icons.Default.Home),
         SmsReasonPreset("health", "health", "صحة ودواء", "Healthcare", Icons.Default.MedicalServices),
         SmsReasonPreset("person_transfer", "other", "تحويل لشخص", "Sent to Person", Icons.AutoMirrored.Filled.Send),
-        SmsReasonPreset("taxes", "taxes_fees", "ضرائب ورسوم", "Taxes & Fees", Icons.Default.ReceiptLong)
+        SmsReasonPreset("taxes", "taxes_fees", "ضرائب ورسوم", "Taxes & Fees", Icons.AutoMirrored.Filled.ReceiptLong)
     )
 
     val incomeSources: List<SmsReasonPreset> = listOf(

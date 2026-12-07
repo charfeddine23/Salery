@@ -138,9 +138,6 @@ object SessionMetaStore {
     fun getLastCloudUid(context: Context): String =
         metaPrefs(context).getString("cloud_uid", "").orEmpty()
 
-    fun isGuestSessionActive(context: Context): Boolean =
-        getSessionRealm(context) == REALM_GUEST
-
     fun isExplicitGoogleSignedOut(context: Context): Boolean =
         metaPrefs(context).getBoolean("google_explicit_signed_out", false)
 
@@ -431,8 +428,6 @@ class PreferencesManager(context: Context) {
     init {
         guestPrefs.registerOnSharedPreferenceChangeListener(prefChangeListener)
     }
-
-    fun getPersistenceMode(): PrefsPersistenceMode = persistenceMode
 
     @Synchronized
     fun snapshotGuestSettingsDecrypted(): UserSettings {

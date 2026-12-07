@@ -910,14 +910,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     )
     val lastCloudSyncMillis: StateFlow<Long> = _lastCloudSyncMillis.asStateFlow()
 
-    private val _cloudUserProfile = MutableStateFlow<CloudUserProfile?>(null)
-    val cloudUserProfile: StateFlow<CloudUserProfile?> = _cloudUserProfile.asStateFlow()
-
     private val cloudSessionMutex = Mutex()
     private val cloudSyncPushMutex = Mutex()
     @Volatile
     private var activeCloudTransitionJob: Job? = null
-    private var cloudProfileObserverJob: Job? = null
     private var cloudAutoSyncJob: Job? = null
     @Volatile
     private var silentGoogleSignInAttempted = false
@@ -3080,7 +3076,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             _activeCloudUid.value = user.uid
             _storageRealm.value = StorageRealm.CLOUD_MEMORY
             prefsManager.switchToCloudMemoryMode(cleanCloudSettings)
-            _cloudUserProfile.value = null
             _cloudSyncState.value = CloudSyncUiState.Idle
             _lastCloudSyncMillis.value = 0L
             SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
@@ -3093,7 +3088,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         stopCloudProfileListener()
         resetSessionUiEphemeralState()
-        _cloudUserProfile.value = null
         _cloudSyncState.value = CloudSyncUiState.Idle
         if (runCatching { firebaseAuth?.currentUser != null }.getOrDefault(false)) {
             runCatching { firebaseAuth?.signOut() }
@@ -3310,7 +3304,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             cloudSessionMutex.withLock {
                                 clearCloudSessionInMemoryStorage(appCtx)
                             }
-                            _cloudUserProfile.value = null
                             userInteractedWithLockThisLaunch = true
                             _isAppLocked.value = false
                             _isAwaitingUnknownCloudLockGate.value = false
@@ -3364,7 +3357,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         stopCloudProfileListener()
         resetSessionUiEphemeralState()
-        _cloudUserProfile.value = null
         _cloudSyncState.value = CloudSyncUiState.Idle
         userInteractedWithLockThisLaunch = true
         _isAppLocked.value = false
@@ -3449,7 +3441,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
             var cloudSyncSucceeded = true
             var cloudFailureMsg = ""
-            if (isCloud && activeUser != null) {
+            if (currentRealm == StorageRealm.CLOUD_MEMORY && activeUser != null) {
                 if (fullDisplayName.isNotBlank()) {
                     runCatching {
                         activeUser.updateProfile(
@@ -3566,7 +3558,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
         } else {
             stopCloudProfileListener()
-            _cloudUserProfile.value = null
             if (_googleAuthState.value is GoogleAuthUiState.SignedIn) {
                 _googleAuthState.value = GoogleAuthUiState.SignedOut
             }
@@ -3578,18 +3569,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     private fun startCloudProfileListener(uid: String) {
         if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) return
-        cloudProfileObserverJob?.cancel()
-        cloudProfileObserverJob = viewModelScope.launch(Dispatchers.IO) {
-            val repo = cloudRepository ?: return@launch
-            try {
-                repo.observeUserProfile(uid).collect { profile ->
-                    _cloudUserProfile.value = profile
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-        }
         startCloudAutoSyncObserver(uid)
     }
 
@@ -3792,8 +3771,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun stopCloudProfileListener() {
-        cloudProfileObserverJob?.cancel()
-        cloudProfileObserverJob = null
         cloudAutoSyncJob?.cancel()
         cloudAutoSyncJob = null
         initialCloudHandshakeDoneForUid = null
@@ -4247,7 +4224,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         // Immediately stop all listeners & wipe active session UI state before any network call
         stopCloudProfileListener()
         resetSessionUiEphemeralState()
-        _cloudUserProfile.value = null
         _cloudSyncState.value = CloudSyncUiState.Idle
         userInteractedWithLockThisLaunch = true
         _isAppLocked.value = false
@@ -4320,7 +4296,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
 
                 var pushSucceededOrNotNeeded = !needsPush
-                if (canAttemptCloudFlush && needsPush && repo != null) {
+                if (wasCloudRealm && repo != null && needsPush) {
                     cloudSyncPushMutex.withLock {
                         val stillSameUser = runCatching {
                             firebaseAuth?.currentUser?.uid == activeUser.uid
@@ -4980,64 +4956,6 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         _toastEvent.emit(
                             if (isAr) "تعذرت المزامنة السحابية: $msg"
                             else "Cloud sync failed: $msg"
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun restoreFromCloud(showFeedback: Boolean = true) {
-        val user = firebaseAuth?.currentUser
-        val repo = cloudRepository
-        val isAr = settings.value.language == "ar"
-        if (user == null || repo == null || _storageRealm.value != StorageRealm.CLOUD_MEMORY) {
-            val msg = if (isAr) "سجّل الدخول بحساب سحابي أولاً للاستعادة" else "Sign in with a Cloud account first to restore"
-            _cloudSyncState.value = CloudSyncUiState.Error(msg)
-            if (showFeedback) {
-                viewModelScope.launch { _toastEvent.emit(msg) }
-            }
-            return
-        }
-
-        viewModelScope.launch {
-            cloudSyncPushMutex.withLock {
-                _cloudSyncState.value = CloudSyncUiState.Syncing
-                val pullResult = withContext(Dispatchers.IO) {
-                    repo.pullVaultFromCloud()
-                }
-                pullResult.onSuccess { pulled ->
-                    val (totalTx, totalDebts) = replaceActiveRealmWithCloudPull(
-                        uid = user.uid,
-                        pulled = pulled,
-                        forceApplySettings = true
-                    )
-                    hasLocalCloudSettingEdits = false
-                    withContext(Dispatchers.IO) {
-                        CloudPendingSyncCache.clear(getApplication(), user.uid)
-                    }
-                    initialCloudHandshakeDoneForUid = user.uid
-                    needsInitialCloudPullBeforePushForUid = null
-                    val now = System.currentTimeMillis()
-                    recordLastCloudSyncMillis(now)
-                    _cloudSyncState.value = CloudSyncUiState.Success(
-                        syncedAtMillis = now,
-                        transactionCount = totalTx,
-                        debtCount = totalDebts
-                    )
-                    if (showFeedback) {
-                        _toastEvent.emit(
-                            if (isAr) "تمت الاستعادة من السحابة ($totalTx معاملة • $totalDebts ديون) ✓"
-                            else "Restored from Cloud ($totalTx tx • $totalDebts debts) ✓"
-                        )
-                    }
-                }.onFailure { err ->
-                    val msg = friendlyCloudErrorMessage(err, isAr)
-                    _cloudSyncState.value = CloudSyncUiState.Error(msg)
-                    if (showFeedback) {
-                        _toastEvent.emit(
-                            if (isAr) "تعذرت الاستعادة من السحابة: $msg"
-                            else "Cloud restore failed: $msg"
                         )
                     }
                 }

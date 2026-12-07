@@ -60,6 +60,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyExchange
@@ -71,6 +72,7 @@ import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -98,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -128,6 +131,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.CcpAccountEntry
 import com.example.data.DebtType
 import com.example.data.HubVaultCodec
+import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.data.VaultAppPresets
 import com.example.data.VaultKeyEntry
@@ -586,6 +590,14 @@ private fun AuthenticatedVaultContent(
         viewModel.toggleStealthMode()
     }
 
+    LaunchedEffect(viewModel, context) {
+        viewModel.toastEvent.collect { message ->
+            if (message.isNotBlank()) {
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // Active route (hubRoutes = 4-page bottom banner outside cards; cardInnerRoutes = inside Classic Blue card)
     var currentRoute by remember { mutableStateOf("cards") }
     var highlightedDebtId by remember { mutableStateOf<Long?>(null) }
@@ -702,6 +714,7 @@ private fun AuthenticatedVaultContent(
     // Dialog States
     var showAddTransactionDialog by remember { mutableStateOf(false) }
     var addTransactionType by remember { mutableStateOf(TransactionType.EXPENSE) }
+    var editingHubTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
 
     var showAddDebtDialog by remember { mutableStateOf(false) }
     var addDebtType by remember { mutableStateOf(DebtType.OWED_BY_ME) }
@@ -819,18 +832,19 @@ private fun AuthenticatedVaultContent(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
                                     topBar = {
-                                        val isSubScreen = !isOnHubTabs
-                                        val isDemoRoute = currentRoute == "liquid_glass_demo"
-                                        val topBarWrapper: @Composable (@Composable () -> Unit) -> Unit = { barContent ->
-                                            if (isInOpaqueSettingsRoute) {
-                                                ProvideOpaqueSettingsSurface { barContent() }
-                                            } else {
-                                                barContent()
+                                        if (currentRoute != "cards") {
+                                            val isSubScreen = !isOnHubTabs
+                                            val isDemoRoute = currentRoute == "liquid_glass_demo"
+                                            val topBarWrapper: @Composable (@Composable () -> Unit) -> Unit = { barContent ->
+                                                if (isInOpaqueSettingsRoute) {
+                                                    ProvideOpaqueSettingsSurface { barContent() }
+                                                } else {
+                                                    barContent()
+                                                }
                                             }
-                                        }
-                                        topBarWrapper {
-                                            CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
-                                                MainTopAppBar(
+                                            topBarWrapper {
+                                                CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
+                                                    MainTopAppBar(
                                                 title = when (currentRoute) {
                                                     "cards" -> activeStrings.cardsHubTitle
                                                     "keys" -> if (isArabic) "المفاتيح" else "Keys"
@@ -910,6 +924,7 @@ private fun AuthenticatedVaultContent(
                                                 solidOpaqueBackground = isInOpaqueSettingsRoute,
                                                 forceLightForeground = isDemoRoute && LiquidGlassTheme.colors.isDark
                                             )
+                                                }
                                             }
                                         }
                                     },
@@ -935,6 +950,11 @@ private fun AuthenticatedVaultContent(
                                                         HubBottomBar(
                                                             currentRoute = currentRoute,
                                                             onRouteSelect = { currentRoute = it },
+                                                            onQuickAddClick = {
+                                                                editingHubTransaction = null
+                                                                addTransactionType = TransactionType.EXPENSE
+                                                                showAddTransactionDialog = true
+                                                            },
                                                             frameless = true
                                                         )
                                                     }
@@ -1014,6 +1034,16 @@ private fun AuthenticatedVaultContent(
                                 "cards" -> CardsHubScreen(
                                     summary = summary,
                                     userSettings = userSettings,
+                                    transactions = transactions,
+                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
+                                        ?: userSettings.localUsername.ifBlank {
+                                            listOf(userSettings.firstName, userSettings.lastName)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" ")
+                                        },
+                                    hasAppUpdateAvailable = updateUiState is AppUpdateUiState.Available ||
+                                        updateUiState is AppUpdateUiState.ReadyToInstall,
                                     isCloudSyncPending = isInitialCloudLaunchSyncPending,
                                     binancePortfolioTotalUsd = binancePortfolioTotalUsd,
                                     binanceHoldingsCount = binanceHoldings.size,
@@ -1039,7 +1069,32 @@ private fun AuthenticatedVaultContent(
                                         userSettings.latestSmsBalanceAmount
                                     } else null,
                                     pendingSmsCount = pendingSmsSuggestions.size,
-                                    onOpenBaridiMobSync = { currentRoute = "baridimob_sync" }
+                                    onOpenBaridiMobSync = { currentRoute = "baridimob_sync" },
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                        }
+                                    },
+                                    onOpenUpdateDialog = { viewModel.openUpdateDialogFromIndicator() },
+                                    onToggleStealth = { viewModel.toggleStealthMode() },
+                                    onToggleScreenshotShield = { showScreenshotShieldDialog = true },
+                                    onQuickDeposit = {
+                                        editingHubTransaction = null
+                                        addTransactionType = TransactionType.INCOME
+                                        showAddTransactionDialog = true
+                                    },
+                                    onQuickWithdraw = {
+                                        editingHubTransaction = null
+                                        addTransactionType = TransactionType.EXPENSE
+                                        showAddTransactionDialog = true
+                                    },
+                                    onEditTransaction = { tx ->
+                                        editingHubTransaction = tx
+                                        showAddTransactionDialog = true
+                                    },
+                                    onDeleteTransaction = { tx ->
+                                        viewModel.deleteTransaction(tx)
+                                    }
                                 )
                                 "keys" -> KeysScreen(
                                     userSettings = userSettings,
@@ -1577,7 +1632,11 @@ private fun AuthenticatedVaultContent(
             }
             if (currentRoute != "liquid_glass_demo" && !isInOpaqueSettingsRoute) {
                 val hasFloatingBottomBar = !showNavRail && (isOnHubTabs || isInsideCard)
-                val topFadeHeight = (innerPadding.calculateTopPadding() + 26.dp).coerceAtLeast(64.dp)
+                val topFadeHeight = if (currentRoute == "cards") {
+                    0.dp
+                } else {
+                    (innerPadding.calculateTopPadding() + 26.dp).coerceAtLeast(64.dp)
+                }
                 val bottomFadeTarget = if (hasFloatingBottomBar) {
                     (innerPadding.calculateBottomPadding() + 28.dp).coerceAtLeast(72.dp)
                 } else {
@@ -1610,12 +1669,21 @@ private fun AuthenticatedVaultContent(
 }
 
             // Dialogs
-            if (showAddTransactionDialog) {
+            if (showAddTransactionDialog || editingHubTransaction != null) {
                 AddTransactionDialog(
                     initialType = addTransactionType,
-                    onDismiss = { showAddTransactionDialog = false },
+                    existingTransaction = editingHubTransaction,
+                    onDismiss = {
+                        showAddTransactionDialog = false
+                        editingHubTransaction = null
+                    },
                     onSave = { type, amount, category, title, note, dateMillis ->
                         viewModel.addTransaction(type, amount, category, title, note, dateMillis)
+                    },
+                    onUpdate = { updated ->
+                        viewModel.updateTransaction(updated)
+                        editingHubTransaction = null
+                        showAddTransactionDialog = false
                     }
                 )
             }
@@ -2714,7 +2782,7 @@ private fun LuxuriousUpdateArrowButton(
             )
 
             if (isDownloading) {
-                val hasPct = state is AppUpdateUiState.Downloading && state.totalBytes > 0L
+                val hasPct = state.totalBytes > 0L
                 if (hasPct) {
                     drawArc(
                         brush = Brush.sweepGradient(
@@ -3074,146 +3142,128 @@ fun LiquidGlassBottomBar(
 fun HubBottomBar(
     currentRoute: String,
     onRouteSelect: (String) -> Unit,
+    onQuickAddClick: () -> Unit = {},
     frameless: Boolean = false
 ) {
     val colors = LiquidGlassTheme.colors
     val isArabic = AppStrings.current is ArabicStrings
     val dimens = LocalAdaptiveDimens.current
-    val typo = LocalAdaptiveTypography.current
-    val visualConfig = LocalAppearanceVisualConfig.current
+    val dockFont = com.example.ui.components.hubDisplayFont(isArabic)
+    val isDark = colors.isDark
 
     val items = listOf(
-        NavigationItem("cards", if (isArabic) "مركز البطاقات" else "Card Hub", Icons.Default.CreditCard),
+        NavigationItem("cards", if (isArabic) "الرئيسية" else "Home", Icons.Default.CreditCard),
         NavigationItem("keys", if (isArabic) "المفاتيح" else "Keys", Icons.Default.VpnKey),
-        NavigationItem("ccps", if (isArabic) "الحسابات البريدية" else "CCP's", Icons.Default.AccountBalance),
+        NavigationItem("ccps", if (isArabic) "البريدية" else "CCP's", Icons.Default.AccountBalance),
         NavigationItem("square", if (isArabic) "السكوار" else "Square", Icons.Default.CurrencyExchange)
     )
 
-    val optics = visualConfig.liquidGlassOptics
-    val dockCorner = resolveCornerRadiusOverride(
-        if (optics.enabled) optics.cornerRadiusDp.dp else 26.dp,
-        visualConfig.cornerStyle
-    )
-    val dockItemCorner = resolveCornerRadiusOverride(16.dp, visualConfig.cornerStyle)
-    val dockTintAlpha = if (optics.enabled) {
-        if (colors.isDark) optics.tintAlpha else (optics.tintAlpha + 0.18f).coerceAtMost(0.86f)
-    } else {
-        when (visualConfig.glassIntensity) {
-            "TRANSLUCENT" -> if (colors.isDark) 0.36f else 0.54f
-            "SOLID" -> if (colors.isDark) 0.82f else 0.88f
-            else -> if (colors.isDark) 0.56f else 0.72f
-        }
-    }
+    val pillBg = if (isDark) Color(0xFF161A2B).copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
+    val pillBorder = if (isDark) Color(0xFF2B314E) else Color(0xFFE5E7F0)
+    val activeTint = if (isDark) Color(0xFF9E82FF) else Color(0xFF471BE0)
+    val inactiveTint = if (isDark) Color(0xFF94A3B8) else Color(0xFF6B7280)
 
-    val dockRow: @Composable (Modifier) -> Unit = { rowModifier ->
-        Row(
-            modifier = rowModifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp, horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { item ->
-                val isSelected = currentRoute == item.route
-                val activeColor = when (item.route) {
-                    "keys" -> colors.adaptiveAmber
-                    "ccps" -> colors.adaptiveEmerald
-                    "square" -> colors.adaptiveAmber
-                    else -> colors.adaptiveCyan
-                }
-                val inactiveColor = colors.textSecondary.copy(alpha = 0.95f)
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(dockItemCorner))
-                        .background(
-                            if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent
-                        )
-                        .clickable { onRouteSelect(item.route) }
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
-                        .testTag("hub_tab_${item.route}"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = if (isSelected) activeColor else inactiveColor,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = item.label,
-                        color = if (isSelected) activeColor else inactiveColor,
-                        fontSize = typo.caption,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = dimens.screenPaddingH, vertical = 10.dp),
-        contentAlignment = Alignment.Center
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val dockShape = RoundedCornerShape(dockCorner)
-        if (optics.enabled || (!colors.isNeumorphic && colors.surfaceEffect != com.example.ui.theme.ThemeSurfaceEffect.BRUTALIST_LUXURY)) {
-            LiquidGlassSurface(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .testTag("hub_bottom_banner"),
-                cornerRadius = dockCorner,
-                blurRadius = if (optics.enabled) optics.blurRadiusDp.dp else 20.dp,
-                tintColor = if (colors.isDark) colors.bgStart else Color(0xFFFCFDFF),
-                tintAlpha = dockTintAlpha,
-                specularStrength = if (optics.enabled) {
-                    if (colors.isDark) optics.specularStrength else (optics.specularStrength * 0.75f)
-                } else {
-                    if (colors.isDark) 0.90f else 0.62f
-                },
-                refractionStrength = if (optics.enabled) optics.refractionStrength else 12f,
-                edgeFalloff = if (optics.enabled) optics.edgeFalloff else 0.28f,
-                lensZoom = if (optics.enabled) optics.lensZoom else 1.04f,
-                refractionCurve = if (optics.enabled) optics.refractionCurve else 2.2f,
-                chromaticDispersion = if (optics.enabled) optics.chromaticDispersion else 0.08f,
-                accentGlowColor = colors.primaryNeon,
-                accentGlowAlpha = if (optics.enabled) optics.accentGlowAlpha else 0.16f,
-                enableRuntimeShader = true
+        // Floating Pill Dock (Home, Keys, CCP's, Square)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(max = 460.dp)
+                .shadow(
+                    elevation = if (isDark) 18.dp else 14.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.16f)
+                )
+                .clip(CircleShape)
+                .background(pillBg)
+                .border(1.dp, pillBorder, CircleShape)
+                .padding(horizontal = 6.dp, vertical = 5.dp)
+                .testTag("hub_bottom_banner")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                dockRow(Modifier)
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .clip(dockShape)
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                colors.glassBorder,
-                                colors.glassBorder.copy(alpha = 0.45f),
-                                colors.glassBorder.copy(alpha = 0.30f),
-                                colors.glassBorder.copy(alpha = 0.65f)
+                items.forEach { item ->
+                    val isSelected = currentRoute == item.route
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) activeTint.copy(alpha = if (isDark) 0.16f else 0.09f)
+                                else Color.Transparent
                             )
-                        ),
-                        shape = dockShape
-                    )
-                    .background(colors.glassCard.copy(alpha = 0.95f))
-                    .testTag("hub_bottom_banner")
-            ) {
-                dockRow(Modifier)
+                            .clickable { onRouteSelect(item.route) }
+                            .padding(horizontal = 4.dp, vertical = 5.dp)
+                            .testTag("hub_tab_${item.route}"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = if (isSelected) activeTint else inactiveTint,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            color = if (isSelected) activeTint else inactiveTint,
+                            fontFamily = dockFont,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
+        }
+
+        // Detached Circular Royal Violet "+" Quick Add FAB (exact match to video 00:14 - 00:24)
+        Box(
+            modifier = Modifier
+                .size(58.dp)
+                .minimumInteractiveComponentSize()
+                .shadow(
+                    elevation = 16.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0xFF471BE0).copy(alpha = 0.35f),
+                    spotColor = Color(0xFF3410BE).copy(alpha = 0.45f)
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF5D34FF), Color(0xFF3410BE)),
+                        start = Offset.Zero,
+                        end = Offset(120f, 120f)
+                    )
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = false, radius = 30.dp, color = Color.White),
+                    onClick = onQuickAddClick
+                )
+                .testTag("hub_quick_add_fab"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = if (isArabic) "إضافة معاملة" else "Add transaction",
+                tint = Color.White,
+                modifier = Modifier.size(26.dp)
+            )
         }
     }
 }

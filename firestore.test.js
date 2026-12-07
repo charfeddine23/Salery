@@ -255,6 +255,7 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       tabularNumbersEnabled: true,
       layoutDensity: "COMFORTABLE",
       reduceMotionEnabled: false,
+      powerSavingModeEnabled: false,
       hapticFeedbackEnabled: true,
       stealthOnLaunch: false,
       liquidGlassLabEnabled: true,
@@ -274,17 +275,24 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
     })
   );
 
-  // Partial update of appearance and Liquid Glass Lab settings succeeds; invalid enum or out-of-range uniform fails
+  // Partial update of appearance, power saving, and Liquid Glass Lab settings succeeds; invalid enum or out-of-range uniform fails
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       glassIntensity: "SOLID",
       amoledBlackEnabled: false,
+      powerSavingModeEnabled: true,
       liquidGlassLabEnabled: false,
       liquidGlassCornerRadiusDp: 20,
       liquidGlassEdgeFalloff: 0.6000000238418579,
       liquidGlassLensZoom: 0.8999999761581421,
       liquidGlassChromaticDispersion: 0.30000001192092896,
       liquidGlassTintAlpha: 0.11999999731779099,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      powerSavingModeEnabled: "yes",
       updatedAt: new Date(Date.now() - 1000),
     })
   );

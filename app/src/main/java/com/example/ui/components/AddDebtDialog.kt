@@ -21,12 +21,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContactPhone
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,10 +111,6 @@ fun AddDebtDialog(
         matchingExistingDebts.firstOrNull { it.id == selectedExistingDebtId }
             ?: matchingExistingDebts.firstOrNull()
     }
-    val isStackingOnExisting = existingDebt == null &&
-        onAddToExistingDebt != null &&
-        addOnExistingMode &&
-        selectedExistingDebt != null
 
     var amountText by remember {
         val initialAmt = existingDebt?.amount?.let { a ->
@@ -370,7 +366,7 @@ fun AddDebtDialog(
                     Spacer(modifier = Modifier.height(4.dp))
                 }
 
-                if (isStackingOnExisting && selectedExistingDebt != null) {
+                if (existingDebt == null && onAddToExistingDebt != null && addOnExistingMode && selectedExistingDebt != null) {
                     val accentColor = if (selectedType == DebtType.OWED_BY_ME) {
                         DebtColors.payable(isDark)
                     } else {
@@ -557,7 +553,7 @@ fun AddDebtDialog(
                                     )
                                 }
                                 Icon(
-                                    imageVector = Icons.Default.TrendingUp,
+                                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                     contentDescription = null,
                                     tint = accentColor,
                                     modifier = Modifier.size(20.dp)

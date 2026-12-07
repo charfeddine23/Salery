@@ -5,12 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -20,7 +18,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -70,6 +70,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -95,17 +96,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +119,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -123,23 +128,20 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.cloud.GoogleAuthUiState
-import com.example.ui.components.GlassBackground
 import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.theme.LiquidGlassTheme
+import com.example.ui.theme.LocalPowerSavingMode
+import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.LocalScreenshotProtection
-import com.example.ui.theme.VaultixBrandOrange
-import com.example.ui.theme.solidOver
-import com.example.ui.theme.VaultixBrandOrangeLight
-import com.example.ui.theme.breathingGlow
 import com.example.viewmodel.SavedAuthAccount
 
-private val VaultixScriptFont = FontFamily(
-    Font(R.font.pacifico, FontWeight.Normal)
+private val VaultixSansFont = FontFamily(
+    Font(R.font.plus_jakarta_sans, FontWeight.Normal)
 )
 
-private val VaultixRoundedFont = FontFamily(
-    Font(R.font.nunito, FontWeight.Normal)
+private val VaultixArabicFont = FontFamily(
+    Font(R.font.cairo, FontWeight.Normal)
 )
 
 private val AUTH_EMAIL_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
@@ -153,95 +155,92 @@ private enum class AuthPageMode {
     GUEST_MODE
 }
 
-private data class AuthVisualPalette(
+private data class AuraAuthPalette(
     val isDark: Boolean,
-    val cardSurface: Color,
-    val dialogSurface: Color,
-    val cardBorder: Color,
-    val topControlBg: Color,
-    val topControlBorder: Color,
+    val heroTop: Color,
+    val heroMid: Color,
+    val heroBottom: Color,
+    val sheetBg: Color,
     val fieldBg: Color,
     val fieldFocusedBg: Color,
-    val fieldBorder: Color,
+    val fieldBorderFocused: Color,
+    val fieldBorderIdle: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
-    val accentCyan: Color,
-    val accentCyanDeep: Color,
-    val brandOrange: Color,
-    val onAccentText: Color,
-    val googleBg: Color,
-    val googleBorder: Color,
-    val guestBg: Color,
-    val guestBorder: Color,
-    val infoBg: Color,
-    val infoBorder: Color,
+    val violetStart: Color,
+    val violetEnd: Color,
+    val linkViolet: Color,
+    val dividerColor: Color,
+    val guestPillBg: Color,
+    val guestPillContent: Color,
+    val googlePillBg: Color,
+    val googlePillBorder: Color,
+    val successGreen: Color,
     val errorRed: Color,
-    val successGreen: Color
+    val infoCardBg: Color,
+    val infoCardBorder: Color
 )
 
 @Composable
-private fun rememberAnimatedAuthPalette(): AuthVisualPalette {
-    val appColors = LiquidGlassTheme.colors
-    val target = remember(appColors) {
-        val avgAccentLuminance = (appColors.primaryNeon.luminance() + appColors.secondaryNeon.luminance()) * 0.5f
-        val onAccent = if (avgAccentLuminance > 0.48f) Color(0xFF07111F) else Color.White
-
-        AuthVisualPalette(
-            isDark = appColors.isDark,
-            cardSurface = appColors.glassCard,
-            dialogSurface = appColors.dialogBackground,
-            cardBorder = appColors.glassBorder,
-            topControlBg = appColors.glassSurface,
-            topControlBorder = appColors.glassBorder,
-            fieldBg = appColors.glassSurface,
-            fieldFocusedBg = appColors.glassCard,
-            fieldBorder = appColors.glassBorderSubtle,
-            textPrimary = appColors.textPrimary,
-            textSecondary = appColors.textSecondary,
-            textMuted = appColors.textMuted,
-            accentCyan = appColors.primaryNeon,
-            accentCyanDeep = appColors.secondaryNeon,
-            brandOrange = if (appColors.isDark) VaultixBrandOrange else VaultixBrandOrangeLight,
-            onAccentText = onAccent,
-            googleBg = appColors.glassSurface,
-            googleBorder = appColors.glassBorder,
-            guestBg = appColors.primaryNeon.copy(alpha = if (appColors.isDark) 0.12f else 0.08f),
-            guestBorder = appColors.primaryNeon.copy(alpha = 0.45f),
-            infoBg = appColors.primaryNeon.copy(alpha = if (appColors.isDark) 0.11f else 0.07f),
-            infoBorder = appColors.glassBorder,
-            errorRed = appColors.errorColor,
-            successGreen = appColors.successColor
-        )
+private fun rememberAuraAuthPalette(isDarkTheme: Boolean): AuraAuthPalette {
+    return remember(isDarkTheme) {
+        if (isDarkTheme) {
+            AuraAuthPalette(
+                isDark = true,
+                heroTop = Color(0xFF280EA2),
+                heroMid = Color(0xFF190868),
+                heroBottom = Color(0xFF0B042B),
+                sheetBg = Color(0xFF101322),
+                fieldBg = Color(0xFF191D31),
+                fieldFocusedBg = Color(0xFF1F243D),
+                fieldBorderFocused = Color(0xFF7C5CFF),
+                fieldBorderIdle = Color(0xFF2B314E),
+                textPrimary = Color(0xFFF8FAFC),
+                textSecondary = Color(0xFFCBD5E1),
+                textMuted = Color(0xFF94A3B8),
+                violetStart = Color(0xFF5A2BFF),
+                violetEnd = Color(0xFF3310BA),
+                linkViolet = Color(0xFF9E82FF),
+                dividerColor = Color(0xFF272C45),
+                guestPillBg = Color(0xFFF3F4F8),
+                guestPillContent = Color(0xFF0B0D14),
+                googlePillBg = Color(0xFF171B2E),
+                googlePillBorder = Color(0xFF2E3454),
+                successGreen = Color(0xFF22C55E),
+                errorRed = Color(0xFFFB7185),
+                infoCardBg = Color(0xFF171B30),
+                infoCardBorder = Color(0xFF363D63)
+            )
+        } else {
+            AuraAuthPalette(
+                isDark = false,
+                heroTop = Color(0xFF3410BE),
+                heroMid = Color(0xFF24098E),
+                heroBottom = Color(0xFF12044D),
+                sheetBg = Color(0xFFFFFFFF),
+                fieldBg = Color(0xFFF3F4F8),
+                fieldFocusedBg = Color(0xFFFFFFFF),
+                fieldBorderFocused = Color(0xFF471BE0),
+                fieldBorderIdle = Color(0xFFE9EBF2),
+                textPrimary = Color(0xFF11131D),
+                textSecondary = Color(0xFF4B5563),
+                textMuted = Color(0xFF6B7280),
+                violetStart = Color(0xFF5628FA),
+                violetEnd = Color(0xFF2D0DA8),
+                linkViolet = Color(0xFF471BE0),
+                dividerColor = Color(0xFFE5E7EB),
+                guestPillBg = Color(0xFF0B0C10),
+                guestPillContent = Color(0xFFFFFFFF),
+                googlePillBg = Color(0xFFFFFFFF),
+                googlePillBorder = Color(0xFFE2E5EE),
+                successGreen = Color(0xFF16A34A),
+                errorRed = Color(0xFFDC2626),
+                infoCardBg = Color(0xFFF5F3FF),
+                infoCardBorder = Color(0xFFE0D7FF)
+            )
+        }
     }
-
-    val colorSpec = tween<Color>(durationMillis = 360, easing = FastOutSlowInEasing)
-    return AuthVisualPalette(
-        isDark = appColors.isDark,
-        cardSurface = animateColorAsState(target.cardSurface, colorSpec, label = "cardSurface").value,
-        dialogSurface = animateColorAsState(target.dialogSurface, colorSpec, label = "dialogSurface").value,
-        cardBorder = animateColorAsState(target.cardBorder, colorSpec, label = "cardBorder").value,
-        topControlBg = animateColorAsState(target.topControlBg, colorSpec, label = "topControlBg").value,
-        topControlBorder = animateColorAsState(target.topControlBorder, colorSpec, label = "topControlBorder").value,
-        fieldBg = animateColorAsState(target.fieldBg, colorSpec, label = "fieldBg").value,
-        fieldFocusedBg = animateColorAsState(target.fieldFocusedBg, colorSpec, label = "fieldFocusedBg").value,
-        fieldBorder = animateColorAsState(target.fieldBorder, colorSpec, label = "fieldBorder").value,
-        textPrimary = animateColorAsState(target.textPrimary, colorSpec, label = "textPrimary").value,
-        textSecondary = animateColorAsState(target.textSecondary, colorSpec, label = "textSecondary").value,
-        textMuted = animateColorAsState(target.textMuted, colorSpec, label = "textMuted").value,
-        accentCyan = animateColorAsState(target.accentCyan, colorSpec, label = "accentCyan").value,
-        accentCyanDeep = animateColorAsState(target.accentCyanDeep, colorSpec, label = "accentCyanDeep").value,
-        brandOrange = animateColorAsState(target.brandOrange, colorSpec, label = "brandOrange").value,
-        onAccentText = animateColorAsState(target.onAccentText, colorSpec, label = "onAccentText").value,
-        googleBg = animateColorAsState(target.googleBg, colorSpec, label = "googleBg").value,
-        googleBorder = animateColorAsState(target.googleBorder, colorSpec, label = "googleBorder").value,
-        guestBg = animateColorAsState(target.guestBg, colorSpec, label = "guestBg").value,
-        guestBorder = animateColorAsState(target.guestBorder, colorSpec, label = "guestBorder").value,
-        infoBg = animateColorAsState(target.infoBg, colorSpec, label = "infoBg").value,
-        infoBorder = animateColorAsState(target.infoBorder, colorSpec, label = "infoBorder").value,
-        errorRed = animateColorAsState(target.errorRed, colorSpec, label = "errorRed").value,
-        successGreen = animateColorAsState(target.successGreen, colorSpec, label = "successGreen").value
-    )
 }
 
 @Composable
@@ -262,8 +261,8 @@ fun AuthWelcomeScreen(
     onCreateGuestAccount: (username: String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val appColors = LiquidGlassTheme.colors
-    val palette = rememberAnimatedAuthPalette()
+    val palette = rememberAuraAuthPalette(isDarkTheme)
+    val font = if (isArabic) VaultixArabicFont else VaultixSansFont
     val isLoading = googleAuthState is GoogleAuthUiState.Loading
     val signedInState = googleAuthState as? GoogleAuthUiState.SignedIn
     val resolvedSavedAccount = remember(signedInState, savedAccount) {
@@ -280,12 +279,10 @@ fun AuthWelcomeScreen(
 
     var pageMode by rememberSaveable { mutableStateOf(AuthPageMode.WELCOME) }
 
-    // Login inputs
     var loginEmail by rememberSaveable { mutableStateOf("") }
     var loginPassword by rememberSaveable { mutableStateOf("") }
     var loginPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
-    // Register inputs (5 exact fields)
     var firstName by rememberSaveable { mutableStateOf("") }
     var lastName by rememberSaveable { mutableStateOf("") }
     var signUpEmail by rememberSaveable { mutableStateOf("") }
@@ -294,7 +291,6 @@ fun AuthWelcomeScreen(
     var signUpPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
-    // Guest input
     var guestUsername by rememberSaveable { mutableStateOf("") }
 
     var localValidationError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -319,618 +315,229 @@ fun AuthWelcomeScreen(
         navigateTo(AuthPageMode.WELCOME)
     }
 
-    // Smoothly animate background morphing blob parameters on page navigation
-    val animSpec = tween<Float>(durationMillis = 720, easing = FastOutSlowInEasing)
-    val blobCenterXFraction by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> 0.16f
-            AuthPageMode.LOGIN -> 0.02f
-            AuthPageMode.REGISTER -> 0.87f
-            AuthPageMode.GUEST_MODE -> 0.50f
-        },
-        animationSpec = animSpec,
-        label = "blobCenterX"
-    )
-    val blobCenterYFraction by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> 0.14f
-            AuthPageMode.LOGIN -> 0.36f
-            AuthPageMode.REGISTER -> 0.72f
-            AuthPageMode.GUEST_MODE -> 0.05f
-        },
-        animationSpec = animSpec,
-        label = "blobCenterY"
-    )
-    val blobWidthFraction by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> 0.56f
-            AuthPageMode.LOGIN -> 0.52f
-            AuthPageMode.REGISTER -> 0.86f
-            AuthPageMode.GUEST_MODE -> 0.58f
-        },
-        animationSpec = animSpec,
-        label = "blobWidth"
-    )
-    val blobHeightFraction by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> 0.42f
-            AuthPageMode.LOGIN -> 0.62f
-            AuthPageMode.REGISTER -> 0.72f
-            AuthPageMode.GUEST_MODE -> 0.28f
-        },
-        animationSpec = animSpec,
-        label = "blobHeight"
-    )
-    val blobRotation by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> -16f
-            AuthPageMode.LOGIN -> -6f
-            AuthPageMode.REGISTER -> 24f
-            AuthPageMode.GUEST_MODE -> 0f
-        },
-        animationSpec = animSpec,
-        label = "blobRotation"
-    )
-    val behindBlobAlpha by animateFloatAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> 0.22f
-            AuthPageMode.LOGIN -> 0.96f
-            AuthPageMode.REGISTER -> 0.98f
-            AuthPageMode.GUEST_MODE -> 0.96f
-        },
-        animationSpec = animSpec,
-        label = "behindBlobAlpha"
-    )
-    val innerCloudProgress by animateFloatAsState(
-        targetValue = if (pageMode == AuthPageMode.WELCOME) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "innerCloudProgress"
-    )
+    val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
 
-    val blobColorTop by animateColorAsState(
-        targetValue = palette.accentCyan,
-        animationSpec = tween(680, easing = FastOutSlowInEasing),
-        label = "blobColorTop"
-    )
-    val blobColorBottom by animateColorAsState(
-        targetValue = when (pageMode) {
-            AuthPageMode.WELCOME -> palette.accentCyan
-            AuthPageMode.LOGIN -> palette.accentCyanDeep
-            AuthPageMode.REGISTER -> palette.accentCyanDeep
-            AuthPageMode.GUEST_MODE -> palette.accentCyanDeep
-        },
-        animationSpec = tween(680, easing = FastOutSlowInEasing),
-        label = "blobColorBottom"
-    )
-
-    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
-        com.example.ui.theme.LocalPowerSavingMode.current
-    val driftPhase: Float = if (reduceOrPowerSaving) {
-        0.5f
-    } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "authAmbient")
-        val animDrift by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "driftPhase"
-        )
-        animDrift
-    }
-
-    GlassBackground(
-        modifier = modifier.fillMaxSize()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.heroTop, palette.heroMid, palette.heroBottom)
+                )
+            )
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val screenMinHeight = maxHeight
-
-            // Full-bleed unclipped atmospheric glow layer (completely removes top/bottom color seams)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val maxDim = maxOf(w, h)
-                val driftX = (driftPhase - 0.5f) * w * 0.03f
-                val driftY = (0.5f - driftPhase) * h * 0.025f
-
-                // Smooth seamless top gradient extending cleanly behind status bar & top action bar
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to blobColorTop.copy(alpha = if (palette.isDark) 0.11f else 0.08f),
-                        0.24f to blobColorBottom.copy(alpha = if (palette.isDark) 0.055f else 0.045f),
-                        0.56f to Color.Transparent,
-                        1.0f to Color.Transparent
+        AnimatedContent(
+            targetState = pageMode == AuthPageMode.WELCOME,
+            transitionSpec = {
+                if (reduceMotion) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else if (!targetState) {
+                    (fadeIn(tween(340)) + slideInVertically(
+                        animationSpec = tween(420, easing = FastOutSlowInEasing),
+                        initialOffsetY = { it / 5 }
+                    )).togetherWith(fadeOut(tween(220)))
+                } else {
+                    fadeIn(tween(300)).togetherWith(
+                        fadeOut(tween(240)) + slideOutVertically(
+                            animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            targetOffsetY = { it / 6 }
+                        )
                     )
+                }
+            },
+            label = "auth_root_welcome_vs_sheet"
+        ) { isWelcome ->
+            if (isWelcome) {
+                WelcomeHeroStage(
+                    isArabic = isArabic,
+                    isDarkTheme = isDarkTheme,
+                    font = font,
+                    palette = palette,
+                    savedAccount = resolvedSavedAccount,
+                    errorMessage = errorState?.message,
+                    onToggleLanguage = onToggleLanguage,
+                    onToggleTheme = onToggleTheme,
+                    onGetStarted = { navigateTo(AuthPageMode.LOGIN) },
+                    onContinueSignedInGoogle = onContinueSignedInGoogle,
+                    onGoogleSignOut = onGoogleSignOut
                 )
-
-                // Wide unclipped soft radial aurora tracking the active auth page
-                val auraCx = w * (0.18f + blobCenterXFraction * 0.64f) + driftX
-                val auraCy = h * (0.24f + blobCenterYFraction * 0.48f) + driftY
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0.0f to blobColorTop.copy(alpha = if (palette.isDark) 0.22f else 0.14f),
-                        0.36f to blobColorBottom.copy(alpha = if (palette.isDark) 0.11f else 0.075f),
-                        0.68f to palette.brandOrange.copy(alpha = if (palette.isDark) 0.04f else 0.025f),
-                        1.0f to Color.Transparent,
-                        center = Offset(auraCx, auraCy),
-                        radius = maxDim * 0.78f
-                    ),
-                    radius = maxDim * 0.78f,
-                    center = Offset(auraCx, auraCy)
-                )
-            }
-
-            // Full-screen scrollable host so behind-card Canvas glow is never clipped below the top bar
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = screenMinHeight)
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 72.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // Floating Glass Card + Smooth Feathered Behind-Card Glow Wrapper
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 440.dp)
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(
-                            modifier = Modifier.matchParentSize()
-                        ) {
-                            val w = size.width
-                            val h = size.height
-                            val driftX = (driftPhase - 0.5f) * 14f
-                            val driftY = (0.5f - driftPhase) * 12f
-                            val cx = w * blobCenterXFraction + driftX
-                            val cy = h * blobCenterYFraction + driftY
-                            val rx = w * blobWidthFraction
-                            val ry = h * blobHeightFraction
-
-                            // Soft feathered radial-gradient morphing aura behind card (no hard cut edges)
-                            if (behindBlobAlpha > 0.02f) {
-                                val effectiveAlpha = (behindBlobAlpha * 0.48f).coerceAtMost(0.45f)
-                                rotate(degrees = blobRotation, pivot = Offset(cx, cy)) {
-                                    drawOval(
-                                        brush = Brush.radialGradient(
-                                            0.0f to blobColorTop.copy(alpha = effectiveAlpha),
-                                            0.52f to blobColorBottom.copy(alpha = effectiveAlpha * 0.48f),
-                                            1.0f to Color.Transparent,
-                                            center = Offset(cx, cy),
-                                            radius = maxOf(rx, ry) * 0.62f
-                                        ),
-                                        topLeft = Offset(cx - rx * 0.5f, cy - ry * 0.5f),
-                                        size = Size(rx, ry)
-                                    )
-                                }
-                            }
-                        }
-
-                // Main Rounded Glass Card matching internal GlassCard surface, specular border, and breathingGlow
-                val cardShape = RoundedCornerShape(28.dp)
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .breathingGlow(
-                            enabled = true,
-                            glowColor = palette.accentCyan,
-                            secondaryGlowColor = palette.accentCyanDeep,
-                            cornerRadius = 28.dp,
-                            minAlpha = if (palette.isDark) 0.06f else 0.04f,
-                            maxAlpha = if (palette.isDark) 0.20f else 0.11f,
-                            animateContainerScale = false
-                        )
-                        .shadow(
-                            elevation = if (palette.isDark) 24.dp else 16.dp,
-                            shape = cardShape,
-                            ambientColor = palette.accentCyan.copy(alpha = if (palette.isDark) 0.18f else 0.12f),
-                            spotColor = Color.Black.copy(alpha = if (palette.isDark) 0.50f else 0.12f)
-                        )
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = 0.85f,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        ),
-                    shape = cardShape,
-                    color = palette.cardSurface,
-                    border = BorderStroke(1.dp, palette.cardBorder)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(appColors.glassHighlightBrush)
-                    ) {
-                        // Top-left organic cloud blob inside the card on WELCOME page (using internal app neon gradient)
-                        if (innerCloudProgress > 0.01f) {
-                            Canvas(modifier = Modifier.matchParentSize()) {
-                                val p = innerCloudProgress
-                                val w = size.width
-                                val floatY = (driftPhase - 0.5f) * 6f
-                                val cloudColor = Brush.linearGradient(
-                                    colors = listOf(
-                                        palette.accentCyan,
-                                        palette.accentCyanDeep
-                                    )
-                                )
-                                drawCircle(
-                                    brush = cloudColor,
-                                    radius = w * 0.22f * p,
-                                    center = Offset(w * 0.10f * p, w * 0.07f * p + floatY),
-                                    alpha = p
-                                )
-                                drawCircle(
-                                    brush = cloudColor,
-                                    radius = w * 0.145f * p,
-                                    center = Offset(w * 0.25f * p, w * 0.055f * p + floatY),
-                                    alpha = p
-                                )
-                                drawCircle(
-                                    brush = cloudColor,
-                                    radius = w * 0.155f * p,
-                                    center = Offset(w * 0.05f * p, w * 0.21f * p + floatY),
-                                    alpha = p
-                                )
-                            }
-                        }
-
-                        AnimatedContent(
-                            targetState = pageMode,
-                            transitionSpec = {
-                                val forward = targetState.ordinal >= initialState.ordinal
-                                (fadeIn(tween(320)) +
-                                    slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { width ->
-                                        if (forward) width / 8 else -width / 8
-                                    } +
-                                    scaleIn(initialScale = 0.97f, animationSpec = tween(320)))
-                                    .togetherWith(
-                                        fadeOut(tween(220)) +
-                                            slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { width ->
-                                                if (forward) -width / 10 else width / 10
-                                            } +
-                                            scaleOut(targetScale = 0.98f, animationSpec = tween(220))
-                                    )
-                            },
-                            label = "authPageContent"
-                        ) { mode ->
-                            when (mode) {
-                                AuthPageMode.WELCOME -> {
-                                    WelcomeCardContent(
-                                        isArabic = isArabic,
-                                        palette = palette,
-                                        isLoading = isLoading,
-                                        savedAccount = resolvedSavedAccount,
-                                        errorMessage = errorState?.message,
-                                        onRegisterClick = { navigateTo(AuthPageMode.REGISTER) },
-                                        onHaveAccountClick = { navigateTo(AuthPageMode.LOGIN) },
-                                        onGoogleSignIn = {
-                                            localValidationError = null
-                                            onClearAuthError()
-                                            onGoogleSignIn()
-                                        },
-                                        onGuestModeClick = { navigateTo(AuthPageMode.GUEST_MODE) },
-                                        onContinueSignedInGoogle = onContinueSignedInGoogle,
-                                        onGoogleSignOut = onGoogleSignOut
-                                    )
-                                }
-
-                                AuthPageMode.GUEST_MODE -> {
-                                    GuestModeCardContent(
-                                        isArabic = isArabic,
-                                        palette = palette,
-                                        username = guestUsername,
-                                        onUsernameChange = {
-                                            guestUsername = it
-                                            localValidationError = null
-                                        },
-                                        validationError = localValidationError,
-                                        onBack = { navigateTo(AuthPageMode.WELCOME) },
-                                        onConfirm = {
-                                            focusManager.clearFocus()
-                                            val clean = guestUsername.trim()
-                                            if (clean.isEmpty()) {
-                                                localValidationError = if (isArabic) {
-                                                    "يرجى إدخال اسم المستخدم للمتابعة"
-                                                } else {
-                                                    "Please enter a username to continue"
-                                                }
+            } else {
+                SheetAuthStage(
+                    pageMode = pageMode,
+                    isArabic = isArabic,
+                    isDarkTheme = isDarkTheme,
+                    font = font,
+                    palette = palette,
+                    isLoading = isLoading,
+                    reduceMotion = reduceMotion,
+                    onBackToWelcome = { navigateTo(AuthPageMode.WELCOME) },
+                    onToggleLanguage = onToggleLanguage,
+                    onToggleTheme = onToggleTheme,
+                    onNavigate = navigateTo
+                ) { activeMode ->
+                    when (activeMode) {
+                        AuthPageMode.LOGIN -> {
+                            LoginSheetBody(
+                                isArabic = isArabic,
+                                font = font,
+                                palette = palette,
+                                isLoading = isLoading,
+                                email = loginEmail,
+                                onEmailChange = {
+                                    loginEmail = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                password = loginPassword,
+                                onPasswordChange = {
+                                    loginPassword = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                passwordVisible = loginPasswordVisible,
+                                onTogglePasswordVisible = { loginPasswordVisible = !loginPasswordVisible },
+                                errorMessage = localValidationError ?: errorState?.message,
+                                onForgotPasswordClick = { showForgotPasswordDialog = true },
+                                onSwitchToRegister = { navigateTo(AuthPageMode.REGISTER) },
+                                onSignInSubmit = {
+                                    focusManager.clearFocus()
+                                    val cleanEmail = loginEmail.trim()
+                                    when {
+                                        cleanEmail.isEmpty() || !isValidAuthEmail(cleanEmail) -> {
+                                            localValidationError = if (isArabic) {
+                                                "يرجى إدخال بريد إلكتروني صحيح"
                                             } else {
-                                                onCreateGuestAccount(clean)
+                                                "Please enter a valid email address"
                                             }
                                         }
-                                    )
-                                }
-
-                                AuthPageMode.REGISTER -> {
-                                    RegisterCardContent(
-                                        isArabic = isArabic,
-                                        palette = palette,
-                                        isLoading = isLoading,
-                                        firstName = firstName,
-                                        onFirstNameChange = {
-                                            firstName = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        lastName = lastName,
-                                        onLastNameChange = {
-                                            lastName = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        email = signUpEmail,
-                                        onEmailChange = {
-                                            signUpEmail = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        password = signUpPassword,
-                                        onPasswordChange = {
-                                            signUpPassword = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        confirmPassword = confirmPassword,
-                                        onConfirmPasswordChange = {
-                                            confirmPassword = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        passwordVisible = signUpPasswordVisible,
-                                        onTogglePasswordVisible = { signUpPasswordVisible = !signUpPasswordVisible },
-                                        confirmPasswordVisible = confirmPasswordVisible,
-                                        onToggleConfirmPasswordVisible = {
-                                            confirmPasswordVisible = !confirmPasswordVisible
-                                        },
-                                        errorMessage = localValidationError ?: errorState?.message,
-                                        onSwitchToLogin = { navigateTo(AuthPageMode.LOGIN) },
-                                        onSubmit = {
-                                            focusManager.clearFocus()
-                                            val cleanFirst = firstName.trim()
-                                            val cleanLast = lastName.trim()
-                                            val cleanEmail = signUpEmail.trim()
-                                            when {
-                                                cleanFirst.isEmpty() -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "يرجى إدخال الاسم الأول"
-                                                    } else {
-                                                        "Please enter your first name"
-                                                    }
-                                                }
-                                                cleanLast.isEmpty() -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "يرجى إدخال اسم العائلة"
-                                                    } else {
-                                                        "Please enter your last name"
-                                                    }
-                                                }
-                                                cleanEmail.isEmpty() || !isValidAuthEmail(cleanEmail) -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "يرجى إدخال بريد إلكتروني صحيح"
-                                                    } else {
-                                                        "Please enter a valid email address"
-                                                    }
-                                                }
-                                                signUpPassword.length < 6 -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "كلمة السر يجب أن تحتوي على 6 أحرف على الأقل"
-                                                    } else {
-                                                        "Password must be at least 6 characters"
-                                                    }
-                                                }
-                                                confirmPassword != signUpPassword -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "كلمتا السر غير متطابقتين"
-                                                    } else {
-                                                        "Passwords do not match"
-                                                    }
-                                                }
-                                                else -> {
-                                                    val derivedUsername = cleanEmail
-                                                        .substringBefore('@')
-                                                        .trim()
-                                                        .ifBlank { "$cleanFirst $cleanLast" }
-                                                    localValidationError = null
-                                                    onEmailSignUp(
-                                                        cleanFirst,
-                                                        cleanLast,
-                                                        derivedUsername,
-                                                        cleanEmail,
-                                                        signUpPassword
-                                                    )
-                                                }
+                                        loginPassword.isEmpty() -> {
+                                            localValidationError = if (isArabic) {
+                                                "يرجى إدخال كلمة السر"
+                                            } else {
+                                                "Please enter your password"
                                             }
                                         }
-                                    )
-                                }
-
-                                AuthPageMode.LOGIN -> {
-                                    LoginCardContent(
-                                        isArabic = isArabic,
-                                        palette = palette,
-                                        isLoading = isLoading,
-                                        email = loginEmail,
-                                        onEmailChange = {
-                                            loginEmail = it
+                                        else -> {
                                             localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        password = loginPassword,
-                                        onPasswordChange = {
-                                            loginPassword = it
-                                            localValidationError = null
-                                            onClearAuthError()
-                                        },
-                                        passwordVisible = loginPasswordVisible,
-                                        onTogglePasswordVisible = { loginPasswordVisible = !loginPasswordVisible },
-                                        errorMessage = localValidationError ?: errorState?.message,
-                                        onForgotPasswordClick = { showForgotPasswordDialog = true },
-                                        onSwitchToRegister = { navigateTo(AuthPageMode.REGISTER) },
-                                        onSignInSubmit = {
-                                            focusManager.clearFocus()
-                                            val cleanEmail = loginEmail.trim()
-                                            when {
-                                                cleanEmail.isEmpty() || !isValidAuthEmail(cleanEmail) -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "يرجى إدخال بريد إلكتروني صحيح"
-                                                    } else {
-                                                        "Please enter a valid email address"
-                                                    }
-                                                }
-                                                loginPassword.isEmpty() -> {
-                                                    localValidationError = if (isArabic) {
-                                                        "يرجى إدخال كلمة السر"
-                                                    } else {
-                                                        "Please enter your password"
-                                                    }
-                                                }
-                                                else -> {
-                                                    localValidationError = null
-                                                    onEmailSignIn(cleanEmail, loginPassword)
-                                                }
-                                            }
-                                        },
-                                        onGoogleSignIn = {
-                                            localValidationError = null
-                                            onClearAuthError()
-                                            onGoogleSignIn()
-                                        },
-                                        onGuestModeClick = { navigateTo(AuthPageMode.GUEST_MODE) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-            }
-            }
-
-            // Pinned Top Bar: Back (when in sub-page) + Theme toggle on start; Language pill on end
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .fillMaxWidth()
-                    .widthIn(max = 480.dp)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AnimatedVisibility(
-                        visible = pageMode != AuthPageMode.WELCOME,
-                        enter = fadeIn(tween(240)) + scaleIn(initialScale = 0.8f, animationSpec = tween(240)),
-                        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.8f, animationSpec = tween(180))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .shadow(
-                                    elevation = if (palette.isDark) 8.dp else 4.dp,
-                                    shape = CircleShape,
-                                    ambientColor = Color.Black.copy(alpha = 0.3f),
-                                    spotColor = Color.Black.copy(alpha = 0.3f)
-                                )
-                                .clip(CircleShape)
-                                .background(palette.topControlBg)
-                                .border(1.dp, palette.topControlBorder, CircleShape)
-                                .clickable { navigateTo(AuthPageMode.WELCOME) }
-                                .testTag("auth_back_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = if (isArabic) "رجوع" else "Back",
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(20.dp)
+                                            onEmailSignIn(cleanEmail, loginPassword)
+                                        }
+                                    }
+                                },
+                                onGoogleSignIn = {
+                                    localValidationError = null
+                                    onClearAuthError()
+                                    onGoogleSignIn()
+                                },
+                                onGuestModeClick = { navigateTo(AuthPageMode.GUEST_MODE) }
                             )
                         }
-                    }
 
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .shadow(
-                                elevation = if (palette.isDark) 10.dp else 4.dp,
-                                shape = CircleShape,
-                                ambientColor = palette.accentCyan.copy(alpha = 0.25f),
-                                spotColor = palette.accentCyan.copy(alpha = 0.25f)
+                        AuthPageMode.REGISTER -> {
+                            RegisterSheetBody(
+                                isArabic = isArabic,
+                                font = font,
+                                palette = palette,
+                                isLoading = isLoading,
+                                firstName = firstName,
+                                onFirstNameChange = {
+                                    firstName = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                lastName = lastName,
+                                onLastNameChange = {
+                                    lastName = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                email = signUpEmail,
+                                onEmailChange = {
+                                    signUpEmail = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                password = signUpPassword,
+                                onPasswordChange = {
+                                    signUpPassword = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                confirmPassword = confirmPassword,
+                                onConfirmPasswordChange = {
+                                    confirmPassword = it
+                                    localValidationError = null
+                                    onClearAuthError()
+                                },
+                                passwordVisible = signUpPasswordVisible,
+                                onTogglePasswordVisible = { signUpPasswordVisible = !signUpPasswordVisible },
+                                confirmPasswordVisible = confirmPasswordVisible,
+                                onToggleConfirmPasswordVisible = { confirmPasswordVisible = !confirmPasswordVisible },
+                                errorMessage = localValidationError ?: errorState?.message,
+                                onSwitchToLogin = { navigateTo(AuthPageMode.LOGIN) },
+                                onSubmit = {
+                                    focusManager.clearFocus()
+                                    val cleanFirst = firstName.trim()
+                                    val cleanLast = lastName.trim()
+                                    val cleanEmail = signUpEmail.trim()
+                                    when {
+                                        cleanFirst.isEmpty() -> {
+                                            localValidationError = if (isArabic) "يرجى إدخال الاسم الأول" else "Please enter your first name"
+                                        }
+                                        cleanLast.isEmpty() -> {
+                                            localValidationError = if (isArabic) "يرجى إدخال اسم العائلة" else "Please enter your last name"
+                                        }
+                                        cleanEmail.isEmpty() || !isValidAuthEmail(cleanEmail) -> {
+                                            localValidationError = if (isArabic) "يرجى إدخال بريد إلكتروني صحيح" else "Please enter a valid email address"
+                                        }
+                                        signUpPassword.length < 6 -> {
+                                            localValidationError = if (isArabic) "كلمة السر يجب أن تحتوي على 6 أحرف على الأقل" else "Password must be at least 6 characters"
+                                        }
+                                        confirmPassword != signUpPassword -> {
+                                            localValidationError = if (isArabic) "كلمتا السر غير متطابقتين" else "Passwords do not match"
+                                        }
+                                        else -> {
+                                            val derivedUsername = cleanEmail
+                                                .substringBefore('@')
+                                                .trim()
+                                                .ifBlank { "$cleanFirst $cleanLast" }
+                                            localValidationError = null
+                                            onEmailSignUp(cleanFirst, cleanLast, derivedUsername, cleanEmail, signUpPassword)
+                                        }
+                                    }
+                                }
                             )
-                            .clip(CircleShape)
-                            .background(palette.topControlBg)
-                            .border(1.dp, palette.topControlBorder, CircleShape)
-                            .clickable(onClick = onToggleTheme)
-                            .testTag("auth_theme_toggle"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Rounded.WbSunny else Icons.Rounded.DarkMode,
-                            contentDescription = if (isDarkTheme) {
-                                if (isArabic) "التبديل إلى الوضع الفاتح" else "Switch to Light Mode"
-                            } else {
-                                if (isArabic) "التبديل إلى الوضع الداكن" else "Switch to Dark Mode"
-                            },
-                            tint = palette.accentCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                        }
 
-                // Single Language pill: "🌐 عربي" / "🌐 EN"
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .minimumInteractiveComponentSize()
-                        .shadow(
-                            elevation = if (palette.isDark) 10.dp else 4.dp,
-                            shape = CircleShape,
-                            ambientColor = palette.accentCyan.copy(alpha = 0.22f),
-                            spotColor = palette.accentCyan.copy(alpha = 0.22f)
-                        )
-                        .clip(CircleShape)
-                        .background(palette.topControlBg)
-                        .border(1.dp, palette.topControlBorder, CircleShape)
-                        .clickable { onToggleLanguage(if (isArabic) "en" else "ar") }
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .testTag("auth_lang_toggle"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Language,
-                        contentDescription = null,
-                        tint = palette.accentCyan,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isArabic) "EN" else "عربي",
-                        color = palette.textPrimary,
-                        fontFamily = VaultixRoundedFont,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                        AuthPageMode.GUEST_MODE -> {
+                            GuestModeSheetBody(
+                                isArabic = isArabic,
+                                font = font,
+                                palette = palette,
+                                username = guestUsername,
+                                onUsernameChange = {
+                                    guestUsername = it
+                                    localValidationError = null
+                                },
+                                validationError = localValidationError,
+                                onBackToLogin = { navigateTo(AuthPageMode.LOGIN) },
+                                onConfirm = {
+                                    focusManager.clearFocus()
+                                    val clean = guestUsername.trim()
+                                    if (clean.isEmpty()) {
+                                        localValidationError = if (isArabic) {
+                                            "يرجى إدخال اسم المستخدم للمتابعة"
+                                        } else {
+                                            "Please enter a username to continue"
+                                        }
+                                    } else {
+                                        onCreateGuestAccount(clean)
+                                    }
+                                }
+                            )
+                        }
+
+                        AuthPageMode.WELCOME -> Unit
+                    }
                 }
             }
         }
@@ -938,6 +545,7 @@ fun AuthWelcomeScreen(
         if (showForgotPasswordDialog) {
             ForgotPasswordDialog(
                 isArabic = isArabic,
+                font = font,
                 palette = palette,
                 initialEmail = loginEmail.trim(),
                 onDismiss = { showForgotPasswordDialog = false },
@@ -948,475 +556,433 @@ fun AuthWelcomeScreen(
 }
 
 @Composable
-private fun WelcomeCardContent(
+private fun WelcomeHeroStage(
     isArabic: Boolean,
-    palette: AuthVisualPalette,
-    isLoading: Boolean,
+    isDarkTheme: Boolean,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     savedAccount: SavedAuthAccount?,
     errorMessage: String?,
-    onRegisterClick: () -> Unit,
-    onHaveAccountClick: () -> Unit,
-    onGoogleSignIn: () -> Unit,
-    onGuestModeClick: () -> Unit,
+    onToggleLanguage: (String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onGetStarted: () -> Unit,
     onContinueSignedInGoogle: () -> Unit,
     onGoogleSignOut: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(48.dp))
-
-        Text(
-            text = if (isArabic) "مرحباً بك" else "Welcome",
-            color = palette.textPrimary,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (isArabic) "في " else "To ",
-                color = palette.textPrimary,
-                fontFamily = VaultixRoundedFont,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "$APP_NAME !",
-                color = palette.brandOrange,
-                fontFamily = VaultixScriptFont,
-                fontSize = 31.sp
-            )
-        }
-
-        if (savedAccount != null) {
-            Spacer(modifier = Modifier.height(20.dp))
-            SignedInQuickBanner(
-                isArabic = isArabic,
-                palette = palette,
-                savedAccount = savedAccount,
-                onContinue = onContinueSignedInGoogle,
-                onSignOut = onGoogleSignOut
-            )
-        }
-
-        Spacer(modifier = Modifier.height(34.dp))
-
-        // Primary Glowing Pill Button 1: Register now !
-        GlowingCyanButton(
-            text = if (isArabic) "سجّل الآن !" else "Register now !",
-            palette = palette,
-            onClick = onRegisterClick,
-            modifier = Modifier
-                .fillMaxWidth(0.76f)
-                .height(52.dp)
-                .testTag("auth_welcome_register_button")
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Primary Glowing Pill Button 2: Have an account
-        GlowingCyanButton(
-            text = if (isArabic) "لدي حساب بالفعل" else "Have an account",
-            palette = palette,
-            onClick = onHaveAccountClick,
-            modifier = Modifier
-                .fillMaxWidth(0.76f)
-                .height(52.dp)
-                .testTag("auth_welcome_login_button")
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        ContinueWithGooglePillButton(
-            isArabic = isArabic,
-            palette = palette,
-            isLoading = isLoading,
-            onClick = onGoogleSignIn,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("auth_google_signin_button")
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        GuestModePillButton(
-            isArabic = isArabic,
-            palette = palette,
-            onClick = onGuestModeClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("auth_guest_mode_button")
-        )
-
-        AuthInlineBanner(
-            message = errorMessage,
-            isError = true,
-            palette = palette,
-            testTag = "auth_welcome_error"
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun GuestModeCardContent(
-    isArabic: Boolean,
-    palette: AuthVisualPalette,
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    validationError: String?,
-    onBack: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
-    ) {
-        Text(
-            text = APP_NAME,
-            color = palette.brandOrange,
-            fontFamily = VaultixScriptFont,
-            fontSize = 31.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(68.dp)
-                .clip(CircleShape)
-                .background(palette.guestBg)
-                .border(1.4.dp, palette.guestBorder, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Person,
-                contentDescription = null,
-                tint = palette.accentCyan,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Text(
-            text = if (isArabic) "وضع الضيف" else "Guest Mode",
-            color = palette.textPrimary,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = if (isArabic) {
-                "أدخل اسم المستخدم للمتابعة إلى التطبيق"
-            } else {
-                "Enter your username to continue to the app"
-            },
-            color = palette.textMuted,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 13.5.sp
-        )
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        AuthPillTextField(
-            value = username,
-            onValueChange = onUsernameChange,
-            placeholder = if (isArabic) "اسم المستخدم" else "Username",
-            palette = palette,
-            leadingIcon = Icons.Outlined.Person,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Done
+    val driftPhase: Float = if (LocalReduceMotionEnabled.current || LocalPowerSavingMode.current) {
+        0.5f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "hero_glow")
+        val phase by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(5200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
             ),
-            keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+            label = "hero_glow_phase"
+        )
+        phase
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.heroTop, palette.heroMid, palette.heroBottom)
+                )
+            )
+    ) {
+        // Editorial Hero Image Layer (full-bleed with smooth top/bottom gradient melt)
+        Image(
+            painter = painterResource(id = R.drawable.auth_hero_card_1796668359272),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_guest_username")
+                .fillMaxSize()
+                .padding(top = 86.dp)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        // Seamless indigo atmospheric gradient blending top headline & bottom CTA
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0.0f to palette.heroTop,
+                    0.26f to palette.heroTop.copy(alpha = 0.88f),
+                    0.46f to palette.heroMid.copy(alpha = 0.18f),
+                    0.74f to Color.Transparent,
+                    0.88f to palette.heroBottom.copy(alpha = 0.65f),
+                    1.0f to palette.heroBottom.copy(alpha = 0.96f)
+                )
+            )
+            // Soft luminous violet spotlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF7B5CFF).copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * (0.4f + driftPhase * 0.2f), size.height * 0.18f),
+                    radius = size.maxDimension * 0.55f
+                ),
+                center = Offset(size.width * (0.4f + driftPhase * 0.2f), size.height * 0.18f),
+                radius = size.maxDimension * 0.55f
+            )
+        }
 
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(palette.infoBg)
-                .border(1.dp, palette.infoBorder, RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Top Utility Bar (Theme toggle + Centered Brand + Language toggle)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                        .clickable(onClick = onToggleTheme)
+                        .testTag("auth_theme_toggle"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isDarkTheme) Icons.Rounded.WbSunny else Icons.Rounded.DarkMode,
+                        contentDescription = if (isDarkTheme) {
+                            if (isArabic) "التبديل إلى الوضع الفاتح" else "Switch to Light Mode"
+                        } else {
+                            if (isArabic) "التبديل إلى الوضع الداكن" else "Switch to Dark Mode"
+                        },
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                AuraBrandWordmark(font = font, iconSize = 26.dp, textSizeSp = 22f)
+
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                        .clickable { onToggleLanguage(if (isArabic) "en" else "ar") }
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                        .testTag("auth_lang_toggle"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "EN" else "عربي",
+                        color = Color.White,
+                        fontFamily = font,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
             Text(
                 text = if (isArabic) {
-                    "تُحفظ خزنتك وسجلاتك المالية محلياً على هذا الجهاز، ويمكنك ربط حساب سحابي في أي وقت."
+                    "أدوات حديثة\nلماليتك الذكية"
                 } else {
-                    "Your financial vault and records are saved locally on this device, and you can link an account anytime."
+                    "Modern Tools\nfor Modern Finance"
                 },
-                color = palette.textMuted,
-                fontFamily = VaultixRoundedFont,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp
-            )
-        }
-
-        AuthInlineBanner(
-            message = validationError,
-            isError = true,
-            palette = palette,
-            testTag = "auth_guest_error"
-        )
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = onBack,
+                color = Color.White,
+                fontFamily = font,
+                fontSize = if (isArabic) 31.sp else 34.sp,
+                lineHeight = if (isArabic) 40.sp else 40.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                letterSpacing = if (isArabic) 0.sp else (-0.6).sp,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("auth_guest_back_button")
-            ) {
-                Text(
-                    text = if (isArabic) "رجوع" else "Back",
-                    color = palette.accentCyan,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold
+                    .widthIn(max = 460.dp)
+                    .padding(horizontal = 8.dp)
+            )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            if (savedAccount != null) {
+                SignedInQuickBannerHero(
+                    isArabic = isArabic,
+                    font = font,
+                    savedAccount = savedAccount,
+                    onContinue = onContinueSignedInGoogle,
+                    onSignOut = onGoogleSignOut,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
+                        .padding(bottom = 14.dp)
                 )
             }
 
-            GlowingCyanButton(
-                text = if (isArabic) "تأكيد والدخول" else "Confirm & Enter",
+            AuthInlineBanner(
+                message = errorMessage,
+                isError = true,
+                font = font,
                 palette = palette,
-                onClick = onConfirm,
+                testTag = "auth_welcome_error",
                 modifier = Modifier
-                    .height(48.dp)
-                    .widthIn(min = 164.dp)
-                    .testTag("auth_guest_confirm_button")
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .padding(bottom = 12.dp)
             )
+
+            // Bottom CTA Row: Wide white "Get Started" pill + Circular frosted Arrow button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onGetStarted,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF0E101A)
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .testTag("auth_welcome_login_button")
+                ) {
+                    Text(
+                        text = if (isArabic) "ابدأ الآن" else "Get Started",
+                        color = Color(0xFF0E101A),
+                        fontFamily = font,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                        .clickable(onClick = onGetStarted)
+                        .testTag("auth_welcome_register_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = if (isArabic) "متابعة" else "Continue",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun RegisterCardContent(
+private fun SheetAuthStage(
+    pageMode: AuthPageMode,
     isArabic: Boolean,
-    palette: AuthVisualPalette,
+    isDarkTheme: Boolean,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     isLoading: Boolean,
-    firstName: String,
-    onFirstNameChange: (String) -> Unit,
-    lastName: String,
-    onLastNameChange: (String) -> Unit,
-    email: String,
-    onEmailChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    confirmPassword: String,
-    onConfirmPasswordChange: (String) -> Unit,
-    passwordVisible: Boolean,
-    onTogglePasswordVisible: () -> Unit,
-    confirmPasswordVisible: Boolean,
-    onToggleConfirmPasswordVisible: () -> Unit,
-    errorMessage: String?,
-    onSwitchToLogin: () -> Unit,
-    onSubmit: () -> Unit
+    reduceMotion: Boolean,
+    onBackToWelcome: () -> Unit,
+    onToggleLanguage: (String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onNavigate: (AuthPageMode) -> Unit,
+    content: @Composable (AuthPageMode) -> Unit
 ) {
-    val focusManager = LocalFocusManager.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
-    ) {
-        Text(
-            text = APP_NAME,
-            color = palette.brandOrange,
-            fontFamily = VaultixScriptFont,
-            fontSize = 31.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = if (isArabic) "إنشاء حساب" else "Register",
-            color = palette.textPrimary,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        AuthPillTextField(
-            value = firstName,
-            onValueChange = onFirstNameChange,
-            placeholder = if (isArabic) "الاسم الأول" else "First name",
-            palette = palette,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val totalHeight = maxHeight
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_signup_first_name")
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        AuthPillTextField(
-            value = lastName,
-            onValueChange = onLastNameChange,
-            placeholder = if (isArabic) "اسم العائلة" else "Last name",
-            palette = palette,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_signup_last_name")
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        AuthPillTextField(
-            value = email,
-            onValueChange = onEmailChange,
-            placeholder = if (isArabic) "البريد الإلكتروني" else "Email address",
-            palette = palette,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Email,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_signup_email")
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        AuthPillTextField(
-            value = password,
-            onValueChange = onPasswordChange,
-            placeholder = if (isArabic) "كلمة السر" else "Password",
-            palette = palette,
-            isPassword = true,
-            passwordVisible = passwordVisible,
-            onTogglePasswordVisibility = onTogglePasswordVisible,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_signup_password")
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        AuthPillTextField(
-            value = confirmPassword,
-            onValueChange = onConfirmPasswordChange,
-            placeholder = if (isArabic) "تأكيد كلمة السر" else "Confirm password",
-            palette = palette,
-            isPassword = true,
-            passwordVisible = confirmPasswordVisible,
-            onTogglePasswordVisibility = onToggleConfirmPasswordVisible,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { onSubmit() }
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("auth_signup_confirm_password")
-        )
-
-        AuthInlineBanner(
-            message = errorMessage,
-            isError = true,
-            palette = palette,
-            testTag = "auth_signup_error"
-        )
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = onSwitchToLogin,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("auth_switch_to_login")
-            ) {
-                Text(
-                    text = if (isArabic) "تسجيل الدخول" else "Login",
-                    color = palette.accentCyan,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(palette.heroTop, palette.heroMid)
+                    )
                 )
+        ) {
+            // Top Indigo Header Bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                            .clickable(enabled = !isLoading) {
+                                if (pageMode == AuthPageMode.LOGIN) {
+                                    onBackToWelcome()
+                                } else {
+                                    onNavigate(AuthPageMode.LOGIN)
+                                }
+                            }
+                            .testTag("auth_back_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (isArabic) "رجوع" else "Back",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                                .clickable(onClick = onToggleTheme)
+                                .testTag("auth_theme_toggle"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkTheme) Icons.Rounded.WbSunny else Icons.Rounded.DarkMode,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                                .clickable { onToggleLanguage(if (isArabic) "en" else "ar") }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("auth_lang_toggle"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Language,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabic) "EN" else "عربي",
+                                color = Color.White,
+                                fontFamily = font,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                AuraBrandWordmark(font = font, iconSize = 28.dp, textSizeSp = 24f)
+                Spacer(modifier = Modifier.height(14.dp))
             }
 
-            GlowingCyanButton(
-                text = if (isArabic) "إنشاء حساب" else "Register",
-                palette = palette,
-                isLoading = isLoading,
-                onClick = onSubmit,
+            // Large Rounded White Sheet Container filling the rest of the viewport
+            Surface(
                 modifier = Modifier
-                    .height(48.dp)
-                    .widthIn(min = 148.dp)
-                    .testTag("auth_signup_submit_button")
-            )
+                    .fillMaxWidth()
+                    .weight(1f),
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                color = palette.sheetBg,
+                shadowElevation = 24.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .navigationBarsPadding()
+                        .imePadding(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 500.dp)
+                            .heightIn(min = (totalHeight - 160.dp).coerceAtLeast(360.dp))
+                            .padding(horizontal = 24.dp, vertical = 28.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = pageMode,
+                            transitionSpec = {
+                                if (reduceMotion) {
+                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                } else {
+                                    val forward = targetState.ordinal >= initialState.ordinal
+                                    (fadeIn(tween(260)) + slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { w ->
+                                        if (forward) w / 10 else -w / 10
+                                    }).togetherWith(
+                                        fadeOut(tween(180)) + slideOutHorizontally(tween(220)) { w ->
+                                            if (forward) -w / 12 else w / 12
+                                        }
+                                    )
+                                }
+                            },
+                            label = "auth_sheet_mode"
+                        ) { mode ->
+                            content(mode)
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun LoginCardContent(
+private fun LoginSheetBody(
     isArabic: Boolean,
-    palette: AuthVisualPalette,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     isLoading: Boolean,
     email: String,
     onEmailChange: (String) -> Unit,
@@ -1432,47 +998,42 @@ private fun LoginCardContent(
     onGuestModeClick: () -> Unit
 ) {
     val focusManager = LocalFocusManager.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
-    ) {
-        Text(
-            text = APP_NAME,
-            color = palette.brandOrange,
-            fontFamily = VaultixScriptFont,
-            fontSize = 31.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+    val isEmailValid = remember(email) { isValidAuthEmail(email) }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = if (isArabic) "تسجيل الدخول" else "Login",
+            text = if (isArabic) "مرحباً بعودتك" else "Welcome back",
             color = palette.textPrimary,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 25.sp,
-            fontWeight = FontWeight.Bold
+            fontFamily = font,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = if (isArabic) 0.sp else (-0.4).sp
         )
 
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = if (isArabic) "سجّل الدخول للمتابعة" else "Sign in to continue",
+            text = if (isArabic) {
+                "سجّل دخولك لمتابعة إدارة أموالك من حيث توقفت."
+            } else {
+                "Sign in to pick up where your money left off."
+            },
             color = palette.textMuted,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 13.5.sp
+            fontFamily = font,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        AuthPillTextField(
+        AuraInputPillField(
             value = email,
             onValueChange = onEmailChange,
-            placeholder = if (isArabic) "بريدك الإلكتروني" else "Your Email Address",
+            placeholder = if (isArabic) "البريد الإلكتروني" else "Email address",
+            font = font,
             palette = palette,
             leadingIcon = Icons.Outlined.Email,
+            showValidCheck = isEmailValid,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
@@ -1487,10 +1048,11 @@ private fun LoginCardContent(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        AuthPillTextField(
+        AuraInputPillField(
             value = password,
             onValueChange = onPasswordChange,
             placeholder = if (isArabic) "كلمة السر" else "Password",
+            font = font,
             palette = palette,
             leadingIcon = Icons.Outlined.Lock,
             isPassword = true,
@@ -1511,10 +1073,10 @@ private fun LoginCardContent(
         Box(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = if (isArabic) "نسيت كلمة السر؟" else "Forgot password?",
-                color = palette.textMuted,
-                fontFamily = VaultixRoundedFont,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
+                color = palette.linkViolet,
+                fontFamily = font,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .clip(RoundedCornerShape(8.dp))
@@ -1527,48 +1089,71 @@ private fun LoginCardContent(
         AuthInlineBanner(
             message = errorMessage,
             isError = true,
+            font = font,
             palette = palette,
             testTag = "auth_login_error"
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
+        VioletGradientPillButton(
+            text = if (isArabic) "تسجيل الدخول" else "Sign in",
+            font = font,
+            palette = palette,
+            isLoading = isLoading,
+            onClick = onSignInSubmit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("auth_login_submit_button")
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Subtle "or" separator matching the exact centered divider rhythm
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(
-                onClick = onSwitchToRegister,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("auth_switch_to_register")
-            ) {
-                Text(
-                    text = if (isArabic) "إنشاء حساب" else "Register",
-                    color = palette.accentCyan,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            GlowingCyanButton(
-                text = if (isArabic) "دخول" else "Sign in",
-                palette = palette,
-                isLoading = isLoading,
-                onClick = onSignInSubmit,
-                modifier = Modifier
-                    .height(48.dp)
-                    .widthIn(min = 132.dp)
-                    .testTag("auth_login_submit_button")
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                thickness = 0.8.dp,
+                color = palette.dividerColor
+            )
+            Text(
+                text = if (isArabic) "أو" else "or",
+                color = palette.textMuted,
+                fontFamily = font,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 14.dp)
+            )
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                thickness = 0.8.dp,
+                color = palette.dividerColor
             )
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // High-contrast dark pill replacing Apple button -> Guest Mode
+        GuestModeDarkPillButton(
+            isArabic = isArabic,
+            font = font,
+            palette = palette,
+            onClick = onGuestModeClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("auth_login_guest_button")
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         ContinueWithGooglePillButton(
             isArabic = isArabic,
+            font = font,
             palette = palette,
             isLoading = isLoading,
             onClick = onGoogleSignIn,
@@ -1578,24 +1163,504 @@ private fun LoginCardContent(
                 .testTag("auth_login_google_button")
         )
 
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Footer: "New to Vaultix? Create an account"
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isArabic) "جديد في $APP_NAME؟ " else "New to $APP_NAME? ",
+                color = palette.textMuted,
+                fontFamily = font,
+                fontSize = 13.5.sp
+            )
+            Text(
+                text = if (isArabic) "إنشاء حساب" else "Create an account",
+                color = palette.linkViolet,
+                fontFamily = font,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSwitchToRegister)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .testTag("auth_switch_to_register")
+            )
+        }
+    }
+}
+
+@Composable
+private fun RegisterSheetBody(
+    isArabic: Boolean,
+    font: FontFamily,
+    palette: AuraAuthPalette,
+    isLoading: Boolean,
+    firstName: String,
+    onFirstNameChange: (String) -> Unit,
+    lastName: String,
+    onLastNameChange: (String) -> Unit,
+    email: String,
+    onEmailChange: (String) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    confirmPassword: String,
+    onConfirmPasswordChange: (String) -> Unit,
+    passwordVisible: Boolean,
+    onTogglePasswordVisible: () -> Unit,
+    confirmPasswordVisible: Boolean,
+    onToggleConfirmPasswordVisible: () -> Unit,
+    errorMessage: String?,
+    onSwitchToLogin: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    val isEmailValid = remember(email) { isValidAuthEmail(email) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = if (isArabic) "إنشاء حساب جديد" else "Create your account",
+            color = palette.textPrimary,
+            fontFamily = font,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = if (isArabic) {
+                "ابدأ بمزامنة بطاقاتك ومعاملاتك المالية بأمان عبر السحابة."
+            } else {
+                "Set up your secure cloud vault for cards and expenses."
+            },
+            color = palette.textMuted,
+            fontFamily = font,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AuraInputPillField(
+                value = firstName,
+                onValueChange = onFirstNameChange,
+                placeholder = if (isArabic) "الاسم الأول" else "First name",
+                font = font,
+                palette = palette,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("auth_signup_first_name")
+            )
+            AuraInputPillField(
+                value = lastName,
+                onValueChange = onLastNameChange,
+                placeholder = if (isArabic) "اسم العائلة" else "Last name",
+                font = font,
+                palette = palette,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("auth_signup_last_name")
+            )
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
-        GuestModePillButton(
-            isArabic = isArabic,
+        AuraInputPillField(
+            value = email,
+            onValueChange = onEmailChange,
+            placeholder = if (isArabic) "البريد الإلكتروني" else "Email address",
+            font = font,
             palette = palette,
-            onClick = onGuestModeClick,
+            leadingIcon = Icons.Outlined.Email,
+            showValidCheck = isEmailValid,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Email,
+                imeAction = ImeAction.Next
+            ),
+            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .testTag("auth_login_guest_button")
+                .testTag("auth_signup_email")
         )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        AuraInputPillField(
+            value = password,
+            onValueChange = onPasswordChange,
+            placeholder = if (isArabic) "كلمة السر" else "Password",
+            font = font,
+            palette = palette,
+            leadingIcon = Icons.Outlined.Lock,
+            isPassword = true,
+            passwordVisible = passwordVisible,
+            onTogglePasswordVisibility = onTogglePasswordVisible,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Next
+            ),
+            keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("auth_signup_password")
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        AuraInputPillField(
+            value = confirmPassword,
+            onValueChange = onConfirmPasswordChange,
+            placeholder = if (isArabic) "تأكيد كلمة السر" else "Confirm password",
+            font = font,
+            palette = palette,
+            leadingIcon = Icons.Outlined.Lock,
+            isPassword = true,
+            passwordVisible = confirmPasswordVisible,
+            onTogglePasswordVisibility = onToggleConfirmPasswordVisible,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("auth_signup_confirm_password")
+        )
+
+        AuthInlineBanner(
+            message = errorMessage,
+            isError = true,
+            font = font,
+            palette = palette,
+            testTag = "auth_signup_error"
+        )
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        VioletGradientPillButton(
+            text = if (isArabic) "إنشاء حساب" else "Create account",
+            font = font,
+            palette = palette,
+            isLoading = isLoading,
+            onClick = onSubmit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("auth_signup_submit_button")
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isArabic) "لديك حساب بالفعل؟ " else "Already have an account? ",
+                color = palette.textMuted,
+                fontFamily = font,
+                fontSize = 13.5.sp
+            )
+            Text(
+                text = if (isArabic) "تسجيل الدخول" else "Sign in",
+                color = palette.linkViolet,
+                fontFamily = font,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSwitchToLogin)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .testTag("auth_switch_to_login")
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuestModeSheetBody(
+    isArabic: Boolean,
+    font: FontFamily,
+    palette: AuraAuthPalette,
+    username: String,
+    onUsernameChange: (String) -> Unit,
+    validationError: String?,
+    onBackToLogin: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.infoCardBg)
+                .border(1.dp, palette.infoCardBorder, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Person,
+                contentDescription = null,
+                tint = palette.linkViolet,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = if (isArabic) "وضع الضيف (محلي)" else "Guest Mode",
+            color = palette.textPrimary,
+            fontFamily = font,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = if (isArabic) {
+                "أدخل اسماً لملفك الشخصي للبدء فوراً دون الحاجة لحساب سحابي."
+            } else {
+                "Enter a profile name to jump right in locally on this device."
+            },
+            color = palette.textMuted,
+            fontFamily = font,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        )
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        AuraInputPillField(
+            value = username,
+            onValueChange = onUsernameChange,
+            placeholder = if (isArabic) "اسم المستخدم" else "Your name or alias",
+            font = font,
+            palette = palette,
+            leadingIcon = Icons.Outlined.Person,
+            showValidCheck = username.trim().length >= 2,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(onDone = { onConfirm() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("auth_guest_username")
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.infoCardBg)
+                .border(1.dp, palette.infoCardBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 13.dp)
+        ) {
+            Text(
+                text = if (isArabic) {
+                    "يتم حفظ بياناتك وبطاقاتك محلياً على هذا الجهاز، ويمكنك ربط حساب Google أو بريد إلكتروني لاحقاً من الإعدادات."
+                } else {
+                    "Your vault and cards are saved locally on this device. You can link Google or an email account anytime from Settings."
+                },
+                color = palette.textSecondary,
+                fontFamily = font,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp
+            )
+        }
+
+        AuthInlineBanner(
+            message = validationError,
+            isError = true,
+            font = font,
+            palette = palette,
+            testTag = "auth_guest_error"
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        VioletGradientPillButton(
+            text = if (isArabic) "المتابعة كضيف" else "Continue as Guest",
+            font = font,
+            palette = palette,
+            onClick = onConfirm,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("auth_guest_confirm_button")
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        TextButton(
+            onClick = onBackToLogin,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .heightIn(min = 48.dp)
+                .testTag("auth_guest_back_button")
+        ) {
+            Text(
+                text = if (isArabic) "العودة لتسجيل الدخول" else "Back to Sign in",
+                color = palette.linkViolet,
+                fontFamily = font,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignedInQuickBannerHero(
+    isArabic: Boolean,
+    font: FontFamily,
+    savedAccount: SavedAuthAccount,
+    onContinue: () -> Unit,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val photoUrl = savedAccount.photoUrl?.trim().orEmpty()
+    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, photoUrl) {
+        value = if (photoUrl.isBlank()) {
+            null
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val client = okhttp3.OkHttpClient.Builder()
+                        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                    val req = okhttp3.Request.Builder()
+                        .url(photoUrl)
+                        .header("Accept", "image/*")
+                        .build()
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val bytes = resp.body?.bytes()
+                            if (bytes != null && bytes.isNotEmpty()) {
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                            } else null
+                        } else null
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF0E0829).copy(alpha = 0.78f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF5628FA)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (avatarBitmap != null) {
+                Image(
+                    bitmap = avatarBitmap!!,
+                    contentDescription = savedAccount.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = savedAccount.displayName.take(1).uppercase(),
+                    color = Color.White,
+                    fontFamily = font,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = savedAccount.displayName,
+                color = Color.White,
+                fontFamily = font,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (savedAccount.email.isNotBlank()) {
+                Text(
+                    text = savedAccount.email,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontFamily = font,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Button(
+            onClick = onContinue,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF22C55E),
+                contentColor = Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier
+                .height(38.dp)
+                .testTag("auth_continue_google_button")
+        ) {
+            Text(
+                text = if (isArabic) "دخول" else "Resume",
+                fontFamily = font,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        IconButton(
+            onClick = onSignOut,
+            modifier = Modifier
+                .size(40.dp)
+                .testTag("auth_google_signout_button")
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Logout,
+                contentDescription = if (isArabic) "تبديل الحساب" else "Switch account",
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun ForgotPasswordDialog(
     isArabic: Boolean,
-    palette: AuthVisualPalette,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     initialEmail: String,
     onDismiss: () -> Unit,
     onSendReset: (email: String, onResult: (Boolean, String) -> Unit) -> Unit
@@ -1614,24 +1679,11 @@ private fun ForgotPasswordDialog(
     ) {
         ProvideFullBlurDialogSurface {
             val modalColors = LiquidGlassTheme.colors
-            val modalPalette = palette.copy(
-                dialogSurface = modalColors.dialogBackground,
-                cardSurface = modalColors.glassCard,
-                cardBorder = modalColors.glassBorder,
-                fieldBg = modalColors.glassSurface,
-                fieldFocusedBg = modalColors.glassCard,
-                fieldBorder = modalColors.glassBorderSubtle,
-                textPrimary = modalColors.textPrimary,
-                textSecondary = modalColors.textSecondary,
-                textMuted = modalColors.textMuted,
-                infoBg = modalColors.primaryNeon.copy(alpha = 0.12f).solidOver(modalColors.glassSurface),
-                infoBorder = modalColors.glassBorder
-            )
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = modalPalette.dialogSurface,
-                border = BorderStroke(1.dp, modalPalette.cardBorder),
-                shadowElevation = 20.dp
+                color = palette.sheetBg,
+                border = BorderStroke(1.dp, modalColors.glassBorderSubtle),
+                shadowElevation = 24.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -1640,8 +1692,8 @@ private fun ForgotPasswordDialog(
                 ) {
                     Text(
                         text = if (isArabic) "استرجاع كلمة السر" else "Reset Password",
-                        color = modalPalette.textPrimary,
-                        fontFamily = VaultixRoundedFont,
+                        color = palette.textPrimary,
+                        fontFamily = font,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1652,22 +1704,24 @@ private fun ForgotPasswordDialog(
                         } else {
                             "Enter your email address and we'll send you a password reset link."
                         },
-                        color = modalPalette.textMuted,
-                        fontFamily = VaultixRoundedFont,
+                        color = palette.textMuted,
+                        fontFamily = font,
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    AuthPillTextField(
+                    AuraInputPillField(
                         value = resetEmail,
                         onValueChange = {
                             resetEmail = it
                             feedbackMessage = null
                         },
-                        placeholder = if (isArabic) "بريدك الإلكتروني" else "Your Email Address",
-                        palette = modalPalette,
+                        placeholder = if (isArabic) "بريدك الإلكتروني" else "Email address",
+                        font = font,
+                        palette = palette,
                         leadingIcon = Icons.Outlined.Email,
+                        showValidCheck = isValidAuthEmail(resetEmail),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email,
                             imeAction = ImeAction.Done
@@ -1678,7 +1732,8 @@ private fun ForgotPasswordDialog(
                     AuthInlineBanner(
                         message = feedbackMessage,
                         isError = !isSuccess,
-                        palette = modalPalette,
+                        font = font,
+                        palette = palette,
                         testTag = "auth_forgot_password_feedback"
                     )
 
@@ -1696,15 +1751,16 @@ private fun ForgotPasswordDialog(
                         ) {
                             Text(
                                 text = if (isArabic) "إغلاق" else "Close",
-                                color = modalPalette.textMuted,
-                                fontFamily = VaultixRoundedFont,
+                                color = palette.textMuted,
+                                fontFamily = font,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        GlowingCyanButton(
+                        VioletGradientPillButton(
                             text = if (isArabic) "إرسال الرابط" else "Send Link",
-                            palette = modalPalette,
+                            font = font,
+                            palette = palette,
                             isLoading = isSending,
                             onClick = {
                                 val clean = resetEmail.trim()
@@ -1725,7 +1781,9 @@ private fun ForgotPasswordDialog(
                                     }
                                 }
                             },
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier
+                                .height(48.dp)
+                                .widthIn(min = 132.dp)
                         )
                     }
                 }
@@ -1735,156 +1793,74 @@ private fun ForgotPasswordDialog(
 }
 
 @Composable
-private fun SignedInQuickBanner(
-    isArabic: Boolean,
-    palette: AuthVisualPalette,
-    savedAccount: SavedAuthAccount,
-    onContinue: () -> Unit,
-    onSignOut: () -> Unit
+internal fun AuraBrandWordmark(
+    font: FontFamily,
+    iconSize: Dp = 26.dp,
+    textSizeSp: Float = 22f,
+    textColor: Color = Color.White,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(palette.infoBg)
-            .border(1.dp, palette.successGreen.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val photoUrl = savedAccount.photoUrl?.trim().orEmpty()
-        val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, photoUrl) {
-            value = if (photoUrl.isBlank()) {
-                null
-            } else {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val client = okhttp3.OkHttpClient.Builder()
-                            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
-                            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-                            .build()
-                        val req = okhttp3.Request.Builder()
-                            .url(photoUrl)
-                            .header("Accept", "image/*")
-                            .build()
-                        client.newCall(req).execute().use { resp ->
-                            if (resp.isSuccessful) {
-                                val bytes = resp.body?.bytes()
-                                if (bytes != null && bytes.isNotEmpty()) {
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                } else null
-                            } else null
-                        }
-                    }.getOrNull()
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(palette.accentCyan)
-                    .border(1.dp, palette.successGreen.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = avatarBitmap,
-                    transitionSpec = {
-                        fadeIn(tween(220)) togetherWith fadeOut(tween(150))
-                    },
-                    label = "quick_banner_avatar"
-                ) { bmp ->
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp,
-                            contentDescription = savedAccount.displayName,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Text(
-                            text = savedAccount.displayName.take(1).uppercase(),
-                            color = palette.onAccentText,
-                            fontFamily = VaultixRoundedFont,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = savedAccount.displayName,
-                    color = palette.textPrimary,
-                    fontFamily = VaultixRoundedFont,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (savedAccount.email.isNotBlank()) {
-                    Text(
-                        text = savedAccount.email,
-                        color = palette.textMuted,
-                        fontFamily = VaultixRoundedFont,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            IconButton(
-                onClick = onSignOut,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("auth_google_signout_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                    contentDescription = if (isArabic) "تبديل الحساب" else "Switch account",
-                    tint = palette.textMuted,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        Button(
-            onClick = onContinue,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.successGreen,
-                contentColor = Color.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("auth_continue_google_button")
-        ) {
-            Text(
-                text = if (isArabic) "المتابعة إلى $APP_NAME" else "Continue to $APP_NAME",
-                fontFamily = VaultixRoundedFont,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp)
-            )
-        }
+        AuraGeometricMark(modifier = Modifier.size(iconSize))
+        Text(
+            text = APP_NAME,
+            color = textColor,
+            fontFamily = font,
+            fontSize = textSizeSp.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp
+        )
     }
 }
 
 @Composable
-private fun GlowingCyanButton(
+internal fun AuraGeometricMark(
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        // Left sharp white blade (matching geometric ribbon/chevron mark from the reference)
+        val leftBlade = Path().apply {
+            moveTo(w * 0.44f, h * 0.12f)
+            lineTo(w * 0.62f, h * 0.12f)
+            lineTo(w * 0.28f, h * 0.88f)
+            lineTo(w * 0.10f, h * 0.88f)
+            close()
+        }
+        drawPath(path = leftBlade, color = Color.White)
+
+        // Right layered translucent-violet facet
+        val rightFacet = Path().apply {
+            moveTo(w * 0.60f, h * 0.24f)
+            lineTo(w * 0.90f, h * 0.88f)
+            lineTo(w * 0.42f, h * 0.88f)
+            close()
+        }
+        drawPath(
+            path = rightFacet,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFFA78BFA),
+                    Color(0xFF6D4AFF)
+                ),
+                start = Offset(w * 0.55f, h * 0.24f),
+                end = Offset(w * 0.88f, h * 0.88f)
+            )
+        )
+    }
+}
+
+@Composable
+private fun VioletGradientPillButton(
     text: String,
-    palette: AuthVisualPalette,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isLoading: Boolean = false
@@ -1896,39 +1872,36 @@ private fun GlowingCyanButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             disabledContainerColor = Color.Transparent,
-            contentColor = palette.onAccentText,
-            disabledContentColor = palette.onAccentText.copy(alpha = 0.7f)
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.7f)
         ),
         contentPadding = PaddingValues(0.dp),
         modifier = modifier
             .shadow(
-                elevation = 16.dp,
+                elevation = 14.dp,
                 shape = CircleShape,
-                ambientColor = palette.accentCyan,
-                spotColor = palette.accentCyan
+                ambientColor = palette.violetStart.copy(alpha = 0.35f),
+                spotColor = palette.violetEnd.copy(alpha = 0.45f)
             )
             .clip(CircleShape)
             .background(
                 Brush.horizontalGradient(
-                    colors = listOf(
-                        palette.accentCyan,
-                        palette.accentCyanDeep
-                    )
+                    colors = listOf(palette.violetStart, palette.violetEnd)
                 )
             )
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = palette.onAccentText,
+                color = Color.White,
                 strokeWidth = 2.2.dp,
                 modifier = Modifier.size(20.dp)
             )
         } else {
             Text(
                 text = text,
-                color = palette.onAccentText,
-                fontFamily = VaultixRoundedFont,
-                fontSize = 15.sp,
+                color = Color.White,
+                fontFamily = font,
+                fontSize = 15.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1939,9 +1912,47 @@ private fun GlowingCyanButton(
 }
 
 @Composable
+private fun GuestModeDarkPillButton(
+    isArabic: Boolean,
+    font: FontFamily,
+    palette: AuraAuthPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.guestPillBg,
+            contentColor = palette.guestPillContent
+        ),
+        contentPadding = PaddingValues(horizontal = 18.dp),
+        modifier = modifier
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Person,
+            contentDescription = null,
+            tint = palette.guestPillContent,
+            modifier = Modifier.size(19.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = if (isArabic) "المتابعة كضيف (الوضع المحلي)" else "Continue in Guest Mode",
+            color = palette.guestPillContent,
+            fontFamily = font,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun ContinueWithGooglePillButton(
     isArabic: Boolean,
-    palette: AuthVisualPalette,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     isLoading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -1950,9 +1961,9 @@ private fun ContinueWithGooglePillButton(
         onClick = onClick,
         enabled = !isLoading,
         shape = CircleShape,
-        border = BorderStroke(1.dp, palette.googleBorder),
+        border = BorderStroke(1.dp, palette.googlePillBorder),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = palette.googleBg,
+            containerColor = palette.googlePillBg,
             contentColor = palette.textPrimary
         ),
         contentPadding = PaddingValues(horizontal = 18.dp),
@@ -1960,57 +1971,20 @@ private fun ContinueWithGooglePillButton(
     ) {
         if (isLoading) {
             CircularProgressIndicator(
-                color = palette.accentCyan,
+                color = palette.linkViolet,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(18.dp)
             )
         } else {
-            GoogleColorLogo(modifier = Modifier.size(20.dp))
+            GoogleColorLogo(modifier = Modifier.size(19.dp))
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = if (isArabic) "المتابعة عبر Google" else "Continue with Google",
             color = palette.textPrimary,
-            fontFamily = VaultixRoundedFont,
+            fontFamily = font,
             fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun GuestModePillButton(
-    isArabic: Boolean,
-    palette: AuthVisualPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, palette.guestBorder),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = palette.guestBg,
-            contentColor = palette.accentCyan
-        ),
-        contentPadding = PaddingValues(horizontal = 18.dp),
-        modifier = modifier
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Person,
-            contentDescription = null,
-            tint = palette.accentCyan,
-            modifier = Modifier.size(19.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = if (isArabic) "وضع الضيف" else "Guest Mode",
-            color = palette.accentCyan,
-            fontFamily = VaultixRoundedFont,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -2025,7 +1999,6 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
         val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
         val topLeft = Offset(inset, inset)
 
-        // Red (top-left to top-right)
         drawArc(
             color = Color(0xFFEA4335),
             startAngle = -148f,
@@ -2035,7 +2008,6 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
             size = arcSize,
             style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
         )
-        // Yellow (left)
         drawArc(
             color = Color(0xFFFBBC05),
             startAngle = 148f,
@@ -2045,7 +2017,6 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
             size = arcSize,
             style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
         )
-        // Green (bottom)
         drawArc(
             color = Color(0xFF34A853),
             startAngle = 38f,
@@ -2055,7 +2026,6 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
             size = arcSize,
             style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
         )
-        // Blue (right bottom curve)
         drawArc(
             color = Color(0xFF4285F4),
             startAngle = -12f,
@@ -2065,7 +2035,6 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
             size = arcSize,
             style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
         )
-        // Blue horizontal bar
         drawLine(
             color = Color(0xFF4285F4),
             start = Offset(size.width * 0.50f, size.height * 0.50f),
@@ -2077,13 +2046,15 @@ private fun GoogleColorLogo(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AuthPillTextField(
+private fun AuraInputPillField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    palette: AuthVisualPalette,
+    font: FontFamily,
+    palette: AuraAuthPalette,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    showValidCheck: Boolean = false,
     isPassword: Boolean = false,
     passwordVisible: Boolean = false,
     onTogglePasswordVisibility: (() -> Unit)? = null,
@@ -2092,25 +2063,26 @@ private fun AuthPillTextField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) palette.accentCyan else palette.fieldBorder,
-        animationSpec = tween(200),
-        label = "fieldBorderColor"
+        targetValue = if (isFocused) palette.fieldBorderFocused else palette.fieldBorderIdle,
+        animationSpec = tween(180),
+        label = "aura_field_border"
     )
     val containerColor by animateColorAsState(
         targetValue = if (isFocused) palette.fieldFocusedBg else palette.fieldBg,
-        animationSpec = tween(200),
-        label = "fieldContainerColor"
+        animationSpec = tween(180),
+        label = "aura_field_bg"
     )
 
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
-            .heightIn(min = 52.dp)
-            .clip(CircleShape)
+            .heightIn(min = 54.dp)
+            .clip(shape)
             .background(containerColor)
-            .border(if (isFocused) 1.4.dp else 1.dp, borderColor, CircleShape)
+            .border(if (isFocused) 1.5.dp else 1.dp, borderColor, shape)
             .padding(
-                start = if (leadingIcon != null) 16.dp else 20.dp,
-                end = if (isPassword && onTogglePasswordVisibility != null) 4.dp else 20.dp
+                start = if (leadingIcon != null) 16.dp else 18.dp,
+                end = if (isPassword && onTogglePasswordVisibility != null) 4.dp else 14.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2118,7 +2090,7 @@ private fun AuthPillTextField(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = if (isFocused) palette.accentCyan else palette.textMuted,
+                tint = if (isFocused) palette.linkViolet else palette.textMuted,
                 modifier = Modifier.size(19.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -2127,14 +2099,14 @@ private fun AuthPillTextField(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 14.dp),
+                .padding(vertical = 15.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             if (value.isEmpty()) {
                 Text(
                     text = placeholder,
                     color = palette.textMuted,
-                    fontFamily = VaultixRoundedFont,
+                    fontFamily = font,
                     fontSize = 14.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -2146,11 +2118,11 @@ private fun AuthPillTextField(
                 singleLine = true,
                 textStyle = TextStyle(
                     color = palette.textPrimary,
-                    fontFamily = VaultixRoundedFont,
+                    fontFamily = font,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                cursorBrush = SolidColor(palette.accentCyan),
+                cursorBrush = SolidColor(palette.linkViolet),
                 visualTransformation = if (isPassword && !passwordVisible) {
                     PasswordVisualTransformation()
                 } else {
@@ -2161,6 +2133,21 @@ private fun AuthPillTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { isFocused = it.isFocused }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showValidCheck && !isPassword,
+            enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.7f, animationSpec = spring(0.75f, 500f)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.7f)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = palette.successGreen,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(20.dp)
             )
         }
 
@@ -2184,13 +2171,16 @@ private fun AuthPillTextField(
 private fun AuthInlineBanner(
     message: String?,
     isError: Boolean,
-    palette: AuthVisualPalette,
-    testTag: String
+    font: FontFamily,
+    palette: AuraAuthPalette,
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
     AnimatedVisibility(
         visible = !message.isNullOrBlank(),
         enter = fadeIn(tween(200)),
-        exit = fadeOut(tween(150))
+        exit = fadeOut(tween(150)),
+        modifier = modifier
     ) {
         if (!message.isNullOrBlank()) {
             val tone = if (isError) palette.errorRed else palette.successGreen
@@ -2215,7 +2205,7 @@ private fun AuthInlineBanner(
                 Text(
                     text = message,
                     color = tone,
-                    fontFamily = VaultixRoundedFont,
+                    fontFamily = font,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 17.sp

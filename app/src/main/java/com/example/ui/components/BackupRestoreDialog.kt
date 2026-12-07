@@ -190,13 +190,14 @@ fun BackupRestoreDialog(
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
-        if (uri != null && pendingExportJson != null) {
+        val jsonToWrite = pendingExportJson
+        if (uri != null && jsonToWrite != null) {
             isLoading = true
             scope.launch {
                 try {
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { output ->
-                            output.write(pendingExportJson!!.toByteArray(Charsets.UTF_8))
+                            output.write(jsonToWrite.toByteArray(Charsets.UTF_8))
                         }
                     }
                     statusMessage = if (encryptBackupWithPassword) {
@@ -855,7 +856,7 @@ fun BackupRestoreDialog(
                     }
                 }
 
-                if (statusMessage != null) {
+                statusMessage?.let { currentStatusMessage ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -881,7 +882,7 @@ fun BackupRestoreDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = statusMessage!!,
+                            text = currentStatusMessage,
                             color = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium

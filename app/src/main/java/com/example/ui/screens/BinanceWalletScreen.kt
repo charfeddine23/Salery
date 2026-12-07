@@ -31,6 +31,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyBitcoin
@@ -39,8 +41,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,7 +177,7 @@ fun BinanceWalletScreen(
     val lastSyncFormatted = remember(userSettings.binanceLastPriceSyncMillis, isArabic) {
         if (userSettings.binanceLastPriceSyncMillis > 0L) {
             isolateLtr(
-                SimpleDateFormat("dd/MM • HH:mm", if (isArabic) Locale("ar") else Locale.US)
+                SimpleDateFormat("dd/MM • HH:mm", if (isArabic) Locale.forLanguageTag("ar") else Locale.US)
                     .format(Date(userSettings.binanceLastPriceSyncMillis))
             )
         } else {
@@ -1014,7 +1014,7 @@ fun BinanceWalletScreen(
                                                 val isPositive = changePct >= 0.0
                                                 val pctColor = if (isPositive) colors.adaptiveEmerald else colors.adaptiveRose
                                                 Icon(
-                                                    imageVector = if (isPositive) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
+                                                    imageVector = if (isPositive) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                                                     contentDescription = null,
                                                     tint = pctColor,
                                                     modifier = Modifier.size(12.dp)
@@ -1311,7 +1311,7 @@ fun BinanceWalletScreen(
                                             val isPositive = changePct >= 0.0
                                             val pctColor = if (isPositive) colors.adaptiveEmerald else colors.adaptiveRose
                                             Icon(
-                                                imageVector = if (isPositive) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
+                                                imageVector = if (isPositive) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
                                                 contentDescription = null,
                                                 tint = pctColor,
                                                 modifier = Modifier.size(12.dp)
@@ -1480,13 +1480,15 @@ private fun AddOrEditCryptoDialog(
 
     val parsedQuantity = quantityText.replace(',', '.').trim().toDoubleOrNull()
     val parsedAddMore = addMoreText.replace(',', '.').trim().toDoubleOrNull()
-    val isValidAddMore = parsedAddMore != null && parsedAddMore > 0.0 && !parsedAddMore.isNaN() && !parsedAddMore.isInfinite()
+    val validAddMoreValue = parsedAddMore?.takeIf { it > 0.0 && !it.isNaN() && !it.isInfinite() }
+    val isValidAddMore = validAddMoreValue != null
     val effectiveQuantity = if (isEditing && isAddMoreMode) {
-        if (isValidAddMore) initialQuantity + parsedAddMore!! else null
+        validAddMoreValue?.let { initialQuantity + it }
     } else {
         parsedQuantity
     }
-    val isValidQty = effectiveQuantity != null && effectiveQuantity > 0.0 && !effectiveQuantity.isNaN() && !effectiveQuantity.isInfinite()
+    val validEffectiveQty = effectiveQuantity?.takeIf { it > 0.0 && !it.isNaN() && !it.isInfinite() }
+    val isValidQty = validEffectiveQty != null
 
     val quickAddPresets = remember(unitPrice) {
         when {
@@ -1871,11 +1873,13 @@ private fun AddOrEditCryptoDialog(
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    val safeAdd = validAddMoreValue ?: 0.0
+                                    val safeTotal = validEffectiveQty ?: initialQuantity
                                     Text(
                                         text = if (isArabic) {
-                                            "الإجمالي الجديد: ${isolateLtr("${formatCryptoQuantity(initialQuantity)} + ${formatCryptoQuantity(parsedAddMore!!)} = ${formatCryptoQuantity(effectiveQuantity)} ${selectedAsset.symbol}")}"
+                                            "الإجمالي الجديد: ${isolateLtr("${formatCryptoQuantity(initialQuantity)} + ${formatCryptoQuantity(safeAdd)} = ${formatCryptoQuantity(safeTotal)} ${selectedAsset.symbol}")}"
                                         } else {
-                                            "New Total: ${formatCryptoQuantity(initialQuantity)} + ${formatCryptoQuantity(parsedAddMore!!)} = ${formatCryptoQuantity(effectiveQuantity)} ${selectedAsset.symbol}"
+                                            "New Total: ${formatCryptoQuantity(initialQuantity)} + ${formatCryptoQuantity(safeAdd)} = ${formatCryptoQuantity(safeTotal)} ${selectedAsset.symbol}"
                                         },
                                         color = colors.textPrimary,
                                         fontSize = 12.sp,
@@ -1884,9 +1888,9 @@ private fun AddOrEditCryptoDialog(
                                     if (unitPrice > 0.0) {
                                         Text(
                                             text = if (isArabic) {
-                                                "القيمة المضافة: +${isolateLtr(formatUsdCurrency(parsedAddMore * unitPrice))} • القيمة الكلية: ${isolateLtr(formatUsdCurrency(effectiveQuantity * unitPrice))}"
+                                                "القيمة المضافة: +${isolateLtr(formatUsdCurrency(safeAdd * unitPrice))} • القيمة الكلية: ${isolateLtr(formatUsdCurrency(safeTotal * unitPrice))}"
                                             } else {
-                                                "Added: +${formatUsdCurrency(parsedAddMore * unitPrice)} • New Value: ${formatUsdCurrency(effectiveQuantity * unitPrice)}"
+                                                "Added: +${formatUsdCurrency(safeAdd * unitPrice)} • New Value: ${formatUsdCurrency(safeTotal * unitPrice)}"
                                             },
                                             color = colors.adaptiveEmerald,
                                             fontSize = 11.sp,
@@ -1950,13 +1954,13 @@ private fun AddOrEditCryptoDialog(
                                 cursorBrush = SolidColor(goldAccent)
                             )
                         }
-                        if (isValidQty && unitPrice > 0.0) {
+                        if (validEffectiveQty != null && unitPrice > 0.0) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = if (isArabic) {
-                                    "القيمة المقدرة: ${isolateLtr(formatUsdCurrency(effectiveQuantity!! * unitPrice))}"
+                                    "القيمة المقدرة: ${isolateLtr(formatUsdCurrency(validEffectiveQty * unitPrice))}"
                                 } else {
-                                    "Estimated Value: ${formatUsdCurrency(effectiveQuantity!! * unitPrice)}"
+                                    "Estimated Value: ${formatUsdCurrency(validEffectiveQty * unitPrice)}"
                                 },
                                 color = colors.adaptiveEmerald,
                                 fontSize = 11.5.sp,
@@ -2086,8 +2090,8 @@ private fun AddOrEditCryptoDialog(
                             .weight(1.3f)
                             .testTag("save_crypto_holding_btn"),
                         onClick = {
-                            if (isValidQty) {
-                                onSave(selectedAsset.symbol, effectiveQuantity!!, noteText.trim())
+                            validEffectiveQty?.let { qty ->
+                                onSave(selectedAsset.symbol, qty, noteText.trim())
                             }
                         }
                     )
@@ -2143,13 +2147,15 @@ private fun ConvertCryptoToUsdtDialog(
     val parsedConvertQty = convertAmountText.replace(',', '.').trim().toDoubleOrNull()
     val balanceTolerance = maxOf(1e-8, holding.quantity * 1e-6)
     val exceedsBalance = parsedConvertQty != null && parsedConvertQty > holding.quantity + balanceTolerance
-    val isValidQty = parsedConvertQty != null &&
-        parsedConvertQty > 0.0 &&
-        parsedConvertQty <= holding.quantity + balanceTolerance &&
-        !parsedConvertQty.isNaN() &&
-        !parsedConvertQty.isInfinite()
+    val validConvertQty = parsedConvertQty?.takeIf {
+        it > 0.0 &&
+            it <= holding.quantity + balanceTolerance &&
+            !it.isNaN() &&
+            !it.isInfinite()
+    }
+    val isValidQty = validConvertQty != null
 
-    val clampedConvertQty = if (isValidQty) parsedConvertQty!!.coerceAtMost(holding.quantity) else 0.0
+    val clampedConvertQty = validConvertQty?.coerceAtMost(holding.quantity) ?: 0.0
     val sliderFraction = if (holding.quantity > 0.0) {
         (clampedConvertQty / holding.quantity).toFloat().coerceIn(0f, 1f)
     } else 0f

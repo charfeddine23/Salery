@@ -216,7 +216,7 @@ fun SavingsActivityLedgerCard(
     }
 
     val dateFormatter = remember(isArabic) {
-        SimpleDateFormat("dd MMM • HH:mm", if (isArabic) Locale("ar") else Locale.US)
+        SimpleDateFormat("dd MMM • HH:mm", if (isArabic) Locale.forLanguageTag("ar") else Locale.US)
     }
 
     GlassCard(

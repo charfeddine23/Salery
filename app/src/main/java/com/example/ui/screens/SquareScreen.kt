@@ -146,7 +146,7 @@ fun SquareScreen(
     val lastSyncLabel = remember(effectiveLastSync, isArabic) {
         if (effectiveLastSync > 0L) {
             isolateLtr(
-                SimpleDateFormat("dd/MM • HH:mm", if (isArabic) Locale("ar") else Locale.US)
+                SimpleDateFormat("dd/MM • HH:mm", if (isArabic) Locale.forLanguageTag("ar") else Locale.US)
                     .format(Date(effectiveLastSync))
             )
         } else {
