@@ -455,6 +455,13 @@ fun CardsHubScreen(
 
     val collapseFraction = (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f)
     val currentSheetTopDp = expandedSheetTopDp - with(density) { collapseAnim.value.toDp() }
+    val localBackdrop = com.example.ui.components.LocalLiquidGlassBackdrop.current
+    androidx.compose.runtime.LaunchedEffect(localBackdrop) {
+        if (localBackdrop != null) {
+            androidx.compose.runtime.snapshotFlow { collapseAnim.value }
+                .collect { localBackdrop.invalidateBackdrop() }
+        }
+    }
 
     val activeSlot = orderedSlots.getOrElse(pagerState.currentPage) { CardHubSlot.CLASSIC }
     val bankSpec = remember(userSettings.classicCardBankStyle) {
