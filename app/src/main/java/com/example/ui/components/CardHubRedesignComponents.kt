@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -93,6 +94,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -382,13 +384,15 @@ internal fun AnimatedHeroBalanceDisplay(
         String.format(Locale.US, ".%02d", decimalPart)
     }
 
+    val displayCurrency = currencyCode.ifBlank { "DZD" }
     val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
     val baseBalanceSp = when {
-        formattedInt.length <= 7 -> 54f
-        formattedInt.length <= 9 -> 47f
-        else -> 41f
+        formattedInt.length <= 7 -> 52f
+        formattedInt.length <= 9 -> 45f
+        else -> 39f
     }
-    val fontSizeSp = (baseBalanceSp - collapseFraction * 22f).sp
+    val targetFontSp = (baseBalanceSp - collapseFraction * 20f).coerceAtLeast(24f)
+    val textMeasurer = rememberTextMeasurer()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -421,53 +425,103 @@ internal fun AnimatedHeroBalanceDisplay(
         Spacer(modifier = Modifier.height(2.dp))
 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            if (isStealth) {
-                Text(
-                    text = "•••••• $currencyCode",
-                    color = Color.White,
-                    fontFamily = font,
-                    fontSize = fontSizeSp,
-                    fontWeight = FontWeight.Bold,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-            } else {
-                Text(
-                    text = buildAnnotatedString {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+
+                if (isStealth) {
+                    val stealthText = "•••••• $displayCurrency"
+                    val measuredStealth = textMeasurer.measure(
+                        text = stealthText,
+                        style = TextStyle(
+                            fontFamily = font,
+                            fontSize = targetFontSp.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    val stealthWidth = measuredStealth.size.width.toFloat()
+                    val fittedStealthSp = if (stealthWidth > maxWidthPx * 0.96f) {
+                        (targetFontSp * (maxWidthPx * 0.96f / stealthWidth)).coerceIn(20f, targetFontSp)
+                    } else {
+                        targetFontSp
+                    }
+                    Text(
+                        text = stealthText,
+                        color = Color.White,
+                        fontFamily = font,
+                        fontSize = fittedStealthSp.sp,
+                        fontWeight = FontWeight.Bold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                } else {
+                    fun buildBalanceAnnotated(baseSp: Float) = buildAnnotatedString {
                         withStyle(
                             SpanStyle(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.2).sp
+                                letterSpacing = (-1.1).sp
                             )
                         ) {
                             append(formattedInt)
                         }
                         withStyle(
                             SpanStyle(
-                                color = Color.White.copy(alpha = 0.56f),
+                                color = Color.White.copy(alpha = 0.62f),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = (fontSizeSp.value * 0.72f).sp
+                                fontSize = (baseSp * 0.70f).sp
                             )
                         ) {
                             append(decimalString)
                         }
                         withStyle(
                             SpanStyle(
-                                color = Color.White.copy(alpha = 0.56f),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = (fontSizeSp.value * 0.44f).sp
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = (baseSp * 0.42f).coerceAtLeast(14f).sp,
+                                letterSpacing = 0.4.sp
                             )
                         ) {
                             append(" ")
-                            append(currencyCode)
+                            append(displayCurrency)
                         }
-                    },
-                    fontFamily = font,
-                    fontSize = fontSizeSp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    }
+
+                    val probeAnnotated = buildBalanceAnnotated(targetFontSp)
+                    val measuredWidth = textMeasurer.measure(
+                        text = probeAnnotated,
+                        style = TextStyle(
+                            fontFamily = font,
+                            fontSize = targetFontSp.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.width.toFloat()
+
+                    val fittedFontSp = if (measuredWidth > maxWidthPx * 0.96f) {
+                        (targetFontSp * (maxWidthPx * 0.96f / measuredWidth)).coerceIn(22f, targetFontSp)
+                    } else {
+                        targetFontSp
+                    }
+
+                    Text(
+                        text = if (fittedFontSp == targetFontSp) probeAnnotated else buildBalanceAnnotated(fittedFontSp),
+                        fontFamily = font,
+                        fontSize = fittedFontSp.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
 

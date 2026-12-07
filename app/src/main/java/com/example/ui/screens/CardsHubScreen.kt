@@ -407,8 +407,8 @@ fun CardsHubScreen(
         } else {
             258.dp
         }
-        val targetMidSheetTopDp = screenHeightDp * 0.485f
-        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 106.dp, targetMidSheetTopDp)
+        val targetMidSheetTopDp = screenHeightDp * 0.435f
+        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
         val deckTopOffsetDp = expandedSheetTopDp - 78.dp
         val collapsedSheetTopDp = 152.dp
         val maxCollapsePx = with(density) { (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
@@ -606,8 +606,8 @@ fun CardsHubScreen(
             .background(
                 Brush.verticalGradient(
                     0.0f to palette.heroTop,
-                    0.24f to palette.heroMid,
-                    0.50f to palette.heroBottom,
+                    0.22f to palette.heroMid,
+                    0.45f to palette.heroBottom,
                     1.0f to palette.heroBottom
                 )
             )
@@ -640,7 +640,7 @@ fun CardsHubScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height((24f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
+            Spacer(modifier = Modifier.height((18f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
 
             AnimatedHeroBalanceDisplay(
                 balance = summary.totalBalance,
