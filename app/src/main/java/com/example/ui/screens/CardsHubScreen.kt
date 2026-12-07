@@ -395,18 +395,24 @@ fun CardsHubScreen(
         outerContentPadding.calculateBottomPadding() > 0.dp
     val effectiveOuterPadding = if (hasExplicitOuterPadding) outerContentPadding else localOuterPadding
 
-    // Measure top bar + balance block height dynamically so the stacked deck & curved sheet never clip on any screen
-    var measuredHeaderTopPx by remember { mutableStateOf(0) }
-    val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
-        with(density) { measuredHeaderTopPx.toDp() }
-    } else {
-        228.dp
-    }
-    val deckTopOffsetDp = expandedHeaderTopDp + 12.dp
-    val expandedSheetTopDp = deckTopOffsetDp + 64.dp
-    val collapsedSheetTopDp = 152.dp
-    val maxCollapsePx = with(density) { (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
-    val collapseAnim = remember { Animatable(0f) }
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize()
+    ) {
+        val screenHeightDp = maxHeight
+
+        // Measure top bar + balance block height dynamically so the stacked deck & curved sheet anchor cleanly at mid-screen
+        var measuredHeaderTopPx by remember { mutableStateOf(0) }
+        val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
+            with(density) { measuredHeaderTopPx.toDp() }
+        } else {
+            258.dp
+        }
+        val targetMidSheetTopDp = screenHeightDp * 0.485f
+        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 106.dp, targetMidSheetTopDp)
+        val deckTopOffsetDp = expandedSheetTopDp - 78.dp
+        val collapsedSheetTopDp = 152.dp
+        val maxCollapsePx = with(density) { (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
+        val collapseAnim = remember { Animatable(0f) }
 
     val nestedScrollConnection = remember(maxCollapsePx) {
         object : NestedScrollConnection {
@@ -588,13 +594,13 @@ fun CardsHubScreen(
     val peekAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     0.0f to palette.heroTop,
-                    0.26f to palette.heroMid,
-                    0.56f to palette.heroBottom,
+                    0.24f to palette.heroMid,
+                    0.50f to palette.heroBottom,
                     1.0f to palette.heroBottom
                 )
             )
@@ -606,7 +612,7 @@ fun CardsHubScreen(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .onSizeChanged { measuredHeaderTopPx = it.height }
-                .padding(bottom = 4.dp),
+                .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             CardHubHeroTopBar(
@@ -627,7 +633,7 @@ fun CardsHubScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height((24f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
 
             AnimatedHeroBalanceDisplay(
                 balance = summary.totalBalance,
@@ -673,7 +679,7 @@ fun CardsHubScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val sheetTopContentPaddingDp = (66f - 48f * collapseFraction).coerceAtLeast(18f).dp
+                val sheetTopContentPaddingDp = (72f - 54f * collapseFraction).coerceAtLeast(18f).dp
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -768,7 +774,7 @@ fun CardsHubScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.45f)))
+                    .padding(top = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f)).coerceAtLeast(110.dp))
                     .zIndex(2f)
                     .graphicsLayer {
                         alpha = cardAlpha
@@ -794,6 +800,7 @@ fun CardsHubScreen(
                 }
             }
         }
+    }
     }
 }
 

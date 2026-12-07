@@ -383,7 +383,12 @@ internal fun AnimatedHeroBalanceDisplay(
     }
 
     val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
-    val fontSizeSp = (42f - collapseFraction * 18f).sp
+    val baseBalanceSp = when {
+        formattedInt.length <= 7 -> 54f
+        formattedInt.length <= 9 -> 47f
+        else -> 41f
+    }
+    val fontSizeSp = (baseBalanceSp - collapseFraction * 22f).sp
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -402,7 +407,7 @@ internal fun AnimatedHeroBalanceDisplay(
                 text = if (isArabic) "الرصيد" else "Balance",
                 color = Color.White.copy(alpha = 0.72f),
                 fontFamily = font,
-                fontSize = (13.5f - collapseFraction * 1.5f).sp,
+                fontSize = (14f - collapseFraction * 1.5f).sp,
                 fontWeight = FontWeight.Medium
             )
             Icon(
@@ -428,17 +433,31 @@ internal fun AnimatedHeroBalanceDisplay(
             } else {
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                        withStyle(
+                            SpanStyle(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-1.2).sp
+                            )
+                        ) {
                             append(formattedInt)
                         }
                         withStyle(
                             SpanStyle(
                                 color = Color.White.copy(alpha = 0.56f),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = (fontSizeSp.value * 0.68f).sp
+                                fontSize = (fontSizeSp.value * 0.72f).sp
                             )
                         ) {
                             append(decimalString)
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = Color.White.copy(alpha = 0.56f),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = (fontSizeSp.value * 0.44f).sp
+                            )
+                        ) {
                             append(" ")
                             append(currencyCode)
                         }
@@ -455,14 +474,14 @@ internal fun AnimatedHeroBalanceDisplay(
         if (expandedAlpha > 0.04f && monthlyDeltaPercent != null) {
             val isPositive = monthlyDeltaPercent >= 0.0
             val formattedPct = String.format(Locale.US, "%.2f%%", abs(monthlyDeltaPercent))
-            Spacer(modifier = Modifier.height((8f * expandedAlpha).dp))
+            Spacer(modifier = Modifier.height((10f * expandedAlpha).dp))
             Row(
                 modifier = Modifier
                     .graphicsLayer { alpha = expandedAlpha }
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.11f))
                     .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .padding(horizontal = 13.dp, vertical = 5.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -484,7 +503,7 @@ internal fun AnimatedHeroBalanceDisplay(
                     },
                     color = Color.White.copy(alpha = 0.94f),
                     fontFamily = font,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1
                 )
@@ -520,7 +539,7 @@ internal fun StackedAuraHeroCardDeck(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .height(116.dp),
+            .height(134.dp),
         contentAlignment = Alignment.TopCenter
     ) {
         // Back Card Layer 2 (topmost translucent frosted peek)
@@ -528,7 +547,7 @@ internal fun StackedAuraHeroCardDeck(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 46.dp)
-                .height(36.dp)
+                .height(40.dp)
                 .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                 .background(
                     Brush.verticalGradient(
@@ -554,8 +573,8 @@ internal fun StackedAuraHeroCardDeck(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 11.dp, start = 32.dp, end = 32.dp)
-                .height(38.dp)
+                .padding(top = 13.dp, start = 32.dp, end = 32.dp)
+                .height(42.dp)
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(
                     Brush.verticalGradient(
@@ -584,7 +603,7 @@ internal fun StackedAuraHeroCardDeck(
             pageSpacing = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 22.dp)
+                .padding(top = 26.dp)
         ) { page ->
             val model = cardModelForPage(page)
             val cardShape = RoundedCornerShape(22.dp)
@@ -592,7 +611,7 @@ internal fun StackedAuraHeroCardDeck(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(92.dp)
+                    .height(106.dp)
                     .shadow(
                         elevation = 16.dp,
                         shape = cardShape,
