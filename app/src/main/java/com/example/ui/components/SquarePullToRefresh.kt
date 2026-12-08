@@ -127,6 +127,8 @@ fun SquareTopAnchoredPullToRefresh(
     onOpenSyncSettings: () -> Unit,
     modifier: Modifier = Modifier,
     topAnchorPadding: Dp = 0.dp,
+    contentTopOffset: Dp = 30.dp,
+    showIdleHint: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
@@ -352,7 +354,7 @@ fun SquareTopAnchoredPullToRefresh(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 30.dp)
+                .padding(top = contentTopOffset)
                 .graphicsLayer {
                     translationY = effectiveTopGlowHeightPx * 0.78f
                 },
@@ -464,7 +466,7 @@ fun SquareTopAnchoredPullToRefresh(
             }
 
             // Sleek, fluid micro-indicator pill aligned cleanly above header/list when idle
-            val idleHintAlpha = if (isRefreshing) {
+            val idleHintAlpha = if (!showIdleHint || isRefreshing) {
                 0f
             } else {
                 (1f - (effectiveTopGlowHeightPx / 22f)).coerceIn(0f, 1f)

@@ -148,7 +148,21 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.contrastInk
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ui.components.AuraCompactPeekingStrip
+import com.example.ui.components.AuraHubTopAction
+import com.example.ui.components.AuraStackedHeroPagerDeck
+import com.example.ui.components.AuraUnifiedHeroMetricDisplay
+import com.example.ui.components.AuraUnifiedHubScaffold
+import com.example.ui.components.AuraUnifiedHubTopBar
+import com.example.ui.components.rememberCardHubPalette
+import com.example.ui.theme.adaptiveContentWidth
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class KeysFilter {
     ALL,
@@ -173,6 +187,17 @@ fun KeysScreen(
     onUpdateKey: (keyId: String, label: String, username: String, secretValue: String, category: String, note: String, isPinned: Boolean, appPresetId: String) -> Unit,
     onTogglePinKey: (String) -> Unit = {},
     onDeleteKey: (String) -> Unit,
+    userAvatarUrl: String? = null,
+    userDisplayName: String = userSettings.localUsername.ifBlank {
+        listOf(userSettings.firstName, userSettings.lastName).filter { it.isNotBlank() }.joinToString(" ")
+    },
+    hasAppUpdateAvailable: Boolean = false,
+    onOpenDrawer: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {},
+    onToggleStealth: () -> Unit = {},
+    onContextualEdit: () -> Unit = {},
+    onContextualDelete: () -> Unit = {},
+    onClearContextualActions: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
@@ -316,162 +341,18 @@ fun KeysScreen(
 
     val font = hubDisplayFont(isArabic)
     val auraPalette = rememberAuraPalette()
+    val hubPalette = rememberCardHubPalette(colors.isDark)
+    val scope = rememberCoroutineScope()
 
-    val keysHeader: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isArabic) "خزنة الحسابات • ${keys.size} محفوظ" else "Vault Accounts • ${keys.size} saved",
-                    color = auraPalette.textPrimary,
-                    fontFamily = font,
-                    fontSize = typo.bodyLg,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
-                    else "Hold any card to edit or delete from top bar",
-                    color = auraPalette.textMuted,
-                    fontFamily = font,
-                    fontSize = typo.caption,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            AuraVioletActionButton(
-                text = if (isArabic) "إضافة حساب" else "Add Account",
-                icon = Icons.Default.Add,
-                onClick = {
-                    onSelectKeyForActions(null)
-                    editingKey = null
-                    showAddOrEditDialog = true
-                },
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 124.dp)
-                    .testTag("add_vault_key_button")
-            )
-        }
+    BackHandler(enabled = selectedKeyId != null) {
+        onSelectKeyForActions(null)
     }
 
-    val auditSummaryCard: @Composable () -> Unit = {
-        val auditAccent = when {
-            keys.isEmpty() -> Color(0xFFC4B5FD)
-            averageScore >= 80 && weakCount == 0 -> Color(0xFF6EE7B7)
-            averageScore >= 55 -> Color(0xFFFDE68A)
-            else -> Color(0xFFFCA5A5)
-        }
-
-        AuraHeroSurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(dimens.cardPadding)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Security,
-                            contentDescription = null,
-                            tint = auditAccent,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "التحليل الذكي لأمان كلمات السر" else "Smart Password Security Audit",
-                            color = Color.White,
-                            fontFamily = font,
-                            fontSize = typo.bodyLg,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (keys.isEmpty()) {
-                                if (isArabic) "أضف حساباتك واختر التطبيق لتتحول البطاقة بألوانه وشعاره"
-                                else "Pick an app from the list to transform each vault card"
-                            } else {
-                                if (isArabic) "${keys.size} حساب محفوظ • معدل الأمان العام ${formatPercent(averageScore, true)}"
-                                else "${keys.size} saved accounts • Overall security score ${formatPercent(averageScore, false)}"
-                            },
-                            color = Color.White.copy(alpha = 0.78f),
-                            fontFamily = font,
-                            fontSize = typo.bodyXs
-                        )
-                    }
-                    if (keys.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = formatPercent(averageScore, isArabic),
-                                color = auditAccent,
-                                fontFamily = font,
-                                fontSize = typo.bodySm,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
-
-                if (keys.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { (averageScore / 100f).coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        color = auditAccent,
-                        trackColor = Color.White.copy(alpha = 0.22f)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AuditStatChip(
-                            label = if (isArabic) "قوية: $strongCount" else "Strong: $strongCount",
-                            color = Color(0xFFA7F3D0),
-                            modifier = Modifier.weight(1f)
-                        )
-                        AuditStatChip(
-                            label = if (isArabic) "ضعيفة: $weakCount" else "Weak: $weakCount",
-                            color = Color(0xFFFECACA),
-                            modifier = Modifier.weight(1f)
-                        )
-                        AuditStatChip(
-                            label = if (isArabic) "مكررة: $reusedCount" else "Reused: $reusedCount",
-                            color = Color(0xFFFDE68A),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
+    val pinnedKeys = remember(analyzedItems) {
+        analyzedItems.filter { it.first.isPinned }.take(5)
     }
+    val deckPageCount = 1 + pinnedKeys.size
+    val deckPagerState = rememberPagerState(pageCount = { deckPageCount })
 
     val searchAndFilterBlock: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -532,41 +413,538 @@ fun KeysScreen(
         }
     }
 
-    if (layoutInfo.columns >= 2) {
+    val quickActionsRow: @Composable () -> Unit = {
         Row(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = dimens.screenPaddingH),
-            horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            LazyColumn(
+            Surface(
+                onClick = {
+                    onSelectKeyForActions(null)
+                    editingKey = null
+                    showAddOrEditDialog = true
+                },
+                shape = CircleShape,
+                color = hubPalette.actionPillBg,
                 modifier = Modifier
-                    .weight(0.9f)
-                    .fillMaxHeight(),
-                contentPadding = edgeFadeVerticalContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("add_vault_key_button")
             ) {
-                item(key = "keys_header_tablet") {
-                    Spacer(modifier = Modifier.height(dimens.spacingXs))
-                    keysHeader()
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = hubPalette.linkViolet,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "إضافة حساب" else "Add Account",
+                        color = hubPalette.actionPillContent,
+                        fontFamily = font,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                item(key = "keys_smart_audit_tablet") { auditSummaryCard() }
-                if (keys.isNotEmpty()) {
-                    item(key = "keys_search_filter_tablet") { searchAndFilterBlock() }
-                }
-                item(key = "keys_left_spacer") { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
 
+            Surface(
+                onClick = {
+                    activeFilter = if (activeFilter == KeysFilter.PINNED) KeysFilter.ALL else KeysFilter.PINNED
+                },
+                shape = CircleShape,
+                color = if (activeFilter == KeysFilter.PINNED) hubPalette.linkViolet.copy(alpha = 0.16f) else hubPalette.actionPillBg,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = if (isArabic) "المثبتة" else "Pinned filter",
+                        tint = if (activeFilter == KeysFilter.PINNED) hubPalette.linkViolet else hubPalette.actionPillContent,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    activeFilter = if (activeFilter == KeysFilter.WEAK_OR_REUSED) KeysFilter.ALL else KeysFilter.WEAK_OR_REUSED
+                },
+                shape = CircleShape,
+                color = if (activeFilter == KeysFilter.WEAK_OR_REUSED) colors.adaptiveAmber.copy(alpha = 0.18f) else hubPalette.actionPillBg,
+                modifier = Modifier
+                    .weight(0.95f)
+                    .height(48.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = if (weakCount + reusedCount > 0) colors.adaptiveAmber else colors.adaptiveEmerald,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "الفحص (${weakCount + reusedCount})" else "Audit (${weakCount + reusedCount})",
+                        color = hubPalette.actionPillContent,
+                        fontFamily = font,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+
+    val auditAccent = when {
+        keys.isEmpty() -> Color(0xFFC4B5FD)
+        averageScore >= 80 && weakCount == 0 -> Color(0xFF6EE7B7)
+        averageScore >= 55 -> Color(0xFFFDE68A)
+        else -> Color(0xFFFCA5A5)
+    }
+
+    AuraUnifiedHubScaffold(
+        modifier = modifier,
+        backdropInvalidationKey = arrayOf(deckPagerState.currentPage, keys.size, averageScore, selectedKeyId),
+        topBar = {
+            val actions = buildList {
+                add(
+                    AuraHubTopAction(
+                        icon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (isArabic) "وضع التخفي" else "Toggle stealth",
+                        isHighlighted = isStealth,
+                        testTag = "keys_top_stealth_btn",
+                        onClick = onToggleStealth
+                    )
+                )
+                if (hasAppUpdateAvailable) {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Outlined.Notifications,
+                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
+                            hasBadgeDot = true,
+                            testTag = "keys_top_update_btn",
+                            onClick = onOpenUpdateDialog
+                        )
+                    )
+                } else {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Default.Add,
+                            contentDescription = if (isArabic) "إضافة حساب" else "Add account",
+                            testTag = "keys_top_add_btn",
+                            onClick = {
+                                onSelectKeyForActions(null)
+                                editingKey = null
+                                showAddOrEditDialog = true
+                            }
+                        )
+                    )
+                }
+            }
+            AuraUnifiedHubTopBar(
+                title = if (isArabic) "المفاتيح" else "Keys",
+                avatarUrl = userAvatarUrl,
+                displayName = userDisplayName,
+                isArabic = isArabic,
+                actions = actions,
+                onAvatarClick = onOpenDrawer,
+                hasContextualActions = selectedKeyId != null,
+                onContextualEdit = onContextualEdit,
+                onContextualDelete = onContextualDelete,
+                onClearContextualActions = onClearContextualActions
+            )
+        },
+        heroMetric = { collapseFraction ->
+            val currentPage = deckPagerState.currentPage.coerceIn(0, (deckPageCount - 1).coerceAtLeast(0))
+            val activePinned = if (currentPage > 0) pinnedKeys.getOrNull(currentPage - 1) else null
+
+            val topLabel = when {
+                activePinned != null -> activePinned.first.label
+                else -> if (isArabic) "مؤشر أمان الخزنة • ${keys.size} حساب" else "Vault Security • ${keys.size} accounts"
+            }
+            val primaryValue = when {
+                isStealth -> "••"
+                activePinned != null -> "${activePinned.second.score}"
+                keys.isEmpty() -> "0"
+                else -> "$averageScore"
+            }
+            val unitSuffix = when {
+                isStealth -> "%"
+                activePinned != null -> "%"
+                keys.isEmpty() -> if (isArabic) "حساب" else "accounts"
+                else -> "%"
+            }
+            val statusText = when {
+                keys.isEmpty() -> if (isArabic) "+ أضف أول حساب لتأمينه" else "+ Add your first account"
+                activePinned != null -> activePinned.first.username.ifBlank {
+                    if (isArabic) "حساب مثبت • اضغط لعرض البطاقة" else "Pinned key • Tap to open"
+                }
+                weakCount == 0 && reusedCount == 0 ->
+                    if (isArabic) "جميع كلمات المرور قوية ($strongCount)" else "All passwords strong ($strongCount)"
+                else ->
+                    if (isArabic) "تنبيه: $weakCount ضعيفة • $reusedCount مكررة" else "Alert: $weakCount weak • $reusedCount reused"
+            }
+            val statusIcon = when {
+                keys.isEmpty() -> Icons.Default.Add
+                weakCount == 0 && reusedCount == 0 -> Icons.Default.CheckCircle
+                else -> Icons.Default.Warning
+            }
+            val statusTint = when {
+                keys.isEmpty() -> Color.White.copy(alpha = 0.9f)
+                weakCount == 0 && reusedCount == 0 -> Color(0xFF6EE7B7)
+                else -> Color(0xFFFDE68A)
+            }
+
+            AuraUnifiedHeroMetricDisplay(
+                topLabel = topLabel,
+                primaryValue = primaryValue,
+                unitSuffix = unitSuffix,
+                isArabic = isArabic,
+                collapseFraction = collapseFraction,
+                topLabelIcon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                onTopLabelClick = onToggleStealth,
+                statusPillText = statusText,
+                statusPillIcon = statusIcon,
+                statusPillTint = statusTint,
+                onStatusPillClick = {
+                    when {
+                        keys.isEmpty() -> {
+                            editingKey = null
+                            showAddOrEditDialog = true
+                        }
+                        activePinned != null -> onToggleExpandKey(activePinned.first.id)
+                        weakCount + reusedCount > 0 -> activeFilter = KeysFilter.WEAK_OR_REUSED
+                        else -> activeFilter = KeysFilter.STRONG
+                    }
+                },
+                onSwipeStep = if (deckPageCount > 1) { step ->
+                    val next = (deckPagerState.currentPage + step).coerceIn(0, deckPageCount - 1)
+                    if (next != deckPagerState.currentPage) {
+                        scope.launch { deckPagerState.animateScrollToPage(next) }
+                    }
+                } else null
+            )
+        },
+        overlappingDeck = {
+            AuraStackedHeroPagerDeck(
+                pagerState = deckPagerState,
+                cardAccentForPage = { page ->
+                    if (page == 0) auditAccent
+                    else {
+                        val entry = pinnedKeys.getOrNull(page - 1)?.first
+                        if (entry != null) VaultAppPresets.resolveForEntry(entry).adaptivePrimary(true)
+                        else Color(0xFF8368FC)
+                    }
+                },
+                onPageClick = { page ->
+                    if (page == 0) {
+                        if (keys.isEmpty()) {
+                            editingKey = null
+                            showAddOrEditDialog = true
+                        } else {
+                            activeFilter = if (weakCount + reusedCount > 0) KeysFilter.WEAK_OR_REUSED else KeysFilter.ALL
+                        }
+                    } else {
+                        pinnedKeys.getOrNull(page - 1)?.first?.let { entry ->
+                            onToggleExpandKey(entry.id)
+                        }
+                    }
+                }
+            ) { page ->
+                if (page == 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Security,
+                                        contentDescription = null,
+                                        tint = auditAccent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isArabic) "الفحص الذكي للأمان" else "Smart Vault Audit",
+                                    color = Color.White,
+                                    fontFamily = font,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = if (keys.isEmpty()) {
+                                    if (isArabic) "جاهز" else "Ready"
+                                } else {
+                                    isolateLtr(formatPercent(averageScore, isArabic))
+                                },
+                                color = auditAccent,
+                                fontFamily = font,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { if (keys.isEmpty()) 0f else (averageScore / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(CircleShape),
+                            color = auditAccent,
+                            trackColor = Color.White.copy(alpha = 0.22f)
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isArabic) "قوية: $strongCount • ضعيفة: $weakCount • مكررة: $reusedCount"
+                                else "Strong: $strongCount • Weak: $weakCount • Reused: $reusedCount",
+                                color = Color.White.copy(alpha = 0.86f),
+                                fontFamily = font,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                } else {
+                    val item = pinnedKeys.getOrNull(page - 1)
+                    if (item != null) {
+                        val (entry, analysis) = item
+                        val preset = remember(entry.appPresetId, entry.label) {
+                            VaultAppPresets.resolveForEntry(entry)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                VaultAppEmblemBadge(preset = preset, size = 42.dp, isArabic = isArabic, showBorder = false)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = entry.label,
+                                        color = Color.White,
+                                        fontFamily = font,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (isStealth) "••••••••" else entry.username.ifBlank { localizedKeyCategory(entry.category, isArabic) },
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontFamily = font,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = isolateLtr("${analysis.score}%"),
+                                    color = Color(0xFF6EE7B7),
+                                    fontFamily = font,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = if (isArabic) "مثبت ★" else "Pinned ★",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontFamily = font,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        peekingStrip = {
+            AuraCompactPeekingStrip(
+                leadingLabel = if (isArabic) "خزنة المفاتيح • ${keys.size} حساب" else "Keys Vault • ${keys.size} saved",
+                trailingLabel = if (isStealth) "••%" else isolateLtr("${averageScore}%"),
+                gradientColors = listOf(Color(0xFF4B21EA), Color(0xFF7B4DFF)),
+                isArabic = isArabic,
+                onClick = {
+                    if (keys.isEmpty()) {
+                        editingKey = null
+                        showAddOrEditDialog = true
+                    }
+                }
+            )
+        }
+    ) { sheetTopPadding, sheetBottomPadding ->
+        if (layoutInfo.columns >= 2) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .adaptiveContentWidth(dimens.contentMaxWidth)
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(top = sheetTopPadding, bottom = sheetBottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                ) {
+                    item(key = "keys_quick_actions_tablet") { quickActionsRow() }
+                    if (keys.isNotEmpty()) {
+                        item(key = "keys_search_filter_tablet") { searchAndFilterBlock() }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(top = sheetTopPadding, bottom = sheetBottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                ) {
+                    if (filteredItems.isEmpty()) {
+                        item(key = "keys_empty_tablet") {
+                            LiquidEmptyStateCard(
+                                title = if (keys.isEmpty()) {
+                                    if (isArabic) "لا توجد حسابات محفوظة بعد" else "No saved accounts yet"
+                                } else {
+                                    if (isArabic) "لا توجد حسابات مطابقة للتصفية" else "No matching accounts"
+                                },
+                                description = if (keys.isEmpty()) {
+                                    if (isArabic) "احفظ كلمات السر لحساباتك (بريدي موب، إنستغرام، جوجل، ريدوت باي وغيرها) مع تحوّل تلقائي فخم لشكل ولون كل تطبيق."
+                                    else "Store usernames & passwords locally with dynamic app-themed animated cards and instant strength analysis."
+                                } else {
+                                    if (isArabic) "غيّر التصفية أو كلمات البحث لعرض باقي الحسابات."
+                                    else "Adjust your search or filter to see more entries."
+                                },
+                                icon = Icons.Default.Key,
+                                iconColor = colors.adaptiveCyan
+                            )
+                        }
+                    } else {
+                        items(filteredItems, key = { it.first.id }) { (entry, analysis) ->
+                            val isVisible = !isStealth && (entry.id in revealedKeyIds)
+                            val isExpanded = entry.id in expandedKeyIds
+                            val isSelected = selectedKeyId == entry.id
+                            Box(
+                                modifier = Modifier.animateItem(
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 380f
+                                    )
+                                )
+                            ) {
+                                VaultKeyRowCard(
+                                    entry = entry,
+                                    analysis = analysis,
+                                    isVisible = isVisible,
+                                    isExpanded = isExpanded,
+                                    isSelected = isSelected,
+                                    isStealth = isStealth,
+                                    isArabic = isArabic,
+                                    onToggleExpand = {
+                                        if (selectedKeyId != null) {
+                                            onSelectKeyForActions(if (isSelected) null else entry.id)
+                                        } else {
+                                            onToggleExpandKey(entry.id)
+                                        }
+                                    },
+                                    onToggleReveal = { toggleRevealWithStepUp(entry.id) },
+                                    onTogglePin = { onTogglePinKey(entry.id) },
+                                    onHoldActions = {
+                                        onSelectKeyForActions(if (isSelected) null else entry.id)
+                                    },
+                                    onCopyUsername = {
+                                        if (entry.username.isNotBlank()) {
+                                            copyToClipboard(
+                                                label = "Username",
+                                                text = entry.username,
+                                                msg = if (isArabic) "تم نسخ اسم المستخدم ✓" else "Username copied ✓"
+                                            )
+                                        }
+                                    },
+                                    onCopySecret = {
+                                        copyToClipboard(
+                                            label = entry.label,
+                                            text = entry.secretValue,
+                                            msg = if (isArabic) "تم نسخ كلمة السر ✓" else "Password copied ✓"
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
             LazyColumn(
                 modifier = Modifier
-                    .weight(1.1f)
-                    .fillMaxHeight(),
-                contentPadding = edgeFadeVerticalContentPadding(),
+                    .fillMaxSize()
+                    .adaptiveContentWidth(dimens.contentMaxWidth),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = sheetTopPadding,
+                    bottom = sheetBottomPadding
+                ),
                 verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
             ) {
-                item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
+                item(key = "keys_quick_actions") {
+                    quickActionsRow()
+                }
+                if (keys.isNotEmpty()) {
+                    item(key = "keys_search_filter") { searchAndFilterBlock() }
+                }
                 if (filteredItems.isEmpty()) {
-                    item(key = "keys_empty_tablet") {
+                    item(key = "keys_empty") {
                         LiquidEmptyStateCard(
                             title = if (keys.isEmpty()) {
                                 if (isArabic) "لا توجد حسابات محفوظة بعد" else "No saved accounts yet"
@@ -598,167 +976,47 @@ fun KeysScreen(
                             )
                         ) {
                             VaultKeyRowCard(
-                            entry = entry,
-                            analysis = analysis,
-                            isVisible = isVisible,
-                            isExpanded = isExpanded,
-                            isSelected = isSelected,
-                            isStealth = isStealth,
-                            isArabic = isArabic,
-                            onToggleExpand = {
-                                if (selectedKeyId != null) {
+                                entry = entry,
+                                analysis = analysis,
+                                isVisible = isVisible,
+                                isExpanded = isExpanded,
+                                isSelected = isSelected,
+                                isStealth = isStealth,
+                                isArabic = isArabic,
+                                onToggleExpand = {
+                                    if (selectedKeyId != null) {
+                                        onSelectKeyForActions(if (isSelected) null else entry.id)
+                                    } else {
+                                        onToggleExpandKey(entry.id)
+                                    }
+                                },
+                                onTogglePin = { onTogglePinKey(entry.id) },
+                                onToggleReveal = { toggleRevealWithStepUp(entry.id) },
+                                onHoldActions = {
                                     onSelectKeyForActions(if (isSelected) null else entry.id)
-                                } else {
-                                    onToggleExpandKey(entry.id)
-                                }
-                            },
-                            onToggleReveal = { toggleRevealWithStepUp(entry.id) },
-                            onTogglePin = { onTogglePinKey(entry.id) },
-                            onHoldActions = {
-                                onSelectKeyForActions(if (isSelected) null else entry.id)
-                            },
-                            onCopyUsername = {
-                                if (entry.username.isNotBlank()) {
+                                },
+                                onCopyUsername = {
+                                    if (entry.username.isNotBlank()) {
+                                        copyToClipboard(
+                                            label = "Username",
+                                            text = entry.username,
+                                            msg = if (isArabic) "تم نسخ اسم المستخدم ✓" else "Username copied ✓"
+                                        )
+                                    }
+                                },
+                                onCopySecret = {
                                     copyToClipboard(
-                                        label = "Username",
-                                        text = entry.username,
-                                        msg = if (isArabic) "تم نسخ اسم المستخدم ✓" else "Username copied ✓"
+                                        label = entry.label,
+                                        text = entry.secretValue,
+                                        msg = if (isArabic) "تم نسخ كلمة السر ✓" else "Password copied ✓"
                                     )
                                 }
-                            },
-                            onCopySecret = {
-                                copyToClipboard(
-                                    label = entry.label,
-                                    text = entry.secretValue,
-                                    msg = if (isArabic) "تم نسخ كلمة السر ✓" else "Password copied ✓"
-                                )
-                            }
-                        )
+                            )
                         }
                     }
                 }
-                item(key = "keys_bottom_spacer_tablet") { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
         }
-    } else {
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = dimens.screenPaddingH),
-            contentPadding = edgeFadeVerticalContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-        ) {
-            item(key = "keys_header") {
-                Spacer(modifier = Modifier.height(dimens.spacingXs))
-                keysHeader()
-            }
-            item(key = "keys_smart_audit") { auditSummaryCard() }
-            if (keys.isNotEmpty()) {
-                item(key = "keys_search_filter") { searchAndFilterBlock() }
-            }
-            if (filteredItems.isEmpty()) {
-                item(key = "keys_empty") {
-                    LiquidEmptyStateCard(
-                        title = if (keys.isEmpty()) {
-                            if (isArabic) "لا توجد حسابات محفوظة بعد" else "No saved accounts yet"
-                        } else {
-                            if (isArabic) "لا توجد حسابات مطابقة للتصفية" else "No matching accounts"
-                        },
-                        description = if (keys.isEmpty()) {
-                            if (isArabic) "احفظ كلمات السر لحساباتك (بريدي موب، إنستغرام، جوجل، ريدوت باي وغيرها) مع تحوّل تلقائي فخم لشكل ولون كل تطبيق."
-                            else "Store usernames & passwords locally with dynamic app-themed animated cards and instant strength analysis."
-                        } else {
-                            if (isArabic) "غيّر التصفية أو كلمات البحث لعرض باقي الحسابات."
-                            else "Adjust your search or filter to see more entries."
-                        },
-                        icon = Icons.Default.Key,
-                        iconColor = colors.adaptiveCyan
-                    )
-                }
-            } else {
-                items(filteredItems, key = { it.first.id }) { (entry, analysis) ->
-                    val isVisible = !isStealth && (entry.id in revealedKeyIds)
-                    val isExpanded = entry.id in expandedKeyIds
-                    val isSelected = selectedKeyId == entry.id
-                    Box(
-                        modifier = Modifier.animateItem(
-                            placementSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = 380f
-                            )
-                        )
-                    ) {
-                        VaultKeyRowCard(
-                            entry = entry,
-                            analysis = analysis,
-                            isVisible = isVisible,
-                            isExpanded = isExpanded,
-                            isSelected = isSelected,
-                            isStealth = isStealth,
-                            isArabic = isArabic,
-                            onToggleExpand = {
-                                if (selectedKeyId != null) {
-                                    onSelectKeyForActions(if (isSelected) null else entry.id)
-                                } else {
-                                    onToggleExpandKey(entry.id)
-                                }
-                            },
-                            onTogglePin = { onTogglePinKey(entry.id) },
-                            onToggleReveal = { toggleRevealWithStepUp(entry.id) },
-                            onHoldActions = {
-                                onSelectKeyForActions(if (isSelected) null else entry.id)
-                            },
-                            onCopyUsername = {
-                                if (entry.username.isNotBlank()) {
-                                    copyToClipboard(
-                                        label = "Username",
-                                        text = entry.username,
-                                        msg = if (isArabic) "تم نسخ اسم المستخدم ✓" else "Username copied ✓"
-                                    )
-                                }
-                            },
-                            onCopySecret = {
-                                copyToClipboard(
-                                    label = entry.label,
-                                    text = entry.secretValue,
-                                    msg = if (isArabic) "تم نسخ كلمة السر ✓" else "Password copied ✓"
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
-            item(key = "keys_bottom_spacer") {
-                Spacer(modifier = Modifier.height(84.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuditStatChip(
-    label: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val typo = LocalAdaptiveTypography.current
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.13f))
-            .border(0.8.dp, color.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = color,
-            fontSize = typo.caption,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

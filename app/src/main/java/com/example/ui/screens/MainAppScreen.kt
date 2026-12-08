@@ -833,7 +833,7 @@ private fun AuthenticatedVaultContent(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
                                     topBar = {
-                                        if (currentRoute != "cards") {
+                                        if (currentRoute !in setOf("cards", "keys", "ccps", "square")) {
                                             val isSubScreen = !isOnHubTabs
                                             val isDemoRoute = currentRoute == "liquid_glass_demo"
                                             val topBarWrapper: @Composable (@Composable () -> Unit) -> Unit = { barContent ->
@@ -1119,6 +1119,36 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onDeleteKey = { id ->
                                         viewModel.deleteVaultKey(id)
+                                    },
+                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
+                                        ?: userSettings.localUsername.ifBlank {
+                                            listOf(userSettings.firstName, userSettings.lastName)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" ")
+                                        },
+                                    hasAppUpdateAvailable = updateUiState is AppUpdateUiState.Available ||
+                                        updateUiState is AppUpdateUiState.ReadyToInstall,
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                        }
+                                    },
+                                    onOpenUpdateDialog = { viewModel.openUpdateDialogFromIndicator() },
+                                    onToggleStealth = { viewModel.toggleStealthMode() },
+                                    onContextualEdit = {
+                                        selectedKeyEntry?.let { entry ->
+                                            editRequestedKeyId = entry.id
+                                            selectedKeyIdForActions = null
+                                        }
+                                    },
+                                    onContextualDelete = {
+                                        selectedKeyEntry?.let { entry ->
+                                            deleteConfirmTargetKey = entry
+                                        }
+                                    },
+                                    onClearContextualActions = {
+                                        selectedKeyIdForActions = null
                                     }
                                 )
                                 "ccps" -> CcpsScreen(
@@ -1143,6 +1173,36 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onDeleteCcpAccount = { id ->
                                         viewModel.deleteCcpAccount(id)
+                                    },
+                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
+                                        ?: userSettings.localUsername.ifBlank {
+                                            listOf(userSettings.firstName, userSettings.lastName)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" ")
+                                        },
+                                    hasAppUpdateAvailable = updateUiState is AppUpdateUiState.Available ||
+                                        updateUiState is AppUpdateUiState.ReadyToInstall,
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                        }
+                                    },
+                                    onOpenUpdateDialog = { viewModel.openUpdateDialogFromIndicator() },
+                                    onToggleStealth = { viewModel.toggleStealthMode() },
+                                    onContextualEdit = {
+                                        selectedCcpEntry?.let { acc ->
+                                            editRequestedCcpId = acc.id
+                                            selectedCcpIdForActions = null
+                                        }
+                                    },
+                                    onContextualDelete = {
+                                        selectedCcpEntry?.let { acc ->
+                                            deleteConfirmTargetCcp = acc
+                                        }
+                                    },
+                                    onClearContextualActions = {
+                                        selectedCcpIdForActions = null
                                     }
                                 )
                                 "square" -> SquareScreen(
@@ -1164,7 +1224,22 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onTogglePin = { tickerId ->
                                         viewModel.toggleSquarePinnedId(tickerId)
-                                    }
+                                    },
+                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
+                                        ?: userSettings.localUsername.ifBlank {
+                                            listOf(userSettings.firstName, userSettings.lastName)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" ")
+                                        },
+                                    hasAppUpdateAvailable = updateUiState is AppUpdateUiState.Available ||
+                                        updateUiState is AppUpdateUiState.ReadyToInstall,
+                                    onOpenDrawer = {
+                                        scope.launch {
+                                            if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                        }
+                                    },
+                                    onOpenUpdateDialog = { viewModel.openUpdateDialogFromIndicator() }
                                 )
                                 "baridimob_sync" -> BaridiMobSmsSyncScreen(
                                     userSettings = userSettings,

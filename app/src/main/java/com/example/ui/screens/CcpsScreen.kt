@@ -141,7 +141,21 @@ import com.example.ui.i18n.isolateLtr
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ui.components.AuraCompactPeekingStrip
+import com.example.ui.components.AuraHubTopAction
+import com.example.ui.components.AuraStackedHeroPagerDeck
+import com.example.ui.components.AuraUnifiedHeroMetricDisplay
+import com.example.ui.components.AuraUnifiedHubScaffold
+import com.example.ui.components.AuraUnifiedHubTopBar
+import com.example.ui.components.rememberCardHubPalette
 import com.example.ui.theme.contrastInk
+import com.example.ui.theme.adaptiveContentWidth
+import kotlinx.coroutines.launch
 
 private enum class CcpFilter {
     ALL,
@@ -191,6 +205,17 @@ fun CcpsScreen(
     ) -> Unit,
     onTogglePinCcpAccount: (String) -> Unit,
     onDeleteCcpAccount: (String) -> Unit,
+    userAvatarUrl: String? = null,
+    userDisplayName: String = userSettings.localUsername.ifBlank {
+        listOf(userSettings.firstName, userSettings.lastName).filter { it.isNotBlank() }.joinToString(" ")
+    },
+    hasAppUpdateAvailable: Boolean = false,
+    onOpenDrawer: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {},
+    onToggleStealth: () -> Unit = {},
+    onContextualEdit: () -> Unit = {},
+    onContextualDelete: () -> Unit = {},
+    onClearContextualActions: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
@@ -281,165 +306,27 @@ fun CcpsScreen(
 
     val font = hubDisplayFont(isArabic)
     val auraPalette = rememberAuraPalette()
+    val hubPalette = rememberCardHubPalette(colors.isDark)
+    val scope = rememberCoroutineScope()
 
-    val ccpHeader: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isArabic) "الحسابات البريدية • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}"
-                    else "CCP Vault • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}",
-                    color = auraPalette.textPrimary,
-                    fontFamily = font,
-                    fontSize = typo.bodyLg,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (isArabic) "اضغط مطولاً لتحديد البطاقة والتعديل أو الحذف من الشريط العلوي"
-                    else "Hold any card to edit or delete from top bar",
-                    color = auraPalette.textMuted,
-                    fontFamily = font,
-                    fontSize = typo.caption,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            AuraVioletActionButton(
-                text = if (isArabic) "إضافة حساب" else "Add Profile",
-                icon = Icons.Default.Add,
-                enabled = accounts.size < HubVaultCodec.MAX_CCP_PROFILES,
-                onClick = {
-                    onSelectCcpForActions(null)
-                    editingAccount = null
-                    showAddOrEditDialog = true
-                },
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 124.dp)
-                    .testTag("add_ccp_button")
-            )
-        }
+    BackHandler(enabled = selectedCcpId != null) {
+        onSelectCcpForActions(null)
     }
 
-    val ccpSummaryCard: @Composable () -> Unit = {
-        val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
-        val ripPercent = (ripRatio * 100).toInt()
-        val dirAccent = when {
-            accounts.isEmpty() -> Color(0xFFC4B5FD)
-            ripPercent >= 80 -> Color(0xFF6EE7B7)
-            ripPercent > 0 -> Color(0xFF93C5FD)
-            else -> Color(0xFFFDE68A)
-        }
+    val featuredAccounts = remember(accounts) {
+        val pinned = accounts.filter { it.isPinned }
+        (if (pinned.isNotEmpty()) pinned else accounts).take(5)
+    }
+    val deckPageCount = 1 + featuredAccounts.size
+    val deckPagerState = rememberPagerState(pageCount = { deckPageCount })
 
-        AuraHeroSurfaceCard(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(dimens.cardPadding)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AccountBalance,
-                            contentDescription = null,
-                            tint = dirAccent,
-                            modifier = Modifier.size(23.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "دليل الحسابات البريدية التفاعلي" else "Smart CCP Vault & Profiles",
-                            color = Color.White,
-                            fontFamily = font,
-                            fontSize = typo.bodyLg,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (accounts.isEmpty()) {
-                                if (isArabic) "أضف حساباتك البريدية واختر نمط البطاقة لتتحول بأشكال وألوان متناسقة"
-                                else "Pick a card theme to transform each CCP container dynamically"
-                            } else {
-                                if (isArabic) "${accounts.size} ملف محفوظ • تغطية الهوية البريدية ${formatPercent(ripPercent, true)}"
-                                else "${accounts.size} saved profiles • Complete RIP coverage ${formatPercent(ripPercent, false)}"
-                            },
-                            color = Color.White.copy(alpha = 0.78f),
-                            fontFamily = font,
-                            fontSize = typo.bodyXs
-                        )
-                    }
-                    if (accounts.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = formatPercent(ripPercent, isArabic),
-                                color = dirAccent,
-                                fontFamily = font,
-                                fontSize = typo.bodySm,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
-
-                if (accounts.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = { ripRatio },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                        color = dirAccent,
-                        trackColor = Color.White.copy(alpha = 0.22f)
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CcpSummaryChip(
-                            label = if (isArabic) "مثبتة: $pinnedCount" else "Pinned: $pinnedCount",
-                            color = Color(0xFFFDE68A),
-                            modifier = Modifier.weight(1f)
-                        )
-                        CcpSummaryChip(
-                            label = if (isArabic) "جهات اتصال: $linkedCount" else "Contacts: $linkedCount",
-                            color = Color(0xFF93C5FD),
-                            modifier = Modifier.weight(1f)
-                        )
-                        CcpSummaryChip(
-                            label = if (isArabic) "هوية بريدية: $withRipCount" else "RIP: $withRipCount",
-                            color = Color(0xFFA7F3D0),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-        }
+    val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
+    val ripPercent = (ripRatio * 100).toInt()
+    val dirAccent = when {
+        accounts.isEmpty() -> Color(0xFFC4B5FD)
+        ripPercent >= 80 -> Color(0xFF6EE7B7)
+        ripPercent > 0 -> Color(0xFF93C5FD)
+        else -> Color(0xFFFDE68A)
     }
 
     val ccpSearchAndFilter: @Composable () -> Unit = {
@@ -502,41 +389,575 @@ fun CcpsScreen(
         }
     }
 
-    if (layoutInfo.columns >= 2) {
+    val quickActionsRow: @Composable () -> Unit = {
         Row(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = dimens.screenPaddingH),
-            horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            LazyColumn(
+            val canAdd = accounts.size < HubVaultCodec.MAX_CCP_PROFILES
+            Surface(
+                onClick = {
+                    if (canAdd) {
+                        onSelectCcpForActions(null)
+                        editingAccount = null
+                        showAddOrEditDialog = true
+                    }
+                },
+                shape = CircleShape,
+                color = if (canAdd) hubPalette.actionPillBg else hubPalette.actionPillBg.copy(alpha = 0.5f),
                 modifier = Modifier
-                    .weight(0.9f)
-                    .fillMaxHeight(),
-                contentPadding = edgeFadeVerticalContentPadding(),
-                verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("add_ccp_button")
             ) {
-                item(key = "ccp_header_tablet") {
-                    Spacer(modifier = Modifier.height(dimens.spacingXs))
-                    ccpHeader()
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = hubPalette.linkViolet,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "إضافة حساب" else "Add Profile",
+                        color = hubPalette.actionPillContent,
+                        fontFamily = font,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                item(key = "ccp_smart_summary_tablet") { ccpSummaryCard() }
-                if (accounts.isNotEmpty()) {
-                    item(key = "ccp_search_tablet") { ccpSearchAndFilter() }
-                }
-                item(key = "ccp_left_spacer") { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
 
+            Surface(
+                onClick = {
+                    activeFilter = if (activeFilter == CcpFilter.PINNED) CcpFilter.ALL else CcpFilter.PINNED
+                },
+                shape = CircleShape,
+                color = if (activeFilter == CcpFilter.PINNED) hubPalette.linkViolet.copy(alpha = 0.16f) else hubPalette.actionPillBg,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.PushPin,
+                        contentDescription = if (isArabic) "المثبتة" else "Pinned filter",
+                        tint = if (activeFilter == CcpFilter.PINNED) hubPalette.linkViolet else hubPalette.actionPillContent,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    activeFilter = if (activeFilter == CcpFilter.LINKED_CONTACTS) CcpFilter.ALL else CcpFilter.LINKED_CONTACTS
+                },
+                shape = CircleShape,
+                color = if (activeFilter == CcpFilter.LINKED_CONTACTS) colors.adaptiveCyan.copy(alpha = 0.16f) else hubPalette.actionPillBg,
+                modifier = Modifier
+                    .weight(0.95f)
+                    .height(48.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContactPhone,
+                        contentDescription = null,
+                        tint = if (linkedCount > 0) colors.adaptiveCyan else hubPalette.actionPillContent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "جهات ($linkedCount)" else "Contacts ($linkedCount)",
+                        color = hubPalette.actionPillContent,
+                        fontFamily = font,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+
+    AuraUnifiedHubScaffold(
+        modifier = modifier,
+        backdropInvalidationKey = arrayOf(deckPagerState.currentPage, accounts.size, withRipCount, selectedCcpId),
+        topBar = {
+            val actions = buildList {
+                add(
+                    AuraHubTopAction(
+                        icon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (isArabic) "وضع التخفي" else "Toggle stealth",
+                        isHighlighted = isStealth,
+                        testTag = "ccps_top_stealth_btn",
+                        onClick = onToggleStealth
+                    )
+                )
+                if (hasAppUpdateAvailable) {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Outlined.Notifications,
+                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
+                            hasBadgeDot = true,
+                            testTag = "ccps_top_update_btn",
+                            onClick = onOpenUpdateDialog
+                        )
+                    )
+                } else {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Default.Add,
+                            contentDescription = if (isArabic) "إضافة حساب بريدي" else "Add CCP profile",
+                            testTag = "ccps_top_add_btn",
+                            onClick = {
+                                if (accounts.size < HubVaultCodec.MAX_CCP_PROFILES) {
+                                    onSelectCcpForActions(null)
+                                    editingAccount = null
+                                    showAddOrEditDialog = true
+                                }
+                            }
+                        )
+                    )
+                }
+            }
+            AuraUnifiedHubTopBar(
+                title = if (isArabic) "الحسابات البريدية" else "CCP's",
+                avatarUrl = userAvatarUrl,
+                displayName = userDisplayName,
+                isArabic = isArabic,
+                actions = actions,
+                onAvatarClick = onOpenDrawer,
+                hasContextualActions = selectedCcpId != null,
+                onContextualEdit = onContextualEdit,
+                onContextualDelete = onContextualDelete,
+                onClearContextualActions = onClearContextualActions
+            )
+        },
+        heroMetric = { collapseFraction ->
+            val page = deckPagerState.currentPage.coerceIn(0, (deckPageCount - 1).coerceAtLeast(0))
+            val activeAcc = if (page > 0) featuredAccounts.getOrNull(page - 1) else null
+
+            val topLabel = if (activeAcc != null) {
+                activeAcc.displayFullName
+            } else {
+                if (isArabic) "دليل البريد • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}" else "CCP Directory • ${accounts.size} / ${HubVaultCodec.MAX_CCP_PROFILES}"
+            }
+
+            val primaryVal = when {
+                activeAcc != null && isStealth -> "••••••"
+                activeAcc != null -> activeAcc.ccpNumber.ifBlank { activeAcc.ripFull.takeLast(8).ifBlank { "—" } }
+                isStealth -> "••"
+                else -> "${accounts.size}"
+            }
+            val unitSuffix = when {
+                activeAcc != null && !isStealth && activeAcc.ccpKey.isNotBlank() -> activeAcc.ccpKey
+                activeAcc != null -> ""
+                else -> if (isArabic) "ملف" else "profiles"
+            }
+
+            val statusText = when {
+                accounts.isEmpty() -> if (isArabic) "+ أضف أول حساب بريدي أو RIP" else "+ Add your first CCP / RIP profile"
+                activeAcc != null -> {
+                    when {
+                        activeAcc.ripFull.isNotBlank() ->
+                            if (isArabic) "اضغط لنسخ RIP" else "Tap to copy RIP"
+                        activeAcc.ccpNumber.isNotBlank() ->
+                            if (isArabic) "اضغط لنسخ رقم CCP" else "Tap to copy CCP"
+                        else ->
+                            if (isArabic) "اضغط لعرض التفاصيل" else "Tap to view details"
+                    }
+                }
+                else -> if (isArabic) "تغطية RIP: $ripPercent% • جهات اتصال: $linkedCount" else "RIP coverage: $ripPercent% • Contacts: $linkedCount"
+            }
+
+            AuraUnifiedHeroMetricDisplay(
+                topLabel = topLabel,
+                primaryValue = primaryVal,
+                unitSuffix = unitSuffix,
+                isArabic = isArabic,
+                collapseFraction = collapseFraction,
+                topLabelIcon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                onTopLabelClick = onToggleStealth,
+                statusPillText = statusText,
+                statusPillIcon = when {
+                    accounts.isEmpty() -> Icons.Default.Add
+                    activeAcc != null -> Icons.Default.ContentCopy
+                    else -> Icons.Default.AccountBalance
+                },
+                statusPillTint = dirAccent,
+                onStatusPillClick = {
+                    when {
+                        accounts.isEmpty() -> {
+                            editingAccount = null
+                            showAddOrEditDialog = true
+                        }
+                        activeAcc != null -> {
+                            if (activeAcc.ripFull.isNotBlank()) {
+                                copyText(
+                                    label = "RIP",
+                                    text = activeAcc.ripFull,
+                                    toastMessage = if (isArabic) "تم نسخ الهوية البريدية ✓" else "RIP copied ✓"
+                                )
+                            } else if (activeAcc.ccpNumber.isNotBlank()) {
+                                val value = if (activeAcc.ccpKey.isNotBlank()) "${activeAcc.ccpNumber} ${activeAcc.ccpKey}" else activeAcc.ccpNumber
+                                copyText(
+                                    label = "CCP",
+                                    text = value,
+                                    toastMessage = if (isArabic) "تم نسخ رقم الحساب والمفتاح ✓" else "CCP & Clé copied ✓"
+                                )
+                            } else {
+                                onToggleExpandCcp(activeAcc.id)
+                            }
+                        }
+                        else -> {
+                            activeFilter = if (activeFilter == CcpFilter.WITH_RIP) CcpFilter.ALL else CcpFilter.WITH_RIP
+                        }
+                    }
+                },
+                onSwipeStep = if (deckPageCount > 1) { step ->
+                    val next = (deckPagerState.currentPage + step).coerceIn(0, deckPageCount - 1)
+                    if (next != deckPagerState.currentPage) {
+                        scope.launch { deckPagerState.animateScrollToPage(next) }
+                    }
+                } else null
+            )
+        },
+        overlappingDeck = {
+            AuraStackedHeroPagerDeck(
+                pagerState = deckPagerState,
+                cardAccentForPage = { page ->
+                    if (page == 0) dirAccent
+                    else {
+                        val acc = featuredAccounts.getOrNull(page - 1)
+                        if (acc != null) VaultAppPresets.resolveForCcpEntry(acc).adaptivePrimary(true)
+                        else Color(0xFF8368FC)
+                    }
+                },
+                onPageClick = { page ->
+                    if (page == 0) {
+                        if (accounts.isEmpty()) {
+                            editingAccount = null
+                            showAddOrEditDialog = true
+                        } else {
+                            activeFilter = CcpFilter.ALL
+                        }
+                    } else {
+                        featuredAccounts.getOrNull(page - 1)?.let { acc ->
+                            onToggleExpandCcp(acc.id)
+                        }
+                    }
+                }
+            ) { page ->
+                if (page == 0) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountBalance,
+                                        contentDescription = null,
+                                        tint = dirAccent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isArabic) "ملخص دليل الحسابات" else "CCP Directory Summary",
+                                    color = Color.White,
+                                    fontFamily = font,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = isolateLtr(formatPercent(ripPercent, isArabic)),
+                                color = dirAccent,
+                                fontFamily = font,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { ripRatio },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(CircleShape),
+                            color = dirAccent,
+                            trackColor = Color.White.copy(alpha = 0.22f)
+                        )
+
+                        Text(
+                            text = if (isArabic) "مثبتة: $pinnedCount • جهات اتصال: $linkedCount • RIP: $withRipCount"
+                            else "Pinned: $pinnedCount • Contacts: $linkedCount • RIP: $withRipCount",
+                            color = Color.White.copy(alpha = 0.86f),
+                            fontFamily = font,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    val acc = featuredAccounts.getOrNull(page - 1)
+                    if (acc != null) {
+                        val preset = remember(acc.appPresetId, acc.displayFullName, acc.agencyNote) {
+                            VaultAppPresets.resolveForCcpEntry(acc)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                VaultAppEmblemBadge(preset = preset, size = 42.dp, isArabic = isArabic, showBorder = false)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = acc.displayFullName,
+                                        color = Color.White,
+                                        fontFamily = font,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val subText = if (isStealth) {
+                                        "••••••••"
+                                    } else {
+                                        when {
+                                            acc.ripFull.isNotBlank() -> "RIP •••• ${acc.ripFull.takeLast(6)}"
+                                            acc.ccpNumber.isNotBlank() -> "CCP ${acc.ccpNumber}"
+                                            else -> acc.contactPhone.ifBlank { "CCP" }
+                                        }
+                                    }
+                                    Text(
+                                        text = isolateLtr(subText),
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontFamily = font,
+                                        fontSize = 12.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (acc.isPinned) {
+                                Text(
+                                    text = if (isArabic) "مثبت ★" else "Pinned ★",
+                                    color = Color(0xFFFDE68A),
+                                    fontFamily = font,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        peekingStrip = {
+            AuraCompactPeekingStrip(
+                leadingLabel = if (isArabic) "الحسابات البريدية • ${accounts.size} ملف" else "CCP's • ${accounts.size} saved",
+                trailingLabel = isolateLtr("$withRipCount RIP"),
+                gradientColors = listOf(Color(0xFF4B21EA), Color(0xFF7B4DFF)),
+                isArabic = isArabic,
+                onClick = {
+                    if (accounts.isEmpty()) {
+                        editingAccount = null
+                        showAddOrEditDialog = true
+                    }
+                }
+            )
+        }
+    ) { sheetTopPadding, sheetBottomPadding ->
+        if (layoutInfo.columns >= 2) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .adaptiveContentWidth(dimens.contentMaxWidth)
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(dimens.spacingLg)
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(top = sheetTopPadding, bottom = sheetBottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                ) {
+                    item(key = "ccp_quick_actions_tablet") { quickActionsRow() }
+                    if (accounts.isNotEmpty()) {
+                        item(key = "ccp_search_tablet") { ccpSearchAndFilter() }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(top = sheetTopPadding, bottom = sheetBottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
+                ) {
+                    if (filteredAccounts.isEmpty()) {
+                        item(key = "ccp_empty_tablet") {
+                            LiquidEmptyStateCard(
+                                title = if (accounts.isEmpty()) {
+                                    if (isArabic) "لا توجد حسابات بريدية محفوظة" else "No saved CCP profiles"
+                                } else {
+                                    if (isArabic) "لا توجد نتائج مطابقة" else "No matching profiles"
+                                },
+                                description = if (accounts.isEmpty()) {
+                                    if (isArabic) "أضف حتى 1000 شخص (الاسم، ربط بجهة اتصال، الحساب البريدي والمفتاح، والهوية البريدية) مع تحوّل تلقائي فخم لشكل ولون كل وعاء."
+                                    else "Store up to 1,000 CCP & RIP profiles with app-themed animated cards, linked contacts, and one-tap copy."
+                                } else {
+                                    if (isArabic) "جرّب تغيير التصفية أو البحث باسم آخر."
+                                    else "Adjust your filter or search terms."
+                                },
+                                icon = Icons.Default.AccountBalance,
+                                iconColor = colors.adaptiveCyan
+                            )
+                        }
+                    } else {
+                        items(filteredAccounts, key = { it.id }) { acc ->
+                            val isExpanded = acc.id in expandedCcpIds
+                            val isDigitsVisible = !isStealth && (acc.id !in hiddenCcpIds)
+                            val isSelected = selectedCcpId == acc.id
+                            Box(
+                                modifier = Modifier.animateItem(
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 380f
+                                    )
+                                )
+                            ) {
+                                CcpAccountCard(
+                                    account = acc,
+                                    isExpanded = isExpanded,
+                                    isSelected = isSelected,
+                                    isDigitsVisible = isDigitsVisible,
+                                    isStealth = isStealth,
+                                    isArabic = isArabic,
+                                    onToggleExpand = {
+                                        if (selectedCcpId != null) {
+                                            onSelectCcpForActions(if (isSelected) null else acc.id)
+                                        } else {
+                                            onToggleExpandCcp(acc.id)
+                                        }
+                                    },
+                                    onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
+                                    onTogglePin = { onTogglePinCcpAccount(acc.id) },
+                                    onHoldActions = {
+                                        onSelectCcpForActions(if (isSelected) null else acc.id)
+                                    },
+                                    onCopyName = {
+                                        copyText(
+                                            label = "Name",
+                                            text = acc.displayFullName,
+                                            toastMessage = if (isArabic) "تم نسخ الاسم: ${acc.displayFullName}" else "Name copied ✓"
+                                        )
+                                    },
+                                    onCopyCcp = {
+                                        val value = if (acc.ccpKey.isNotBlank()) "${acc.ccpNumber} ${acc.ccpKey}" else acc.ccpNumber
+                                        copyText(
+                                            label = "CCP",
+                                            text = value,
+                                            toastMessage = if (isArabic) "تم نسخ رقم الحساب والمفتاح ✓" else "CCP & Clé copied ✓"
+                                        )
+                                    },
+                                    onCopyRip = {
+                                        copyText(
+                                            label = "RIP",
+                                            text = acc.ripFull,
+                                            toastMessage = if (isArabic) "تم نسخ الهوية البريدية ✓" else "RIP copied ✓"
+                                        )
+                                    },
+                                    onCopyPhone = {
+                                        if (acc.contactPhone.isNotBlank()) {
+                                            copyText(
+                                                label = "Phone",
+                                                text = acc.contactPhone,
+                                                toastMessage = if (isArabic) "تم نسخ رقم الهاتف ✓" else "Phone copied ✓"
+                                            )
+                                        }
+                                    },
+                                    onCopyAll = {
+                                        val fullBlock = buildString {
+                                            append(acc.displayFullName)
+                                            if (acc.ccpNumber.isNotBlank()) {
+                                                append("\nCCP: ${acc.ccpNumber}")
+                                                if (acc.ccpKey.isNotBlank()) append(" | Clé: ${acc.ccpKey}")
+                                            }
+                                            if (acc.ripFull.isNotBlank()) append("\nRIP: ${acc.ripFull}")
+                                            if (acc.contactPhone.isNotBlank()) append("\nTel: ${acc.contactPhone}")
+                                            if (acc.agencyNote.isNotBlank()) append("\nNote: ${acc.agencyNote}")
+                                        }
+                                        copyText(
+                                            label = "CCP Profile",
+                                            text = fullBlock,
+                                            toastMessage = if (isArabic) "تم نسخ جميع معطيات الملف ✓" else "All profile data copied ✓"
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
             LazyColumn(
                 modifier = Modifier
-                    .weight(1.1f)
-                    .fillMaxHeight(),
-                contentPadding = edgeFadeVerticalContentPadding(),
+                    .fillMaxSize()
+                    .adaptiveContentWidth(dimens.contentMaxWidth),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = sheetTopPadding,
+                    bottom = sheetBottomPadding
+                ),
                 verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
             ) {
-                item { Spacer(modifier = Modifier.height(dimens.spacingXs)) }
+                item(key = "ccp_quick_actions") { quickActionsRow() }
+                if (accounts.isNotEmpty()) {
+                    item(key = "ccp_search") { ccpSearchAndFilter() }
+                }
                 if (filteredAccounts.isEmpty()) {
-                    item(key = "ccp_empty_tablet") {
+                    item(key = "ccp_empty") {
                         LiquidEmptyStateCard(
                             title = if (accounts.isEmpty()) {
                                 if (isArabic) "لا توجد حسابات بريدية محفوظة" else "No saved CCP profiles"
@@ -568,229 +989,78 @@ fun CcpsScreen(
                             )
                         ) {
                             CcpAccountCard(
-                            account = acc,
-                            isExpanded = isExpanded,
-                            isSelected = isSelected,
-                            isDigitsVisible = isDigitsVisible,
-                            isStealth = isStealth,
-                            isArabic = isArabic,
-                            onToggleExpand = {
-                                if (selectedCcpId != null) {
+                                account = acc,
+                                isExpanded = isExpanded,
+                                isSelected = isSelected,
+                                isDigitsVisible = isDigitsVisible,
+                                isStealth = isStealth,
+                                isArabic = isArabic,
+                                onToggleExpand = {
+                                    if (selectedCcpId != null) {
+                                        onSelectCcpForActions(if (isSelected) null else acc.id)
+                                    } else {
+                                        onToggleExpandCcp(acc.id)
+                                    }
+                                },
+                                onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
+                                onTogglePin = { onTogglePinCcpAccount(acc.id) },
+                                onHoldActions = {
                                     onSelectCcpForActions(if (isSelected) null else acc.id)
-                                } else {
-                                    onToggleExpandCcp(acc.id)
-                                }
-                            },
-                            onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
-                            onTogglePin = { onTogglePinCcpAccount(acc.id) },
-                            onHoldActions = {
-                                onSelectCcpForActions(if (isSelected) null else acc.id)
-                            },
-                            onCopyName = {
-                                copyText(
-                                    label = "Name",
-                                    text = acc.displayFullName,
-                                    toastMessage = if (isArabic) "تم نسخ الاسم: ${acc.displayFullName}" else "Name copied ✓"
-                                )
-                            },
-                            onCopyCcp = {
-                                val value = if (acc.ccpKey.isNotBlank()) "${acc.ccpNumber} ${acc.ccpKey}" else acc.ccpNumber
-                                copyText(
-                                    label = "CCP",
-                                    text = value,
-                                    toastMessage = if (isArabic) "تم نسخ رقم الحساب والمفتاح ✓" else "CCP & Clé copied ✓"
-                                )
-                            },
-                            onCopyRip = {
-                                copyText(
-                                    label = "RIP",
-                                    text = acc.ripFull,
-                                    toastMessage = if (isArabic) "تم نسخ الهوية البريدية ✓" else "RIP copied ✓"
-                                )
-                            },
-                            onCopyPhone = {
-                                if (acc.contactPhone.isNotBlank()) {
+                                },
+                                onCopyName = {
                                     copyText(
-                                        label = "Phone",
-                                        text = acc.contactPhone,
-                                        toastMessage = if (isArabic) "تم نسخ رقم الهاتف ✓" else "Phone copied ✓"
+                                        label = "Name",
+                                        text = acc.displayFullName,
+                                        toastMessage = if (isArabic) "تم نسخ الاسم: ${acc.displayFullName}" else "Name copied ✓"
+                                    )
+                                },
+                                onCopyCcp = {
+                                    val value = if (acc.ccpKey.isNotBlank()) "${acc.ccpNumber} ${acc.ccpKey}" else acc.ccpNumber
+                                    copyText(
+                                        label = "CCP",
+                                        text = value,
+                                        toastMessage = if (isArabic) "تم نسخ رقم الحساب والمفتاح ✓" else "CCP & Clé copied ✓"
+                                    )
+                                },
+                                onCopyRip = {
+                                    copyText(
+                                        label = "RIP",
+                                        text = acc.ripFull,
+                                        toastMessage = if (isArabic) "تم نسخ الهوية البريدية ✓" else "RIP copied ✓"
+                                    )
+                                },
+                                onCopyPhone = {
+                                    if (acc.contactPhone.isNotBlank()) {
+                                        copyText(
+                                            label = "Phone",
+                                            text = acc.contactPhone,
+                                            toastMessage = if (isArabic) "تم نسخ رقم الهاتف ✓" else "Phone copied ✓"
+                                        )
+                                    }
+                                },
+                                onCopyAll = {
+                                    val fullBlock = buildString {
+                                        append(acc.displayFullName)
+                                        if (acc.ccpNumber.isNotBlank()) {
+                                            append("\nCCP: ${acc.ccpNumber}")
+                                            if (acc.ccpKey.isNotBlank()) append(" | Clé: ${acc.ccpKey}")
+                                        }
+                                        if (acc.ripFull.isNotBlank()) append("\nRIP: ${acc.ripFull}")
+                                        if (acc.contactPhone.isNotBlank()) append("\nTel: ${acc.contactPhone}")
+                                        if (acc.agencyNote.isNotBlank()) append("\nNote: ${acc.agencyNote}")
+                                    }
+                                    copyText(
+                                        label = "CCP Profile",
+                                        text = fullBlock,
+                                        toastMessage = if (isArabic) "تم نسخ جميع معطيات الملف ✓" else "All profile data copied ✓"
                                     )
                                 }
-                            },
-                            onCopyAll = {
-                                val fullBlock = buildString {
-                                    append(acc.displayFullName)
-                                    if (acc.ccpNumber.isNotBlank()) {
-                                        append("\nCCP: ${acc.ccpNumber}")
-                                        if (acc.ccpKey.isNotBlank()) append(" | Clé: ${acc.ccpKey}")
-                                    }
-                                    if (acc.ripFull.isNotBlank()) append("\nRIP: ${acc.ripFull}")
-                                    if (acc.contactPhone.isNotBlank()) append("\nTel: ${acc.contactPhone}")
-                                    if (acc.agencyNote.isNotBlank()) append("\nNote: ${acc.agencyNote}")
-                                }
-                                copyText(
-                                    label = "CCP Profile",
-                                    text = fullBlock,
-                                    toastMessage = if (isArabic) "تم نسخ جميع معطيات الملف ✓" else "All profile data copied ✓"
-                                )
-                            }
-                        )
+                            )
                         }
                     }
                 }
-                item(key = "ccp_bottom_spacer_tablet") { Spacer(modifier = Modifier.height(dimens.spacingXl)) }
             }
         }
-    } else {
-        LazyColumn(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = dimens.screenPaddingH),
-            contentPadding = edgeFadeVerticalContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(dimens.spacingMd)
-        ) {
-            item(key = "ccp_header") {
-                Spacer(modifier = Modifier.height(dimens.spacingXs))
-                ccpHeader()
-            }
-            item(key = "ccp_smart_summary") { ccpSummaryCard() }
-            if (accounts.isNotEmpty()) {
-                item(key = "ccp_search") { ccpSearchAndFilter() }
-            }
-            if (filteredAccounts.isEmpty()) {
-                item(key = "ccp_empty") {
-                    LiquidEmptyStateCard(
-                        title = if (accounts.isEmpty()) {
-                            if (isArabic) "لا توجد حسابات بريدية محفوظة" else "No saved CCP profiles"
-                        } else {
-                            if (isArabic) "لا توجد نتائج مطابقة" else "No matching profiles"
-                        },
-                        description = if (accounts.isEmpty()) {
-                            if (isArabic) "أضف حتى 1000 شخص (الاسم، ربط بجهة اتصال، الحساب البريدي والمفتاح، والهوية البريدية) مع تحوّل تلقائي فخم لشكل ولون كل وعاء."
-                            else "Store up to 1,000 CCP & RIP profiles with app-themed animated cards, linked contacts, and one-tap copy."
-                        } else {
-                            if (isArabic) "جرّب تغيير التصفية أو البحث باسم آخر."
-                            else "Adjust your filter or search terms."
-                        },
-                        icon = Icons.Default.AccountBalance,
-                        iconColor = colors.adaptiveCyan
-                    )
-                }
-            } else {
-                items(filteredAccounts, key = { it.id }) { acc ->
-                    val isExpanded = acc.id in expandedCcpIds
-                    val isDigitsVisible = !isStealth && (acc.id !in hiddenCcpIds)
-                    val isSelected = selectedCcpId == acc.id
-                    Box(
-                        modifier = Modifier.animateItem(
-                            placementSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = 380f
-                            )
-                        )
-                    ) {
-                        CcpAccountCard(
-                        account = acc,
-                        isExpanded = isExpanded,
-                        isSelected = isSelected,
-                        isDigitsVisible = isDigitsVisible,
-                        isStealth = isStealth,
-                        isArabic = isArabic,
-                        onToggleExpand = {
-                            if (selectedCcpId != null) {
-                                onSelectCcpForActions(if (isSelected) null else acc.id)
-                            } else {
-                                onToggleExpandCcp(acc.id)
-                            }
-                        },
-                        onToggleDigitsVisibility = { onToggleHideCcp(acc.id) },
-                        onTogglePin = { onTogglePinCcpAccount(acc.id) },
-                        onHoldActions = {
-                            onSelectCcpForActions(if (isSelected) null else acc.id)
-                        },
-                        onCopyName = {
-                            copyText(
-                                label = "Name",
-                                text = acc.displayFullName,
-                                toastMessage = if (isArabic) "تم نسخ الاسم: ${acc.displayFullName}" else "Name copied ✓"
-                            )
-                        },
-                        onCopyCcp = {
-                            val value = if (acc.ccpKey.isNotBlank()) "${acc.ccpNumber} ${acc.ccpKey}" else acc.ccpNumber
-                            copyText(
-                                label = "CCP",
-                                text = value,
-                                toastMessage = if (isArabic) "تم نسخ رقم الحساب والمفتاح ✓" else "CCP & Clé copied ✓"
-                            )
-                        },
-                        onCopyRip = {
-                            copyText(
-                                label = "RIP",
-                                text = acc.ripFull,
-                                toastMessage = if (isArabic) "تم نسخ الهوية البريدية ✓" else "RIP copied ✓"
-                            )
-                        },
-                        onCopyPhone = {
-                            if (acc.contactPhone.isNotBlank()) {
-                                copyText(
-                                    label = "Phone",
-                                    text = acc.contactPhone,
-                                    toastMessage = if (isArabic) "تم نسخ رقم الهاتف ✓" else "Phone copied ✓"
-                                )
-                            }
-                        },
-                        onCopyAll = {
-                            val fullBlock = buildString {
-                                append(acc.displayFullName)
-                                if (acc.ccpNumber.isNotBlank()) {
-                                    append("\nCCP: ${acc.ccpNumber}")
-                                    if (acc.ccpKey.isNotBlank()) append(" | Clé: ${acc.ccpKey}")
-                                }
-                                if (acc.ripFull.isNotBlank()) append("\nRIP: ${acc.ripFull}")
-                                if (acc.contactPhone.isNotBlank()) append("\nTel: ${acc.contactPhone}")
-                                if (acc.agencyNote.isNotBlank()) append("\nNote: ${acc.agencyNote}")
-                            }
-                            copyText(
-                                label = "CCP Profile",
-                                text = fullBlock,
-                                toastMessage = if (isArabic) "تم نسخ جميع معطيات الملف ✓" else "All profile data copied ✓"
-                            )
-                        }
-                    )
-                    }
-                }
-            }
-
-            item(key = "ccp_bottom_spacer") {
-                Spacer(modifier = Modifier.height(84.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CcpSummaryChip(
-    label: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val typo = LocalAdaptiveTypography.current
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.13f))
-            .border(0.8.dp, color.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = color,
-            fontSize = typo.caption,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
