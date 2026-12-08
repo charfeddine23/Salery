@@ -427,7 +427,7 @@ fun CcpsScreen(
                         text = if (isArabic) "إضافة حساب" else "Add Profile",
                         color = hubPalette.actionPillContent,
                         fontFamily = font,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -479,7 +479,7 @@ fun CcpsScreen(
                         text = if (isArabic) "جهات ($linkedCount)" else "Contacts ($linkedCount)",
                         color = hubPalette.actionPillContent,
                         fontFamily = font,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -693,7 +693,7 @@ fun CcpsScreen(
                                     text = if (isArabic) "ملخص دليل الحسابات" else "CCP Directory Summary",
                                     color = Color.White,
                                     fontFamily = font,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -723,7 +723,7 @@ fun CcpsScreen(
                             else "Pinned: $pinnedCount • Contacts: $linkedCount • RIP: $withRipCount",
                             color = Color.White.copy(alpha = 0.86f),
                             fontFamily = font,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

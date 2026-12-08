@@ -578,152 +578,183 @@ fun SquareScreen(
                     )
                 }
             },
-            overlappingDeck = if (heroSlides.isNotEmpty()) {
-                {
-                    AuraStackedHeroPagerDeck(
-                        pagerState = heroPagerState,
-                        cardAccentForPage = { page ->
-                            heroSlides.getOrNull(page)?.accentColor ?: Color(0xFF8368FC)
-                        },
-                        onPageClick = { page ->
-                            heroSlides.getOrNull(page)?.let { slide ->
-                                if (slide.isGold) {
-                                    converterIsGold = true
-                                    converterUsedGold = slide.isUsedGold
-                                    selectedKarat = slide.goldKarat
+            overlappingDeck = {
+                AuraStackedHeroPagerDeck(
+                    pagerState = heroPagerState,
+                    cardAccentForPage = { page ->
+                        heroSlides.getOrNull(page)?.accentColor ?: Color(0xFF8368FC)
+                    },
+                    onPageClick = { page ->
+                        heroSlides.getOrNull(page)?.let { slide ->
+                            if (slide.isGold) {
+                                converterIsGold = true
+                                converterUsedGold = slide.isUsedGold
+                                selectedKarat = slide.goldKarat
+                            } else {
+                                converterIsGold = false
+                                selectedCurrencyCode = slide.id.removePrefix("fx_")
+                            }
+                            if (layoutInfo.columns < 2) {
+                                primaryTab = SquarePrimaryTab.CALC
+                            }
+                        } ?: onRefresh(true)
+                    }
+                ) { page ->
+                    val slide = heroSlides.getOrNull(page)
+                    if (slide == null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (isArabic) "سوق السكوار والذهب" else "Live Square & Gold",
+                                color = Color.White,
+                                fontFamily = font,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isRefreshing) {
+                                    if (isArabic) "جاري مزامنة أحدث الأسعار..." else "Syncing live market rates..."
                                 } else {
-                                    converterIsGold = false
-                                    selectedCurrencyCode = slide.id.removePrefix("fx_")
-                                }
-                                if (layoutInfo.columns < 2) {
-                                    primaryTab = SquarePrimaryTab.CALC
+                                    if (isArabic) "اضغط للمزامنة وعرض الأسعار" else "Tap to sync market rates"
+                                },
+                                color = Color.White.copy(alpha = 0.82f),
+                                fontFamily = font,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${slide.code} • ${slide.title}",
+                                    color = Color.White,
+                                    fontFamily = font,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.16f))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Calculate,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = if (isArabic) "الحاسبة" else "Convert",
+                                            color = Color.White,
+                                            fontFamily = font,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    ) { page ->
-                        val slide = heroSlides.getOrNull(page)
-                        if (slide != null) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                                Column {
                                     Text(
-                                        text = "${slide.code} • ${slide.title}",
-                                        color = Color.White,
+                                        text = if (slide.isGold) {
+                                            if (isArabic) "سوق السكوار" else "Parallel"
+                                        } else {
+                                            if (isArabic) "شراء" else "Buy"
+                                        },
+                                        color = Color.White.copy(alpha = 0.74f),
                                         fontFamily = font,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.16f))
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Calculate,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = if (isArabic) "الحاسبة" else "Convert",
-                                                color = Color.White,
-                                                fontFamily = font,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = "${formatCompactPrice(slide.buyPriceDzd)} DZD",
+                                            color = Color(0xFF6EE7B7),
+                                            fontFamily = font,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
+                                        )
                                     }
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column {
+                                if (!slide.isGold) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
-                                            text = if (slide.isGold) {
-                                                if (isArabic) "سوق السكوار" else "Parallel"
-                                            } else {
-                                                if (isArabic) "شراء" else "Buy"
-                                            },
-                                            color = Color.White.copy(alpha = 0.72f),
+                                            text = if (isArabic) "بيع" else "Sell",
+                                            color = Color.White.copy(alpha = 0.74f),
                                             fontFamily = font,
-                                            fontSize = 11.sp
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium
                                         )
                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                             Text(
-                                                text = "${formatCompactPrice(slide.buyPriceDzd)} DZD",
-                                                color = Color(0xFF6EE7B7),
+                                                text = "${formatCompactPrice(slide.sellPriceDzd)} DZD",
+                                                color = Color.White,
                                                 fontFamily = font,
-                                                fontSize = 13.5.sp,
+                                                fontSize = 14.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 style = TextStyle(fontFeatureSettings = "tnum")
                                             )
                                         }
                                     }
+                                }
 
-                                    if (!slide.isGold) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                text = if (isArabic) "بيع" else "Sell",
-                                                color = Color.White.copy(alpha = 0.72f),
-                                                fontFamily = font,
-                                                fontSize = 11.sp
-                                            )
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                Text(
-                                                    text = "${formatCompactPrice(slide.sellPriceDzd)} DZD",
-                                                    color = Color.White,
-                                                    fontFamily = font,
-                                                    fontSize = 13.5.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    style = TextStyle(fontFeatureSettings = "tnum")
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Column(horizontalAlignment = Alignment.End) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = if (isArabic) "الرسمي (البنك)" else "Official",
+                                        color = Color.White.copy(alpha = 0.74f),
+                                        fontFamily = font,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                         Text(
-                                            text = if (isArabic) "الرسمي (البنك)" else "Official",
-                                            color = Color.White.copy(alpha = 0.72f),
+                                            text = "${formatCompactPrice(slide.bankRateDzd)} DZD",
+                                            color = Color.White.copy(alpha = 0.90f),
                                             fontFamily = font,
-                                            fontSize = 11.sp
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = TextStyle(fontFeatureSettings = "tnum")
                                         )
-                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                            Text(
-                                                text = "${formatCompactPrice(slide.bankRateDzd)} DZD",
-                                                color = Color.White.copy(alpha = 0.88f),
-                                                fontFamily = font,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = TextStyle(fontFeatureSettings = "tnum")
-                                            )
-                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            } else null,
+            },
             peekingStrip = heroSlides.getOrNull(
                 heroPagerState.currentPage.coerceIn(0, (heroSlides.size - 1).coerceAtLeast(0))
             )?.let { slide ->

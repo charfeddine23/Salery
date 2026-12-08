@@ -448,7 +448,7 @@ fun KeysScreen(
                         text = if (isArabic) "إضافة حساب" else "Add Account",
                         color = hubPalette.actionPillContent,
                         fontFamily = font,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -500,7 +500,7 @@ fun KeysScreen(
                         text = if (isArabic) "الفحص (${weakCount + reusedCount})" else "Audit (${weakCount + reusedCount})",
                         color = hubPalette.actionPillContent,
                         fontFamily = font,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -701,7 +701,7 @@ fun KeysScreen(
                                     text = if (isArabic) "الفحص الذكي للأمان" else "Smart Vault Audit",
                                     color = Color.White,
                                     fontFamily = font,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -740,7 +740,7 @@ fun KeysScreen(
                                 else "Strong: $strongCount • Weak: $weakCount • Reused: $reusedCount",
                                 color = Color.White.copy(alpha = 0.86f),
                                 fontFamily = font,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -799,7 +799,8 @@ fun KeysScreen(
                                     text = if (isArabic) "مثبت ★" else "Pinned ★",
                                     color = Color.White.copy(alpha = 0.8f),
                                     fontFamily = font,
-                                    fontSize = 11.sp
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }

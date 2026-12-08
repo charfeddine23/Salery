@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -25,9 +26,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -825,7 +829,9 @@ private fun AuthenticatedVaultContent(
                                 ) {
                                     if (userSettings.powerSavingModeEnabled) return@LaunchedEffect
                                     dockBackdropState.invalidateBackdrop()
-                                    kotlinx.coroutines.delay(250L)
+                                    kotlinx.coroutines.delay(180L)
+                                    dockBackdropState.invalidateBackdrop()
+                                    kotlinx.coroutines.delay(160L)
                                     dockBackdropState.invalidateBackdrop()
                                 }
                                 val activeDockBackdrop = if (userSettings.powerSavingModeEnabled) null else dockBackdropState
@@ -1016,17 +1022,41 @@ private fun AuthenticatedVaultContent(
                                                     .adaptiveContentWidth(dimens.contentMaxWidth),
                                                 contentAlignment = Alignment.TopCenter
                                             ) {
+                                            val hubTabOrder = remember { listOf("cards", "keys", "ccps", "square") }
+                                            val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
                             AnimatedContent(
                                 targetState = currentRoute,
                                 transitionSpec = {
                                     if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                         fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
                                     } else {
-                                        (fadeIn(tween(durationMillis = 220, easing = FastOutSlowInEasing)) +
-                                            scaleIn(initialScale = 0.988f, animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)))
-                                            .togetherWith(
-                                                fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
-                                            )
+                                        val fromIdx = hubTabOrder.indexOf(initialState)
+                                        val toIdx = hubTabOrder.indexOf(targetState)
+                                        if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                            val forward = toIdx > fromIdx
+                                            val dir = if (isRtlLayout) {
+                                                if (forward) -1 else 1
+                                            } else {
+                                                if (forward) 1 else -1
+                                            }
+                                            val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                                            (slideInHorizontally(
+                                                animationSpec = tween(durationMillis = 300, easing = silkEase)
+                                            ) { fullWidth -> (fullWidth * 0.055f * dir).roundToInt() } +
+                                                fadeIn(tween(durationMillis = 260, easing = silkEase)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(
+                                                        animationSpec = tween(durationMillis = 260, easing = silkEase)
+                                                    ) { fullWidth -> (-fullWidth * 0.035f * dir).roundToInt() } +
+                                                        fadeOut(tween(durationMillis = 210, delayMillis = 40, easing = FastOutSlowInEasing))
+                                                )
+                                        } else {
+                                            (fadeIn(tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
+                                                scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)))
+                                                .togetherWith(
+                                                    fadeOut(tween(durationMillis = 160, easing = FastOutSlowInEasing))
+                                                )
+                                        }
                                     }
                                 },
                                 label = "vault_route_transition"
@@ -1708,7 +1738,7 @@ private fun AuthenticatedVaultContent(
             }
             if (currentRoute != "liquid_glass_demo" && !isInOpaqueSettingsRoute) {
                 val hasFloatingBottomBar = !showNavRail && (isOnHubTabs || isInsideCard)
-                val topFadeHeight = if (currentRoute == "cards") {
+                val topFadeHeight = if (currentRoute in setOf("cards", "keys", "ccps", "square")) {
                     0.dp
                 } else {
                     (innerPadding.calculateTopPadding() + 26.dp).coerceAtLeast(64.dp)

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -96,6 +97,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -252,7 +254,8 @@ internal fun CardHubHeroTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -418,6 +421,7 @@ internal fun AnimatedHeroBalanceDisplay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
+                .heightIn(min = 24.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onToggleStealth)
                 .padding(horizontal = 10.dp, vertical = 2.dp)
@@ -452,6 +456,7 @@ internal fun AnimatedHeroBalanceDisplay(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height((72f - collapseFraction * 32f).dp)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -465,7 +470,8 @@ internal fun AnimatedHeroBalanceDisplay(
                             fontFamily = font,
                             fontSize = targetFontSp.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = "tnum",
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -482,7 +488,10 @@ internal fun AnimatedHeroBalanceDisplay(
                         fontFamily = font,
                         fontSize = fittedStealthSp.sp,
                         fontWeight = FontWeight.Bold,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = TextStyle(
+                            fontFeatureSettings = "tnum",
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -525,7 +534,8 @@ internal fun AnimatedHeroBalanceDisplay(
                         style = TextStyle(
                             fontFamily = font,
                             fontSize = targetFontSp.sp,
-                            fontFeatureSettings = "tnum"
+                            fontFeatureSettings = "tnum",
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
                         ),
                         maxLines = 1,
                         softWrap = false
@@ -541,7 +551,10 @@ internal fun AnimatedHeroBalanceDisplay(
                         text = if (fittedFontSp == targetFontSp) probeAnnotated else buildBalanceAnnotated(fittedFontSp),
                         fontFamily = font,
                         fontSize = fittedFontSp.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = TextStyle(
+                            fontFeatureSettings = "tnum",
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -549,82 +562,89 @@ internal fun AnimatedHeroBalanceDisplay(
             }
         }
 
-        if (expandedAlpha > 0.04f && monthlyDeltaPercent != null) {
-            val isPositive = monthlyDeltaPercent >= 0.0
-            val formattedPct = String.format(Locale.US, "%.2f%%", abs(monthlyDeltaPercent))
-            Spacer(modifier = Modifier.height((10f * expandedAlpha).dp))
-            Row(
+        if (expandedAlpha > 0.04f) {
+            Box(
                 modifier = Modifier
-                    .graphicsLayer { alpha = expandedAlpha }
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.11f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    .fillMaxWidth()
+                    .height((40f * expandedAlpha).dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Icon(
-                    imageVector = if (isPositive) {
-                        Icons.AutoMirrored.Filled.TrendingUp
-                    } else {
-                        Icons.AutoMirrored.Filled.TrendingDown
-                    },
-                    contentDescription = null,
-                    tint = if (isPositive) Color.White.copy(alpha = 0.88f) else Color(0xFFFCA5A5),
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = if (isArabic) {
-                        "$formattedPct هذا الشهر"
-                    } else {
-                        "$formattedPct this month"
-                    },
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontFamily = font,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-            }
-        } else if (expandedAlpha > 0.04f && !secondaryStatusText.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height((10f * expandedAlpha).dp))
-            Row(
-                modifier = Modifier
-                    .graphicsLayer { alpha = expandedAlpha }
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.11f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                    .then(
-                        if (onSecondaryStatusClick != null) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = true, color = Color.White),
-                                onClick = onSecondaryStatusClick
+                if (monthlyDeltaPercent != null) {
+                    val isPositive = monthlyDeltaPercent >= 0.0
+                    val formattedPct = String.format(Locale.US, "%.2f%%", abs(monthlyDeltaPercent))
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer { alpha = expandedAlpha }
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.11f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isPositive) {
+                                Icons.AutoMirrored.Filled.TrendingUp
+                            } else {
+                                Icons.AutoMirrored.Filled.TrendingDown
+                            },
+                            contentDescription = null,
+                            tint = if (isPositive) Color.White.copy(alpha = 0.88f) else Color(0xFFFCA5A5),
+                            modifier = Modifier.size(13.5.dp)
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                "$formattedPct هذا الشهر"
+                            } else {
+                                "$formattedPct this month"
+                            },
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontFamily = font,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                } else if (!secondaryStatusText.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer { alpha = expandedAlpha }
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.11f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                            .then(
+                                if (onSecondaryStatusClick != null) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = true, color = Color.White),
+                                        onClick = onSecondaryStatusClick
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .testTag("cards_hub_balance_status_pill"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.86f),
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = secondaryStatusText,
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontFamily = font,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                            .padding(horizontal = 14.dp, vertical = 5.dp)
+                            .testTag("cards_hub_balance_status_pill"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.86f),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = secondaryStatusText,
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontFamily = font,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

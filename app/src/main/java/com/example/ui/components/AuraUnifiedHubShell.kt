@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -84,6 +85,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -159,7 +161,8 @@ internal fun AuraUnifiedHubTopBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -208,10 +211,12 @@ internal fun AuraUnifiedHubTopBar(
         ) {
             Box(
                 modifier = Modifier
+                    .heightIn(max = 34.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.10f))
                     .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (hasContextualActions) {
@@ -224,7 +229,8 @@ internal fun AuraUnifiedHubTopBar(
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                 )
             }
         }
@@ -410,12 +416,11 @@ internal fun AuraUnifiedHeroMetricDisplay(
     val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
 
     val baseSp = when {
-        primaryValue.length <= 4 -> 52f
-        primaryValue.length <= 7 -> 48f
-        primaryValue.length <= 10 -> 42f
-        else -> 36f
+        primaryValue.length <= 7 -> 52f
+        primaryValue.length <= 9 -> 45f
+        else -> 39f
     }
-    val targetFontSp = (baseSp - collapseFraction * 19f).coerceAtLeast(24f)
+    val targetFontSp = (baseSp - collapseFraction * 20f).coerceAtLeast(24f)
     val textMeasurer = rememberTextMeasurer()
     val swipeThresholdPx = with(density) { 40.dp.toPx() }
 
@@ -451,8 +456,9 @@ internal fun AuraUnifiedHeroMetricDisplay(
         // Top label row
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             modifier = Modifier
+                .heightIn(min = 24.dp)
                 .clip(CircleShape)
                 .then(
                     if (onTopLabelClick != null) {
@@ -463,7 +469,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
                         )
                     } else Modifier
                 )
-                .padding(horizontal = 12.dp, vertical = 3.dp)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
         ) {
             AnimatedContent(
                 targetState = topLabel,
@@ -472,7 +478,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
             ) { text ->
                 Text(
                     text = text,
-                    color = Color.White.copy(alpha = 0.74f),
+                    color = Color.White.copy(alpha = 0.72f),
                     fontFamily = font,
                     fontSize = (14f - collapseFraction * 1.5f).sp,
                     fontWeight = FontWeight.Medium,
@@ -484,8 +490,8 @@ internal fun AuraUnifiedHeroMetricDisplay(
                 Icon(
                     imageVector = topLabelIcon,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.56f),
-                    modifier = Modifier.size(14.dp)
+                    tint = Color.White.copy(alpha = 0.45f),
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
@@ -498,6 +504,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height((72f - collapseFraction * 32f).dp)
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -508,7 +515,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
                         SpanStyle(
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.9).sp
+                            letterSpacing = (-1.1).sp
                         )
                     ) {
                         append(primaryValue)
@@ -516,7 +523,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
                     if (decimalSuffix.isNotEmpty()) {
                         withStyle(
                             SpanStyle(
-                                color = Color.White.copy(alpha = 0.64f),
+                                color = Color.White.copy(alpha = 0.62f),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = (baseFontSp * 0.70f).sp
                             )
@@ -545,7 +552,8 @@ internal fun AuraUnifiedHeroMetricDisplay(
                     style = TextStyle(
                         fontFamily = font,
                         fontSize = targetFontSp.sp,
-                        fontFeatureSettings = "tnum"
+                        fontFeatureSettings = "tnum",
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
                     ),
                     maxLines = 1,
                     softWrap = false
@@ -559,52 +567,63 @@ internal fun AuraUnifiedHeroMetricDisplay(
                     text = if (fittedSp == targetFontSp) probe else buildMetricAnnotated(fittedSp),
                     fontFamily = font,
                     fontSize = fittedSp.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = TextStyle(
+                        fontFeatureSettings = "tnum",
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
                     maxLines = 1,
                     softWrap = false
                 )
             }
         }
 
-        // Frosted Status Pill
-        if (expandedAlpha > 0.04f && !statusPillText.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height((10f * expandedAlpha).dp))
-            Row(
+        // Frosted Status Pill (fixed slot height prevents layout jump across all 4 tabs)
+        if (expandedAlpha > 0.04f) {
+            Box(
                 modifier = Modifier
-                    .graphicsLayer { alpha = expandedAlpha }
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.11f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                    .then(
-                        if (onStatusPillClick != null) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = true, color = Color.White),
-                                onClick = onStatusPillClick
-                            )
-                        } else Modifier
-                    )
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .fillMaxWidth()
+                    .height((40f * expandedAlpha).dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                if (statusPillIcon != null) {
-                    Icon(
-                        imageVector = statusPillIcon,
-                        contentDescription = null,
-                        tint = statusPillTint,
-                        modifier = Modifier.size(14.dp)
-                    )
+                if (!statusPillText.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer { alpha = expandedAlpha }
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.11f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                            .then(
+                                if (onStatusPillClick != null) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = true, color = Color.White),
+                                        onClick = onStatusPillClick
+                                    )
+                                } else Modifier
+                            )
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (statusPillIcon != null) {
+                            Icon(
+                                imageVector = statusPillIcon,
+                                contentDescription = null,
+                                tint = statusPillTint,
+                                modifier = Modifier.size(13.5.dp)
+                            )
+                        }
+                        Text(
+                            text = statusPillText,
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontFamily = font,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                Text(
-                    text = statusPillText,
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontFamily = font,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }
@@ -820,15 +839,15 @@ internal fun AuraUnifiedHubScaffold(
         val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
             with(density) { measuredHeaderTopPx.toDp() }
         } else {
-            252.dp
+            258.dp
         }
 
-        val targetMidSheetTopDp = screenHeightDp * if (hasDeck) 0.425f else 0.36f
-        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + if (hasDeck) 84.dp else 18.dp, targetMidSheetTopDp)
+        val targetMidSheetTopDp = screenHeightDp * 0.435f
+        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
         val deckTopOffsetDp = expandedSheetTopDp - 78.dp
-        val collapsedSheetTopDp = 148.dp
+        val collapsedSheetTopDp = 152.dp
         val maxCollapsePx = with(density) {
-            (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(100.dp).toPx()
+            (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx()
         }
         val collapseAnim = remember { Animatable(0f) }
 
@@ -890,7 +909,7 @@ internal fun AuraUnifiedHubScaffold(
         val peekAlpha = ((collapseFraction - 0.55f) / 0.45f).coerceIn(0f, 1f)
 
         val sheetTopContentPadding = if (hasDeck) {
-            (70f - 52f * collapseFraction).coerceAtLeast(18f).dp
+            (72f - 54f * collapseFraction).coerceAtLeast(18f).dp
         } else {
             18.dp
         }
@@ -919,7 +938,7 @@ internal fun AuraUnifiedHubScaffold(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 topBar()
-                Spacer(modifier = Modifier.height((14f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
+                Spacer(modifier = Modifier.height((18f * (1f - collapseFraction)).coerceAtLeast(4f).dp))
                 heroMetric(collapseFraction)
             }
 
@@ -928,7 +947,7 @@ internal fun AuraUnifiedHubScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(110.dp))
+                        .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(112.dp))
                         .zIndex(1f)
                         .graphicsLayer { alpha = peekAlpha },
                     contentAlignment = Alignment.TopCenter
@@ -962,7 +981,7 @@ internal fun AuraUnifiedHubScaffold(
                         .fillMaxWidth()
                         .padding(
                             top = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f))
-                                .coerceAtLeast(108.dp)
+                                .coerceAtLeast(110.dp)
                         )
                         .zIndex(2f)
                         .graphicsLayer {

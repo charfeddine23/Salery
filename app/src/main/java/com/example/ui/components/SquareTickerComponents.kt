@@ -187,7 +187,7 @@ fun SquareCategoryTabStrip(
         Triple(SquarePrimaryTab.CALC, if (isArabic) "الحاسبة" else "Converter", "square_filter_calc")
     )
 
-    val typo = LocalAdaptiveTypography.current
+    val tabFont = hubDisplayFont(isArabic)
     val goldAccent = if (colors.isDark) SquareGoldAccent else colors.adaptiveAmber
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -215,8 +215,9 @@ fun SquareCategoryTabStrip(
                     Text(
                         text = label,
                         color = if (isSelected) colors.textPrimary else colors.textMuted,
-                        fontSize = typo.bodyLg,
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        fontFamily = tabFont,
+                        fontSize = 14.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.height(5.dp))
