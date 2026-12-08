@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -204,7 +205,8 @@ private enum class AppRootStage {
 fun MainAppScreen(
     viewModel: VaultixViewModel,
     launchIntent: Intent? = null,
-    onConsumeLaunchIntent: () -> Unit = {}
+    onConsumeLaunchIntent: () -> Unit = {},
+    onSystemStatusBarDarkIconsChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val userSettings by viewModel.settings.collectAsState()
@@ -269,6 +271,21 @@ fun MainAppScreen(
         !userSettings.hasLocalAccount -> AppRootStage.AUTH_WELCOME
         isRestoringCloudSession || isInitialCloudLaunchSyncPending -> AppRootStage.RESTORING_CLOUD
         else -> AppRootStage.AUTHENTICATED_VAULT
+    }
+
+    val rootGlassColors = LiquidGlassTheme.colors
+    LaunchedEffect(rootStage, rootGlassColors.bgStart) {
+        if (rootStage != AppRootStage.AUTHENTICATED_VAULT) {
+            val useDarkIcons = when (rootStage) {
+                AppRootStage.LOCKED,
+                AppRootStage.AUTH_TRANSITION,
+                AppRootStage.AUTH_WELCOME -> false
+                AppRootStage.AWAITING_LOCK_GATE,
+                AppRootStage.RESTORING_CLOUD -> rootGlassColors.bgStart.luminance() >= 0.5f
+                AppRootStage.AUTHENTICATED_VAULT -> false
+            }
+            onSystemStatusBarDarkIconsChanged(useDarkIcons)
+        }
     }
 
     val modalBlurController = rememberModalBlurController()
@@ -374,7 +391,8 @@ fun MainAppScreen(
                             isArabic = isArabic,
                             layoutDirection = layoutDirection,
                             launchIntent = launchIntent,
-                            onConsumeLaunchIntent = onConsumeLaunchIntent
+                            onConsumeLaunchIntent = onConsumeLaunchIntent,
+                            onSystemStatusBarDarkIconsChanged = onSystemStatusBarDarkIconsChanged
                         )
                     }
                 }
@@ -450,7 +468,8 @@ private fun AuthenticatedVaultContent(
     isArabic: Boolean,
     layoutDirection: LayoutDirection,
     launchIntent: Intent? = null,
-    onConsumeLaunchIntent: () -> Unit = {}
+    onConsumeLaunchIntent: () -> Unit = {},
+    onSystemStatusBarDarkIconsChanged: (Boolean) -> Unit = {}
 ) {
     val activeStrings = AppStrings.current
     val context = LocalContext.current
@@ -778,6 +797,15 @@ private fun AuthenticatedVaultContent(
                         val showNavRail = layoutInfo.useNavRail && (isOnHubTabs || isInsideCard)
 
                         val outerColors = LiquidGlassTheme.colors
+                        val isDrawerVisible = drawerState.targetValue == DrawerValue.Open || drawerState.isOpen
+                        LaunchedEffect(currentRoute, isDrawerVisible, outerColors.isDark, outerColors.bgStart) {
+                            val useDarkIcons = when {
+                                isDrawerVisible -> !outerColors.isDark && outerColors.bgStart.luminance() >= 0.5f
+                                isOnHubTabs -> false
+                                else -> !outerColors.isDark && outerColors.bgStart.luminance() >= 0.5f
+                            }
+                            onSystemStatusBarDarkIconsChanged(useDarkIcons)
+                        }
                         val hostContainer: @Composable (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) -> Unit = { hostContent ->
                             if (showNavRail) {
                                 GlassBackground(content = hostContent)

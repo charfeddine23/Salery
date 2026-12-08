@@ -1,12 +1,16 @@
 package com.example.ui.screens
 
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,16 +28,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,24 +50,21 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.example.security.BiometricAuthManager
-import com.example.ui.components.AuraVioletActionButton
-import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.hubDisplayFont
 import com.example.ui.i18n.APP_NAME
-import com.example.ui.i18n.APP_VERSION
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
-import com.example.ui.i18n.DEVELOPER_NAME
-import com.example.ui.i18n.isolateLtr
-import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalPowerSavingMode
 import com.example.ui.theme.LocalReduceMotionEnabled
@@ -79,8 +78,8 @@ fun LockScreen(
     val context = LocalContext.current
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
-    val dimens = LocalAdaptiveDimens.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
+    val haptic = LocalHapticFeedback.current
     val font = hubDisplayFont(isArabic)
 
     val activity = remember(context) {
@@ -96,31 +95,29 @@ fun LockScreen(
     val canUseAnyDeviceAuth = activity != null && BiometricAuthManager.canAuthenticateWithDeviceFallback(activity)
 
     var isVerifying by remember { mutableStateOf(false) }
-    var statusText by remember(isArabic, canUseBiometrics, canUseAnyDeviceAuth) {
+    var hasFailedAttempt by remember { mutableStateOf(false) }
+    var promptMessage by remember(isArabic, canUseBiometrics, canUseAnyDeviceAuth) {
         mutableStateOf(
             when {
-                canUseBiometrics -> if (isArabic) "المس مستشعر البصمة للمتابعة" else "Touch fingerprint sensor to continue"
-                canUseAnyDeviceAuth -> if (isArabic) "استخدم رمز أو نقش الجهاز للمتابعة" else "Use device PIN, pattern, or password to unlock"
-                else -> if (isArabic) "لم تعد البصمة أو قفل الشاشة مفعّلاً على هذا الجهاز" else "Biometrics and device screen lock are unavailable on this device"
+                canUseBiometrics -> if (isArabic) "اضغط لفتح الخزنة" else "Tap to unlock"
+                canUseAnyDeviceAuth -> if (isArabic) "افتح بقفل الجهاز" else "Unlock with device passcode"
+                else -> if (isArabic) "قفل الجهاز غير مفعّل" else "Device screen lock is off"
             }
         )
     }
-    var isError by remember { mutableStateOf(false) }
 
     fun launchBiometricPrompt() {
         if (activity == null) return
         if (!canUseAnyDeviceAuth) {
             isVerifying = false
-            isError = true
-            statusText = if (isArabic) {
-                "لا يوجد قفل بصمة أو رمز جهاز نشط — يمكنك المتابعة وتعطيل القفل"
-            } else {
-                "No device biometric or screen lock found — continue to disable app lock"
-            }
+            hasFailedAttempt = false
+            onFallbackDisableLock()
             return
         }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         isVerifying = true
-        isError = false
+        hasFailedAttempt = false
+        promptMessage = if (isArabic) "جاري التحقق..." else "Verify to continue"
         BiometricAuthManager.authenticate(
             activity = activity,
             title = strings.biometricPromptTitle,
@@ -129,19 +126,19 @@ fun LockScreen(
             allowDeviceCredential = true,
             onSuccess = {
                 isVerifying = false
-                isError = false
-                statusText = if (isArabic) "تم التحقق بنجاح" else "Verified"
+                hasFailedAttempt = false
                 onBiometricUnlock()
             },
-            onError = { errString ->
+            onError = { _ ->
+                // Prompt dismissal or cancellation returns calmly to idle tap state (no jarring red alert)
                 isVerifying = false
-                isError = true
-                statusText = errString
+                hasFailedAttempt = false
+                promptMessage = if (isArabic) "اضغط لفتح الخزنة" else "Tap to unlock"
             },
             onFailed = {
                 isVerifying = false
-                isError = true
-                statusText = if (isArabic) "لم يتم التعرف على البصمة. أعد المحاولة." else "Biometrics unverified. Tap to retry."
+                hasFailedAttempt = true
+                promptMessage = if (isArabic) "لم يتم التعرّف — أعد المحاولة" else "Not recognized — try again"
             }
         )
     }
@@ -156,136 +153,112 @@ fun LockScreen(
     val pulseScale = if (reduceMotion) {
         1f
     } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "lock_pulse")
+        val infiniteTransition = rememberInfiniteTransition(label = "lock_breath")
         val animatedScale by infiniteTransition.animateFloat(
             initialValue = 1f,
-            targetValue = 1.08f,
+            targetValue = if (isVerifying) 1.07f else 1.03f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1200, easing = FastOutSlowInEasing),
+                animation = tween(if (isVerifying) 1100 else 2200, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
             ),
-            label = "lock_pulse_scale"
+            label = "lock_breath_scale"
         )
         animatedScale
     }
 
-    val outerRingSize = if (layoutInfo.isCompactPhone) 128.dp else 148.dp
-    val innerRingSize = if (layoutInfo.isCompactPhone) 94.dp else 110.dp
-    val ringTint = if (isError) Color(0xFFF43F5E) else Color(0xFF9E82FF)
+    val ringAccent = if (hasFailedAttempt) Color(0xFFFBBF24) else Color(0xFF9F88FF)
+    val outerRingSize = if (layoutInfo.isCompactPhone) 136.dp else 152.dp
+    val innerRingSize = if (layoutInfo.isCompactPhone) 94.dp else 106.dp
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF1A0D4F),
-                        Color(0xFF0C0724),
-                        Color(0xFF05040C)
-                    )
+                    0.0f to Color(0xFF070615),
+                    0.42f to Color(0xFF140C47),
+                    0.78f to Color(0xFF0B0724),
+                    1.0f to Color(0xFF05040D)
                 )
             )
     ) {
-        // Subtle Royal Indigo radial spotlight matching AuthTransitionLuxuryScreen
+        // Soft radial atmospheric spotlight behind sensor emblem
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width * 0.5f
-            val cy = size.height * 0.44f
+            val cy = size.height * 0.46f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF5D34FF).copy(alpha = if (isError) 0.12f else 0.22f),
-                        Color(0xFF28107D).copy(alpha = 0.09f),
+                        ringAccent.copy(alpha = 0.20f),
+                        Color(0xFF4721DB).copy(alpha = 0.08f),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),
-                    radius = size.minDimension * 0.72f
+                    radius = size.minDimension * 0.68f
                 ),
                 center = Offset(cx, cy),
-                radius = size.minDimension * 0.72f
+                radius = size.minDimension * 0.68f
             )
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = dimens.screenPaddingH, vertical = dimens.spacingLg),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 420.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            // 1. Minimalist Top Brand Wordmark (zero clutter, single focal signature)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 18.dp)
             ) {
-                // Brand Emblem + Vaultix Identity Pill
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    AuraGeometricMark(modifier = Modifier.size(22.dp))
-                    Text(
-                        text = APP_NAME,
-                        color = Color.White,
-                        fontFamily = font,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.4.sp
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                VaultixLogoContainer(
-                    size = if (layoutInfo.isCompactPhone) 54.dp else 64.dp,
-                    cornerRadius = 18.dp,
-                    padding = 6.dp
+                AuraGeometricMark(modifier = Modifier.size(22.dp))
+                Text(
+                    text = APP_NAME,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontFamily = font,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp
                 )
+            }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = Color(0xFFB79BFF),
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = strings.biometricSettingsTitle,
-                        color = Color.White.copy(alpha = 0.90f),
-                        fontFamily = font,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(34.dp))
-
-                // Royal Indigo Pulsing Biometric Target
+            // 2. Centered Minimal Interactive Biometric Medallion + Single Short Cue
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(outerRingSize)
-                        .scale(if (isVerifying) pulseScale else 1f)
+                        .scale(pulseScale)
                         .clip(CircleShape)
-                        .background(ringTint.copy(alpha = 0.13f))
-                        .border(1.5.dp, ringTint.copy(alpha = 0.46f), CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    ringAccent.copy(alpha = 0.16f),
+                                    ringAccent.copy(alpha = 0.04f)
+                                )
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    ringAccent.copy(alpha = 0.22f)
+                                )
+                            ),
+                            shape = CircleShape
+                        )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = false, radius = 64.dp, color = Color.White),
+                            indication = ripple(bounded = false, radius = 72.dp, color = Color.White),
+                            role = Role.Button,
                             onClick = { launchBiometricPrompt() }
                         )
                 ) {
@@ -293,79 +266,90 @@ fun LockScreen(
                         modifier = Modifier
                             .size(innerRingSize)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        ringTint.copy(alpha = 0.28f),
-                                        ringTint.copy(alpha = 0.12f)
-                                    )
-                                )
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.18f),
+                                shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
                             contentDescription = if (isArabic) "مستشعر البصمة" else "Fingerprint Sensor",
-                            tint = if (isError) Color(0xFFFCA5A5) else Color.White,
-                            modifier = Modifier.size(if (layoutInfo.isCompactPhone) 52.dp else 60.dp)
+                            tint = if (hasFailedAttempt) Color(0xFFFDE68A) else Color.White,
+                            modifier = Modifier.size(if (layoutInfo.isCompactPhone) 46.dp else 52.dp)
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Instruction / Status Text
-                Text(
-                    text = statusText,
-                    color = if (isError) Color(0xFFFCA5A5) else Color.White.copy(alpha = 0.78f),
-                    fontFamily = font,
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 20.sp
-                )
+                AnimatedContent(
+                    targetState = promptMessage,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                    label = "lock_prompt_msg"
+                ) { msg ->
+                    Text(
+                        text = msg,
+                        color = if (hasFailedAttempt) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.72f),
+                        fontFamily = font,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Primary Royal Violet Gradient Unlock Pill
-                AuraVioletActionButton(
-                    text = if (canUseAnyDeviceAuth) {
-                        strings.biometricUnlockAction
-                    } else if (isArabic) {
-                        "فتح القفل وتعطيل الحماية"
-                    } else {
-                        "Unlock & Disable Lock"
-                    },
-                    icon = Icons.Default.Fingerprint,
-                    accentOverride = if (isError) Color(0xFFE11D48) else null,
-                    onClick = {
-                        if (canUseAnyDeviceAuth) launchBiometricPrompt() else onFallbackDisableLock()
-                    },
+            // 3. Single Minimal Pill Action at Bottom (clean breathing space, no noisy metadata)
+            Surface(
+                onClick = {
+                    if (canUseAnyDeviceAuth) launchBiometricPrompt() else onFallbackDisableLock()
+                },
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.12f),
+                modifier = Modifier
+                    .padding(bottom = 18.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 260.dp)
+                    .height(52.dp)
+                    .minimumInteractiveComponentSize()
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.22f),
+                        shape = CircleShape
+                    )
+                    .testTag("biometric_unlock_button")
+            ) {
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 320.dp)
-                        .testTag("biometric_unlock_button")
-                )
-
-                Spacer(modifier = Modifier.height(44.dp))
-
-                // Developer Credit & Version
-                Text(
-                    text = "${strings.developer}: $DEVELOPER_NAME",
-                    color = Color.White.copy(alpha = 0.56f),
-                    fontFamily = font,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${isolateLtr("v$APP_VERSION")} • ${strings.updatedLabel}: ${strings.buildDate}",
-                    color = Color.White.copy(alpha = 0.40f),
-                    fontFamily = font,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center
-                )
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Fingerprint,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = if (canUseAnyDeviceAuth) {
+                            if (isArabic) "فتح القفل" else "Unlock"
+                        } else if (isArabic) {
+                            "متابعة وتعطيل القفل"
+                        } else {
+                            "Disable Lock"
+                        },
+                        color = Color.White,
+                        fontFamily = font,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

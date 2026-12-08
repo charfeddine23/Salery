@@ -7,21 +7,14 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,10 +36,11 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         pendingLaunchIntent = intent
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.BLACK),
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
 
@@ -88,54 +82,50 @@ class MainActivity : FragmentActivity() {
                 )
             ) {
                 val activeGlassColors = LiquidGlassTheme.colors
-                val useLightSystemBarIcons = activeGlassColors.bgStart.luminance() >= 0.5f
-                val solidStatusBarColor = if (useLightSystemBarIcons) Color.White else Color.Black
+                val useLightNavBarIcons = activeGlassColors.bgStart.luminance() >= 0.5f
+                var useDarkStatusBarIcons by remember { mutableStateOf(false) }
                 val view = LocalView.current
 
                 if (!view.isInEditMode) {
-                    LaunchedEffect(useLightSystemBarIcons) {
+                    LaunchedEffect(useDarkStatusBarIcons, useLightNavBarIcons) {
                         enableEdgeToEdge(
-                            statusBarStyle = if (useLightSystemBarIcons) {
-                                SystemBarStyle.light(AndroidColor.WHITE, AndroidColor.BLACK)
+                            statusBarStyle = if (useDarkStatusBarIcons) {
+                                SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                             } else {
-                                SystemBarStyle.dark(AndroidColor.BLACK)
+                                SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                             },
-                            navigationBarStyle = if (useLightSystemBarIcons) {
+                            navigationBarStyle = if (useLightNavBarIcons) {
                                 SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                             } else {
                                 SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                             }
                         )
-                        val controller = WindowCompat.getInsetsController(window, view)
-                        if (controller.isAppearanceLightStatusBars != useLightSystemBarIcons) {
-                            controller.isAppearanceLightStatusBars = useLightSystemBarIcons
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            window.isStatusBarContrastEnforced = false
+                            window.isNavigationBarContrastEnforced = false
                         }
-                        if (controller.isAppearanceLightNavigationBars != useLightSystemBarIcons) {
-                            controller.isAppearanceLightNavigationBars = useLightSystemBarIcons
+                        val controller = WindowCompat.getInsetsController(window, view)
+                        if (controller.isAppearanceLightStatusBars != useDarkStatusBarIcons) {
+                            controller.isAppearanceLightStatusBars = useDarkStatusBarIcons
+                        }
+                        if (controller.isAppearanceLightNavigationBars != useLightNavBarIcons) {
+                            controller.isAppearanceLightNavigationBars = useLightNavBarIcons
                         }
                     }
                 }
 
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsTopHeight(WindowInsets.statusBars)
-                            .background(solidStatusBarColor)
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent
+                ) {
+                    MainAppScreen(
+                        viewModel = viewModel,
+                        launchIntent = pendingLaunchIntent,
+                        onConsumeLaunchIntent = { pendingLaunchIntent = null },
+                        onSystemStatusBarDarkIconsChanged = { darkIcons ->
+                            useDarkStatusBarIcons = darkIcons
+                        }
                     )
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .consumeWindowInsets(WindowInsets.statusBars),
-                        color = Color.Transparent
-                    ) {
-                        MainAppScreen(
-                            viewModel = viewModel,
-                            launchIntent = pendingLaunchIntent,
-                            onConsumeLaunchIntent = { pendingLaunchIntent = null }
-                        )
-                    }
                 }
             }
         }

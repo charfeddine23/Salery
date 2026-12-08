@@ -361,23 +361,23 @@ fun SquareTopAnchoredPullToRefresh(
             content = content
         )
 
-        // 2. Top-glued glowing blur aura (anchored strictly at y = 0 and stretches downward on pull)
+        // 2. Top-glued glowing blur aura (visible only while actively pulling/refreshing or when idle hint is enabled)
         val glowBandHeightDp = with(density) {
-            val baseRestingPx = 14.dp.toPx()
-            val dynamicPx = baseRestingPx + effectiveTopGlowHeightPx * 1.28f
-            dynamicPx.toDp()
+            (effectiveTopGlowHeightPx * 1.28f).toDp()
         }
-        val activeIntensity = when {
-            effectiveTopGlowHeightPx > 2f -> (0.28f + pullProgress * 0.68f).coerceIn(0.28f, 1f)
-            else -> 0.16f + 0.06f * ambientWave
+        val activeIntensity = if (effectiveTopGlowHeightPx > 2f) {
+            (0.28f + pullProgress * 0.68f).coerceIn(0.28f, 1f)
+        } else {
+            0f
         }
 
+        if (effectiveTopGlowHeightPx > 1f || showIdleHint) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = topAnchorPadding)
                 .fillMaxWidth()
-                .height(glowBandHeightDp)
+                .height(glowBandHeightDp.coerceAtLeast(if (showIdleHint) 24.dp else 0.dp))
                 .testTag("square_top_blur_glow"),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -392,77 +392,56 @@ fun SquareTopAnchoredPullToRefresh(
                 Modifier.fillMaxSize()
             }
 
-            // Atmospheric blurred glow mass glued along y = 0
-            Canvas(modifier = blurModifier) {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) return@Canvas
+            // Atmospheric blurred glow mass glued along y = 0 while pulling/refreshing
+            if (activeIntensity > 0.01f) {
+                Canvas(modifier = blurModifier) {
+                    val w = size.width
+                    val h = size.height
+                    if (w <= 0f || h <= 0f) return@Canvas
 
-                val stretchDepth = (h * (0.48f + 0.44f * min(pullProgress, 1.3f)))
-                    .coerceAtMost(h)
-                val edgeDepth = h * 0.14f
+                    val stretchDepth = (h * (0.48f + 0.44f * min(pullProgress, 1.3f)))
+                        .coerceAtMost(h)
+                    val edgeDepth = h * 0.14f
 
-                // Curved elastic aurora curtain: edges remain tethered along y = 0
-                val curtainPath = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(w, 0f)
-                    lineTo(w, edgeDepth)
-                    cubicTo(
-                        w * 0.74f, stretchDepth * 0.96f,
-                        w * 0.26f, stretchDepth * 0.96f,
-                        0f, edgeDepth
+                    val curtainPath = Path().apply {
+                        moveTo(0f, 0f)
+                        lineTo(w, 0f)
+                        lineTo(w, edgeDepth)
+                        cubicTo(
+                            w * 0.74f, stretchDepth * 0.96f,
+                            w * 0.26f, stretchDepth * 0.96f,
+                            0f, edgeDepth
+                        )
+                        close()
+                    }
+
+                    drawPath(
+                        path = curtainPath,
+                        brush = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to activeAccent.copy(alpha = (0.58f * activeIntensity).coerceIn(0f, 0.72f)),
+                                0.42f to colors.adaptiveCyan.copy(alpha = (0.28f * activeIntensity).coerceIn(0f, 0.42f)),
+                                1.0f to Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = stretchDepth
+                        )
                     )
-                    close()
-                }
 
-                drawPath(
-                    path = curtainPath,
-                    brush = Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to activeAccent.copy(alpha = (0.72f * activeIntensity).coerceIn(0f, 0.85f)),
-                            0.36f to goldAccent.copy(alpha = (0.46f * activeIntensity).coerceIn(0f, 0.65f)),
-                            0.74f to colors.adaptiveCyan.copy(alpha = (0.20f * activeIntensity).coerceIn(0f, 0.35f)),
-                            1.0f to Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = stretchDepth
-                    )
-                )
-
-                // Soft central top bloom anchored at (w/2, 0)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = (0.34f * activeIntensity).coerceIn(0f, 0.42f)),
-                            activeAccent.copy(alpha = (0.42f * activeIntensity).coerceIn(0f, 0.52f)),
-                            Color.Transparent
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = (0.26f * activeIntensity).coerceIn(0f, 0.34f)),
+                                activeAccent.copy(alpha = (0.34f * activeIntensity).coerceIn(0f, 0.44f)),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.5f, 0f),
+                            radius = (w * 0.46f).coerceAtLeast(h * 0.85f)
                         ),
                         center = Offset(w * 0.5f, 0f),
                         radius = (w * 0.46f).coerceAtLeast(h * 0.85f)
-                    ),
-                    center = Offset(w * 0.5f, 0f),
-                    radius = (w * 0.46f).coerceAtLeast(h * 0.85f)
-                )
-            }
-
-            // Sharp top-seam luminous highlight line glued at y = 0
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .align(Alignment.TopCenter)
-            ) {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            activeAccent.copy(alpha = (0.45f + 0.50f * activeIntensity).coerceIn(0f, 0.95f)),
-                            Color.White.copy(alpha = (0.35f + 0.50f * activeIntensity).coerceIn(0f, 0.90f)),
-                            activeAccent.copy(alpha = (0.45f + 0.50f * activeIntensity).coerceIn(0f, 0.95f)),
-                            Color.Transparent
-                        )
                     )
-                )
+                }
             }
 
             // Sleek, fluid micro-indicator pill aligned cleanly above header/list when idle
@@ -636,6 +615,7 @@ fun SquareTopAnchoredPullToRefresh(
                     )
                 }
             }
+        }
         }
     }
 }
