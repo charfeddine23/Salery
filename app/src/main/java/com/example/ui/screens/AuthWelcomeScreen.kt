@@ -98,6 +98,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -105,10 +106,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -598,15 +602,22 @@ private fun WelcomeHeroStage(
                 )
             )
     ) {
-        // Editorial Hero Portrait Layer (user portrait with seamless top/bottom feathering into the indigo backdrop)
+        // High-definition studio-restored Hero Portrait Layer with seamless top/bottom feathering
+        val heroRes = LocalContext.current.resources
+        val heroBitmap = remember(heroRes) {
+            ImageBitmap.imageResource(heroRes, R.drawable.img_auth_hero_hd_1796748959815)
+        }
+        val heroPainter = remember(heroBitmap) {
+            BitmapPainter(heroBitmap, filterQuality = FilterQuality.High)
+        }
         Image(
-            painter = painterResource(id = R.drawable.auth_hero_face_1796672441264),
+            painter = heroPainter,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 128.dp, bottom = 72.dp)
+                .padding(top = 96.dp, bottom = 52.dp)
                 .graphicsLayer {
                     compositingStrategy = CompositingStrategy.Offscreen
                 }

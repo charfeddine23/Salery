@@ -161,6 +161,9 @@ import com.example.ui.components.LocalEdgeFadeOuterPadding
 import com.example.ui.components.McaChampagneGold
 import com.example.ui.components.McaClubCalligraphyMark
 import com.example.ui.components.McaShieldCrest
+import com.example.ui.components.OfficialAddThirdCardFace
+import com.example.ui.components.OfficialClassicCardFace
+import com.example.ui.components.OfficialVisaCardFace
 import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.components.StackedAuraHeroCardDeck
 import com.example.ui.components.StackedCardDisplayModel
@@ -169,6 +172,8 @@ import com.example.ui.components.VaultixLogoContainer
 import com.example.ui.components.drawMcaFanCardBackground
 import com.example.ui.components.formatCardDigitsDisplay
 import com.example.ui.components.hubDisplayFont
+import com.example.ui.components.officialClassicBorderAccent
+import com.example.ui.components.officialVisaBorderAccent
 import com.example.ui.components.rememberCardHubPalette
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -410,17 +415,49 @@ fun CardsHubScreen(
         } else {
             258.dp
         }
+        val cardRevealAnim = remember { Animatable(0f) }
+        val revealDistancePx = with(density) { 140.dp.toPx() }
+        val revealFraction = cardRevealAnim.value
+        val revealClamped = revealFraction.coerceIn(0f, 1f)
+        val revealEased = FastOutSlowInEasing.transform(revealClamped)
+        val overshootDp = ((revealFraction - 1f).coerceAtLeast(0f) * 18f).dp
+
+        BackHandler(enabled = cardRevealAnim.value > 0.05f && !showManageCardsDialog) {
+            scope.launch {
+                cardRevealAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 340f)
+                )
+            }
+        }
+
         val targetMidSheetTopDp = screenHeightDp * 0.435f
-        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
-        val deckTopOffsetDp = expandedSheetTopDp - 78.dp
+        val baseExpandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
+        val baseDeckTopOffsetDp = baseExpandedSheetTopDp - 78.dp
+
+        val maxAllowedRevealedSheetTop = (screenHeightDp - 148.dp).coerceAtLeast(baseExpandedSheetTopDp + 110.dp)
+        val desiredRevealedSheetTop = minOf(baseExpandedSheetTopDp + 194.dp, maxAllowedRevealedSheetTop)
+        val revealedDeckTop = minOf(baseDeckTopOffsetDp + 4.dp, desiredRevealedSheetTop - 258.dp)
+            .coerceAtLeast(expandedHeaderTopDp - 6.dp)
+
+        val expandedSheetTopDp = androidx.compose.ui.unit.lerp(baseExpandedSheetTopDp, desiredRevealedSheetTop, revealEased) + overshootDp
+        val deckTopOffsetDp = androidx.compose.ui.unit.lerp(baseDeckTopOffsetDp, revealedDeckTop, revealEased) + (overshootDp * 0.35f)
         val collapsedSheetTopDp = 152.dp
-        val maxCollapsePx = with(density) { (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
+        val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
         val collapseAnim = remember { Animatable(0f) }
 
-    val nestedScrollConnection = remember(maxCollapsePx) {
+    val nestedScrollConnection = remember(maxCollapsePx, revealDistancePx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
+                if (dy < 0f && cardRevealAnim.value > 0.01f) {
+                    val stepFraction = (-dy / revealDistancePx)
+                    val consumedFraction = stepFraction.coerceAtMost(cardRevealAnim.value)
+                    scope.launch {
+                        cardRevealAnim.snapTo((cardRevealAnim.value - consumedFraction).coerceAtLeast(0f))
+                    }
+                    return Offset(0f, -consumedFraction * revealDistancePx)
+                }
                 if (dy < 0f && collapseAnim.value < maxCollapsePx) {
                     val consumed = (-dy).coerceAtMost(maxCollapsePx - collapseAnim.value)
                     scope.launch { collapseAnim.snapTo(collapseAnim.value + consumed) }
@@ -444,6 +481,18 @@ fun CardsHubScreen(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
+                if (cardRevealAnim.value > 0.01f) {
+                    val targetReveal = when {
+                        available.y < -320f -> 0f
+                        available.y > 320f -> 1f
+                        cardRevealAnim.value >= 0.45f -> 1f
+                        else -> 0f
+                    }
+                    cardRevealAnim.animateTo(
+                        targetValue = targetReveal,
+                        animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f)
+                    )
+                }
                 if (collapseAnim.value in 1f..(maxCollapsePx - 1f)) {
                     val target = if (collapseAnim.value > maxCollapsePx * 0.45f) maxCollapsePx else 0f
                     collapseAnim.animateTo(
@@ -457,7 +506,7 @@ fun CardsHubScreen(
     }
 
     val collapseFraction = (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f)
-    val currentSheetTopDp = expandedSheetTopDp - with(density) { collapseAnim.value.toDp() }
+    val currentSheetTopDp = (expandedSheetTopDp - with(density) { collapseAnim.value.toDp() }).coerceAtLeast(collapsedSheetTopDp)
     val activeSlot = orderedSlots.getOrElse(pagerState.currentPage) { CardHubSlot.CLASSIC }
     val bankSpec = remember(userSettings.classicCardBankStyle) {
         AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
@@ -574,7 +623,7 @@ fun CardsHubScreen(
     androidx.compose.runtime.LaunchedEffect(localBackdrop) {
         if (localBackdrop != null) {
             androidx.compose.runtime.snapshotFlow {
-                Triple(collapseAnim.value, pagerState.currentPage, heroDisplay.balance)
+                arrayOf(collapseAnim.value, pagerState.currentPage, heroDisplay.balance, cardRevealAnim.value)
             }.collect { localBackdrop.invalidateBackdrop() }
         }
     }
@@ -827,7 +876,8 @@ fun CardsHubScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val sheetTopContentPaddingDp = (72f - 54f * collapseFraction).coerceAtLeast(18f).dp
+                val baseSheetPaddingDp = (72f - 54f * collapseFraction).coerceAtLeast(18f).dp
+                val sheetTopContentPaddingDp = androidx.compose.ui.unit.lerp(baseSheetPaddingDp, 20.dp, revealEased)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -941,7 +991,98 @@ fun CardsHubScreen(
                         pagerState = pagerState,
                         pageCount = orderedSlots.size,
                         isArabic = isArabic,
+                        revealFraction = revealFraction,
                         cardModelForPage = { page -> stackedModelForSlot(orderedSlots[page]) },
+                        officialCardAccentForPage = { page ->
+                            when (orderedSlots[page]) {
+                                CardHubSlot.CLASSIC -> officialClassicBorderAccent(bankSpec)
+                                CardHubSlot.VISA -> officialVisaBorderAccent(userSettings.visaCardProvider)
+                                CardHubSlot.THIRD -> if (userSettings.thirdCardEnabled) {
+                                    officialVisaBorderAccent(userSettings.thirdCardProvider)
+                                } else {
+                                    Color(0xFFF0B90B)
+                                }
+                            }
+                        },
+                        officialContentForPage = { page ->
+                            when (orderedSlots[page]) {
+                                CardHubSlot.CLASSIC -> OfficialClassicCardFace(
+                                    summary = summary,
+                                    userSettings = userSettings,
+                                    bankSpec = bankSpec,
+                                    isArabic = isArabic
+                                )
+                                CardHubSlot.VISA -> OfficialVisaCardFace(
+                                    provider = userSettings.visaCardProvider,
+                                    holderName = userSettings.visaCardHolderName,
+                                    cardNumber = userSettings.visaCardNumber,
+                                    expiry = userSettings.visaCardExpiry,
+                                    cvc = userSettings.visaCardCvc,
+                                    cardBalanceUsd = userSettings.visaCardBalance,
+                                    binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                                    binanceHoldingsCount = binanceHoldingsCount,
+                                    isArabic = isArabic,
+                                    isDark = isDark
+                                )
+                                CardHubSlot.THIRD -> if (!userSettings.thirdCardEnabled) {
+                                    OfficialAddThirdCardFace(isArabic = isArabic)
+                                } else {
+                                    OfficialVisaCardFace(
+                                        provider = userSettings.thirdCardProvider,
+                                        holderName = userSettings.thirdCardHolderName,
+                                        cardNumber = userSettings.thirdCardNumber,
+                                        expiry = userSettings.thirdCardExpiry,
+                                        cvc = userSettings.thirdCardCvc,
+                                        cardBalanceUsd = userSettings.thirdCardBalance,
+                                        binancePortfolioTotalUsd = binancePortfolioTotalUsd,
+                                        binanceHoldingsCount = binanceHoldingsCount,
+                                        isArabic = isArabic,
+                                        isDark = isDark
+                                    )
+                                }
+                            }
+                        },
+                        onDragDelta = { dy ->
+                            val deltaFraction = dy / revealDistancePx
+                            scope.launch {
+                                val raw = cardRevealAnim.value + deltaFraction
+                                val damped = if (raw > 1f) {
+                                    1f + ((raw - 1f) * 0.22f).coerceAtMost(0.08f)
+                                } else {
+                                    raw.coerceAtLeast(0f)
+                                }
+                                cardRevealAnim.snapTo(damped)
+                            }
+                        },
+                        onDragSettle = { velocityY ->
+                            scope.launch {
+                                val target = when {
+                                    velocityY > 420f -> 1f
+                                    velocityY < -420f -> 0f
+                                    cardRevealAnim.value >= 0.36f -> 1f
+                                    else -> 0f
+                                }
+                                if ((target == 1f && cardRevealAnim.value < 0.95f) ||
+                                    (target == 0f && cardRevealAnim.value > 0.05f)
+                                ) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                cardRevealAnim.animateTo(
+                                    targetValue = target,
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 340f),
+                                    initialVelocity = (velocityY / revealDistancePx).coerceIn(-6f, 6f)
+                                )
+                            }
+                        },
+                        onFoldRequest = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            scope.launch {
+                                cardRevealAnim.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 340f)
+                                )
+                            }
+                        },
                         onCardClick = { page -> openSlotAction(orderedSlots[page]) },
                         onCardLongPress = { page -> editSlotAction(orderedSlots[page]) }
                     )
