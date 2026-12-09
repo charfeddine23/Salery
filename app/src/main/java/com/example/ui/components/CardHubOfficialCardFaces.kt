@@ -96,6 +96,7 @@ internal fun OfficialClassicCardFace(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.linearGradient(
                     colors = bankSpec.gradientHexes.map { Color(it) },
@@ -628,6 +629,7 @@ internal fun OfficialVisaCardFace(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(22.dp))
             .background(cardBgBrush)
             .border(width = 1.1.dp, brush = cardBorderBrush, shape = RoundedCornerShape(22.dp))
     ) {
@@ -1117,6 +1119,7 @@ internal fun OfficialAddThirdCardFace(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .clip(RoundedCornerShape(22.dp))
             .background(
                 Brush.linearGradient(
                     colors = listOf(

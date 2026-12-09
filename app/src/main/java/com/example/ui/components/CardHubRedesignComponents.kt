@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -134,6 +135,14 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private val LuxuryCardRevealEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+
+private fun smoothstepFraction(edge0: Float, edge1: Float, x: Float): Float {
+    if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
 
 private val HubSansFont = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal)
@@ -378,11 +387,13 @@ internal fun AnimatedHeroBalanceDisplay(
     modifier: Modifier = Modifier,
     balanceLabel: String? = null,
     secondaryStatusText: String? = null,
-    onSecondaryStatusClick: (() -> Unit)? = null
+    onSecondaryStatusClick: (() -> Unit)? = null,
+    revealFraction: Float = 0f
 ) {
     val font = hubDisplayFont(isArabic)
     val isStealth = LocalStealthMode.current
     val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
+    val revealSpotlight = revealFraction.coerceIn(0f, 1f)
 
     val animatedBalance by animateFloatAsState(
         targetValue = balance.toFloat(),
@@ -414,7 +425,16 @@ internal fun AnimatedHeroBalanceDisplay(
     val resolvedLabel = balanceLabel?.takeIf { it.isNotBlank() } ?: if (isArabic) "الرصيد" else "Balance"
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = 1f - 0.16f * revealSpotlight
+                if (!reduceMotion) {
+                    val s = 1f - 0.04f * revealSpotlight
+                    scaleX = s
+                    scaleY = s
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
@@ -679,21 +699,29 @@ internal fun StackedAuraHeroCardDeck(
     val isStealth = LocalStealthMode.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
 
     val clampedP = revealFraction.coerceIn(0f, 1f)
-    val overshootDp = ((revealFraction - 1f).coerceAtLeast(0f) * 14f).dp
-    val easedP = FastOutSlowInEasing.transform(clampedP)
+    val overshootRaw = (revealFraction - 1f).coerceAtLeast(0f)
+    val overshootDp = (overshootRaw * 16f).dp
+    val easedP = LuxuryCardRevealEasing.transform(clampedP)
     val currentCardHeight = lerp(106.dp, 222.dp, easedP) + overshootDp
     val pagerTopPadding = lerp(26.dp, 4.dp, easedP)
-    val backPeekAlpha = (1f - clampedP * 1.85f).coerceIn(0f, 1f)
-    val officialLayerAlpha = ((clampedP - 0.05f) / 0.50f).coerceIn(0f, 1f)
-    val auraLayerAlpha = (1f - clampedP * 1.65f).coerceIn(0f, 1f)
-    val sheenPulse = sin(clampedP * PI).toFloat().coerceIn(0f, 1f)
-    val hintAlpha = ((clampedP - 0.42f) / 0.45f).coerceIn(0f, 1f)
 
-    val latestRevealFraction by androidx.compose.runtime.rememberUpdatedState(revealFraction)
-    val latestOnDragDelta by androidx.compose.runtime.rememberUpdatedState(onDragDelta)
-    val latestOnDragSettle by androidx.compose.runtime.rememberUpdatedState(onDragSettle)
+    // Multi-stage choreographed reveal curves
+    val backPeekProgress = smoothstepFraction(0f, 0.48f, clampedP)
+    val backPeekAlpha = (1f - backPeekProgress).coerceIn(0f, 1f)
+    val auraSurfaceAlpha = (1f - smoothstepFraction(0.14f, 0.72f, clampedP)).coerceIn(0f, 1f)
+    val auraContentAlpha = (1f - smoothstepFraction(0f, 0.44f, clampedP)).coerceIn(0f, 1f)
+    val officialLayerAlpha = smoothstepFraction(0.08f, 0.56f, clampedP)
+    val outerAuraBorderAlpha = (1f - smoothstepFraction(0.32f, 0.84f, clampedP)).coerceIn(0f, 1f)
+    val liftWave = if (reduceMotion) 0f else sin(easedP * PI).toFloat().coerceIn(0f, 1f)
+    val sheenPulse = if (reduceMotion) 0f else sin(clampedP * PI).toFloat().coerceIn(0f, 1f)
+    val hintAlpha = smoothstepFraction(0.48f, 0.92f, clampedP)
+
+    val latestRevealFraction by rememberUpdatedState(revealFraction)
+    val latestOnDragDelta by rememberUpdatedState(onDragDelta)
+    val latestOnDragSettle by rememberUpdatedState(onDragSettle)
 
     Column(
         modifier = modifier
@@ -720,7 +748,7 @@ internal fun StackedAuraHeroCardDeck(
                         while (dragging) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == drag.id }
-                            if (change == null || !change.pressed) {
+                            if (change == null || !change.pressed || change.isConsumed) {
                                 dragging = false
                             } else {
                                 val dy = change.position.y - change.previousPosition.y
@@ -745,7 +773,7 @@ internal fun StackedAuraHeroCardDeck(
             contentAlignment = Alignment.TopCenter
         ) {
             if (backPeekAlpha > 0.01f) {
-                // Back Card Layer 2 (topmost translucent frosted peek)
+                // Back Card Layer 2 (topmost translucent frosted peek tucks smoothly behind focal card)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -753,7 +781,13 @@ internal fun StackedAuraHeroCardDeck(
                         .height(40.dp)
                         .graphicsLayer {
                             alpha = backPeekAlpha
-                            translationY = 12f * clampedP
+                            if (!reduceMotion) {
+                                val sX = 1f - 0.11f * backPeekProgress
+                                val sY = 1f - 0.06f * backPeekProgress
+                                scaleX = sX
+                                scaleY = sY
+                                translationY = 24f * backPeekProgress
+                            }
                         }
                         .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
                         .background(
@@ -776,7 +810,7 @@ internal fun StackedAuraHeroCardDeck(
                         )
                 )
 
-                // Middle Card Layer 1 (mid translucent frosted peek)
+                // Middle Card Layer 1 (mid translucent frosted peek recedes into depth)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -784,7 +818,13 @@ internal fun StackedAuraHeroCardDeck(
                         .height(42.dp)
                         .graphicsLayer {
                             alpha = backPeekAlpha
-                            translationY = 8f * clampedP
+                            if (!reduceMotion) {
+                                val sX = 1f - 0.08f * backPeekProgress
+                                val sY = 1f - 0.04f * backPeekProgress
+                                scaleX = sX
+                                scaleY = sY
+                                translationY = 16f * backPeekProgress
+                            }
                         }
                         .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                         .background(
@@ -821,41 +861,49 @@ internal fun StackedAuraHeroCardDeck(
                 val officialAccent = officialCardAccentForPage(page)
                 val cardShape = RoundedCornerShape(22.dp)
                 val blendedGlow = lerp(Color(0xFF471FE6), officialAccent, easedP)
-                val blendedBorderTop = lerp(Color.White.copy(alpha = 0.44f), officialAccent.copy(alpha = 0.72f), easedP)
-                val blendedBorderBottom = lerp(Color.White.copy(alpha = 0.14f), officialAccent.copy(alpha = 0.30f), easedP)
+                val blendedBorderTop = lerp(
+                    Color.White.copy(alpha = 0.46f),
+                    officialAccent.copy(alpha = 0.78f),
+                    easedP
+                ).let { it.copy(alpha = it.alpha * outerAuraBorderAlpha) }
+                val blendedBorderBottom = lerp(
+                    Color.White.copy(alpha = 0.16f),
+                    officialAccent.copy(alpha = 0.34f),
+                    easedP
+                ).let { it.copy(alpha = it.alpha * outerAuraBorderAlpha) }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(currentCardHeight)
                         .graphicsLayer {
-                            cameraDistance = 16f * density.density
-                            rotationX = -4.2f * sheenPulse
+                            cameraDistance = 18f * density.density
+                            if (!reduceMotion) {
+                                rotationX = -5.8f * liftWave
+                                val focusScale = 1f + 0.022f * liftWave + overshootRaw * 0.015f
+                                scaleX = focusScale
+                                scaleY = focusScale
+                            }
                         }
                         .shadow(
-                            elevation = lerp(16.dp, 24.dp, easedP),
+                            elevation = lerp(16.dp, 28.dp, easedP),
                             shape = cardShape,
-                            ambientColor = blendedGlow.copy(alpha = 0.38f),
-                            spotColor = blendedGlow.copy(alpha = 0.44f)
+                            ambientColor = blendedGlow.copy(alpha = 0.42f + 0.14f * easedP),
+                            spotColor = blendedGlow.copy(alpha = 0.48f + 0.16f * easedP)
                         )
                         .clip(cardShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFF6B4CF6).copy(alpha = 0.94f),
-                                    Color(0xFF8368FC).copy(alpha = 0.92f),
-                                    Color(0xFF9F88FF).copy(alpha = 0.90f)
-                                ),
-                                start = Offset(0f, 0f),
-                                end = Offset(900f, 260f)
-                            )
-                        )
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(blendedBorderTop, blendedBorderBottom)
-                            ),
-                            shape = cardShape
+                        .then(
+                            if (outerAuraBorderAlpha > 0.02f) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(blendedBorderTop, blendedBorderBottom)
+                                    ),
+                                    shape = cardShape
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
                         .testTag(model.testTag)
                         .combinedClickable(
@@ -868,6 +916,34 @@ internal fun StackedAuraHeroCardDeck(
                             }
                         )
                 ) {
+                    if (auraSurfaceAlpha < 0.99f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(Color(0xFF0A0D1A).copy(alpha = (1f - auraSurfaceAlpha).coerceIn(0f, 1f)))
+                        )
+                    }
+
+                    // Base Aura Violet frosted backdrop that dissolves seamlessly into the official card material
+                    if (auraSurfaceAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = auraSurfaceAlpha }
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color(0xFF6B4CF6).copy(alpha = 0.96f),
+                                            Color(0xFF8368FC).copy(alpha = 0.94f),
+                                            Color(0xFF9F88FF).copy(alpha = 0.92f)
+                                        ),
+                                        start = Offset(0f, 0f),
+                                        end = Offset(900f, 260f)
+                                    )
+                                )
+                        )
+                    }
+
                     // Layer 1: Full Official Card Face measured at 222.dp and revealed continuously
                     if (officialLayerAlpha > 0.01f) {
                         Box(
@@ -877,26 +953,34 @@ internal fun StackedAuraHeroCardDeck(
                                 .align(Alignment.TopCenter)
                                 .graphicsLayer {
                                     alpha = officialLayerAlpha
-                                    val s = 0.94f + 0.06f * easedP
-                                    scaleX = s
-                                    scaleY = s
-                                    translationY = -(1f - easedP) * 18f
+                                    if (!reduceMotion) {
+                                        val s = 0.94f + 0.06f * easedP
+                                        scaleX = s
+                                        scaleY = s
+                                        translationY = -(1f - easedP) * 22f
+                                    }
                                 }
                         ) {
                             officialContentForPage(page)
                         }
                     }
 
-                    // Layer 2: Compact Aura Card Strip (fades & lifts cleanly as official card emerges)
-                    if (auraLayerAlpha > 0.01f) {
+                    // Layer 2: Compact Aura Card Strip (fades & glides cleanly out before official text overlaps)
+                    if (auraContentAlpha > 0.01f) {
+                        val compactDismiss = smoothstepFraction(0f, 0.44f, clampedP)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(106.dp)
                                 .align(Alignment.TopCenter)
                                 .graphicsLayer {
-                                    alpha = auraLayerAlpha
-                                    translationY = -16f * clampedP
+                                    alpha = auraContentAlpha
+                                    if (!reduceMotion) {
+                                        val s = 1f - 0.045f * compactDismiss
+                                        scaleX = s
+                                        scaleY = s
+                                        translationY = -20f * compactDismiss
+                                    }
                                 }
                                 .padding(horizontal = 22.dp),
                             contentAlignment = Alignment.Center
@@ -986,37 +1070,55 @@ internal fun StackedAuraHeroCardDeck(
                                 }
                             }
 
-                            // Subtle bottom pull-down indicator handle
+                            // Subtle bottom pull-down indicator handle that widens slightly on engagement
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(bottom = 8.dp)
-                                    .width(34.dp)
+                                    .width(lerp(34.dp, 46.dp, smoothstepFraction(0f, 0.25f, clampedP)))
                                     .height(3.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.34f))
+                                    .background(Color.White.copy(alpha = 0.36f))
                             )
                         }
                     }
 
-                    // Layer 3: Subtle Diagonal Specular Morph Sheen during transition
+                    // Layer 3: Dual-Pass Luxury Metallic Specular Sheen & Top Hinge Rim Highlight
                     if (sheenPulse > 0.01f) {
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
                                 .graphicsLayer {
-                                    alpha = sheenPulse * 0.24f
-                                    translationX = (clampedP - 0.5f) * 320f
+                                    alpha = sheenPulse * 0.28f
+                                    translationX = (clampedP - 0.5f) * 380f
                                 }
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            Color.White.copy(alpha = 0.45f),
+                                            Color.White.copy(alpha = 0.50f),
+                                            officialAccent.copy(alpha = 0.22f),
                                             Color.Transparent
                                         ),
                                         start = Offset(0f, 0f),
-                                        end = Offset(420f, 420f)
+                                        end = Offset(440f, 440f)
+                                    )
+                                )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.4.dp)
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer { alpha = sheenPulse * 0.55f }
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.85f),
+                                            officialAccent.copy(alpha = 0.65f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
                         )
@@ -1030,10 +1132,18 @@ internal fun StackedAuraHeroCardDeck(
             Spacer(modifier = Modifier.height((8f * hintAlpha).dp))
             Row(
                 modifier = Modifier
-                    .graphicsLayer { alpha = hintAlpha }
+                    .graphicsLayer {
+                        alpha = hintAlpha
+                        if (!reduceMotion) {
+                            val s = 0.90f + 0.10f * hintAlpha
+                            scaleX = s
+                            scaleY = s
+                            translationY = (1f - hintAlpha) * 10f
+                        }
+                    }
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.26f), CircleShape)
                     .clickable(onClick = onFoldRequest)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
                     .testTag("cards_hub_fold_card_pill"),
