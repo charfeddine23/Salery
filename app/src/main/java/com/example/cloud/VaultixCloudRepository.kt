@@ -143,10 +143,10 @@ class VaultixCloudRepository(
         if (existingSnap.exists()) {
             val repairMeta = buildMap<String, Any> {
                 putAll(mutableFields)
-                if (!existingSnap.contains("userId")) {
+                if (existingSnap.getString("userId").isNullOrBlank()) {
                     put("userId", uid)
                 }
-                if (!existingSnap.contains("createdAt")) {
+                if (existingSnap.getTimestamp("createdAt") == null) {
                     put("createdAt", FieldValue.serverTimestamp())
                 }
             }
@@ -296,8 +296,8 @@ class VaultixCloudRepository(
                 if (existingSnap != null) {
                     val repairFields = buildMap<String, Any> {
                         putAll(mutableFields)
-                        if (!existingSnap.contains("userId")) put("userId", uid)
-                        if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                        if (existingSnap.getString("userId").isNullOrBlank()) put("userId", uid)
+                        if (existingSnap.getTimestamp("createdAt") == null) put("createdAt", FieldValue.serverTimestamp())
                     }
                     pendingOps.add(BatchOp.Update(txRef, repairFields))
                 } else {
@@ -371,8 +371,8 @@ class VaultixCloudRepository(
                         if (debt.paidDateMillis == null || debt.paidDateMillis < 0L) {
                             put("paidDateMillis", FieldValue.delete())
                         }
-                        if (!existingSnap.contains("userId")) put("userId", uid)
-                        if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                        if (existingSnap.getString("userId").isNullOrBlank()) put("userId", uid)
+                        if (existingSnap.getTimestamp("createdAt") == null) put("createdAt", FieldValue.serverTimestamp())
                     }
                     pendingOps.add(BatchOp.Update(debtRef, updateFields))
                 } else {
@@ -659,8 +659,8 @@ class VaultixCloudRepository(
             if (existingSnap != null) {
                 val repairFields = buildMap<String, Any> {
                     putAll(mutableFields)
-                    if (!existingSnap.contains("userId")) put("userId", uid)
-                    if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                    if (existingSnap.getString("userId").isNullOrBlank()) put("userId", uid)
+                    if (existingSnap.getTimestamp("createdAt") == null) put("createdAt", FieldValue.serverTimestamp())
                 }
                 pendingOps.add(BatchOp.Update(docRef, repairFields))
             } else {
@@ -737,35 +737,35 @@ class VaultixCloudRepository(
                 val secretsSnap = secretsDef.await()
 
                 val profile = if (profileSnap.exists()) {
-                    if (profileSnap.contains("userId") && profileSnap.contains("createdAt")) {
+                    if (!profileSnap.getString("userId").isNullOrBlank() && profileSnap.getTimestamp("createdAt") != null) {
                         knownValidDocPaths.add("${uid}:${userRef.path}")
                     }
                     profileSnap.toObject(CloudUserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 } else null
 
                 val settings = if (primarySnap.exists()) {
-                    if (primarySnap.contains("userId") && primarySnap.contains("createdAt")) {
+                    if (!primarySnap.getString("userId").isNullOrBlank() && primarySnap.getTimestamp("createdAt") != null) {
                         knownValidDocPaths.add("${uid}:${primarySnap.reference.path}")
                     }
                     primarySnap.toObject(CloudVaultSettings::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 } else null
 
                 val assets = if (assetsSnap.exists()) {
-                    if (assetsSnap.contains("userId") && assetsSnap.contains("createdAt")) {
+                    if (!assetsSnap.getString("userId").isNullOrBlank() && assetsSnap.getTimestamp("createdAt") != null) {
                         knownValidDocPaths.add("${uid}:${assetsSnap.reference.path}")
                     }
                     assetsSnap.toObject(CloudVaultAssets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 } else null
 
                 val smsSync = if (smsSyncSnap.exists()) {
-                    if (smsSyncSnap.contains("userId") && smsSyncSnap.contains("createdAt")) {
+                    if (!smsSyncSnap.getString("userId").isNullOrBlank() && smsSyncSnap.getTimestamp("createdAt") != null) {
                         knownValidDocPaths.add("${uid}:${smsSyncSnap.reference.path}")
                     }
                     smsSyncSnap.toObject(CloudVaultSmsSync::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
                 } else null
 
                 val secretsDoc = if (secretsSnap.exists()) {
-                    if (secretsSnap.contains("userId") && secretsSnap.contains("createdAt")) {
+                    if (!secretsSnap.getString("userId").isNullOrBlank() && secretsSnap.getTimestamp("createdAt") != null) {
                         knownValidDocPaths.add("${uid}:${secretsSnap.reference.path}")
                     }
                     secretsSnap.toObject(CloudVaultSecrets::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -845,14 +845,14 @@ class VaultixCloudRepository(
             val mutableFields = mapOf<String, Any>(
                 "format" to "VAULTIX_ENC_V1",
                 "envelopeJson" to envelopeJson,
-                "appVersion" to APP_VERSION.take(32),
+                "appVersion" to APP_VERSION.ifBlank { "1.0.0" }.take(32),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (existingSnap.exists()) {
                 val repairFields = buildMap<String, Any> {
                     putAll(mutableFields)
-                    if (!existingSnap.contains("userId")) put("userId", uid)
-                    if (!existingSnap.contains("createdAt")) put("createdAt", FieldValue.serverTimestamp())
+                    if (existingSnap.getString("userId").isNullOrBlank()) put("userId", uid)
+                    if (existingSnap.getTimestamp("createdAt") == null) put("createdAt", FieldValue.serverTimestamp())
                 }
                 docRef.update(repairFields).await()
             } else {

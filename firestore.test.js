@@ -211,69 +211,83 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
     })
   );
 
+  const fullPrimaryPayload = {
+    userId: ALICE_UID,
+    firstName: "أليس",
+    lastName: "بن علي",
+    localUsername: "alicedz",
+    localWilayaCode: "16",
+    localWilayaName: "الجزائر",
+    localCommuneName: "الجزائر الوسطى",
+    salaryAmount: 85000,
+    salaryPayday: 25,
+    salaryEmployer: "Enterprise",
+    salaryAutoCredit: true,
+    lastCreditedMonthYear: "2026-11",
+    biometricEnabled: true,
+    autoLockTimeoutSeconds: 60,
+    hasCompletedPermissionsOnboarding: true,
+    savingsWalletBalance: 10000,
+    savingsGoalAmount: 50000,
+    savingsHistoryJson: "[]",
+    includeAssetsInSavingsTotal: true,
+    goldAssetHoldingsJson: "[{\"id\":\"g1\",\"karat\":18,\"grams\":12.5}]",
+    binanceHoldingsJson: "[{\"id\":\"b1\",\"symbol\":\"USDT\",\"quantity\":100}]",
+    cardHubOrderJson: "[\"CLASSIC\",\"VISA\",\"THIRD\"]",
+    classicCardBankStyle: "EDAHABIA",
+    classicCardHolderName: "ALICE",
+    classicCardExpiry: "11/29",
+    visaCardProvider: "DEFAULT",
+    visaCardHolderName: "ALICE",
+    visaCardExpiry: "08/28",
+    visaCardBalance: 250.5,
+    thirdCardEnabled: false,
+    thirdCardProvider: "BINANCE",
+    thirdCardHolderName: "ALICE",
+    thirdCardExpiry: "08/28",
+    thirdCardBalance: 100.0,
+    language: "ar",
+    themeMode: "DARK",
+    designStyle: "LIQUID_GLASS",
+    stealthMode: false,
+    breathingGlowEnabled: true,
+    screenshotProtectionEnabled: false,
+    amoledBlackEnabled: true,
+    glassIntensity: "TRANSLUCENT",
+    cornerStyle: "PILL",
+    fontStylePreference: "MODERN",
+    tabularNumbersEnabled: true,
+    layoutDensity: "COMFORTABLE",
+    reduceMotionEnabled: false,
+    powerSavingModeEnabled: false,
+    hapticFeedbackEnabled: true,
+    stealthOnLaunch: false,
+    liquidGlassLabEnabled: true,
+    liquidGlassCornerRadiusDp: 28,
+    liquidGlassBlurRadiusDp: 24,
+    liquidGlassRefractionStrength: 18,
+    liquidGlassEdgeFalloff: 0.32,
+    liquidGlassLensZoom: 1.06,
+    liquidGlassRefractionCurve: 2.5,
+    liquidGlassChromaticDispersion: 0.12,
+    liquidGlassSpecularStrength: 1.0,
+    liquidGlassTintAlpha: 0.44,
+    liquidGlassAccentGlowAlpha: 0.28,
+    lastBackupTimestamp: 1700000123000,
+    createdAt: created,
+    updatedAt: created,
+  };
+
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").set({
-      userId: ALICE_UID,
-      firstName: "Alice",
-      lastName: "Benali",
-      localUsername: "alicedz",
-      salaryAmount: 85000,
-      salaryPayday: 25,
-      salaryEmployer: "Enterprise",
-      salaryAutoCredit: true,
-      lastCreditedMonthYear: "2026-11",
-      biometricEnabled: true,
-      autoLockTimeoutSeconds: 60,
-      hasCompletedPermissionsOnboarding: true,
-      savingsWalletBalance: 10000,
-      savingsGoalAmount: 50000,
-      savingsHistoryJson: "[]",
-      includeAssetsInSavingsTotal: true,
-      goldAssetHoldingsJson: "[{\"id\":\"g1\",\"karat\":18,\"grams\":12.5}]",
-      binanceHoldingsJson: "[{\"id\":\"b1\",\"symbol\":\"USDT\",\"quantity\":100}]",
-      cardHubOrderJson: "[\"CLASSIC\",\"VISA\"]",
-      classicCardBankStyle: "EDAHABIA",
-      classicCardHolderName: "ALICE",
-      classicCardExpiry: "11/29",
-      visaCardProvider: "DEFAULT",
-      visaCardHolderName: "ALICE",
-      visaCardExpiry: "08/28",
-      visaCardBalance: 250.5,
-      thirdCardEnabled: false,
-      thirdCardProvider: "BINANCE",
-      thirdCardHolderName: "ALICE",
-      thirdCardExpiry: "08/28",
-      thirdCardBalance: 100.0,
-      language: "ar",
-      themeMode: "DARK",
-      designStyle: "LIQUID_GLASS",
-      stealthMode: false,
-      breathingGlowEnabled: true,
-      screenshotProtectionEnabled: false,
-      amoledBlackEnabled: true,
-      glassIntensity: "TRANSLUCENT",
-      cornerStyle: "PILL",
-      fontStylePreference: "MODERN",
-      tabularNumbersEnabled: true,
-      layoutDensity: "COMFORTABLE",
-      reduceMotionEnabled: false,
-      powerSavingModeEnabled: false,
-      hapticFeedbackEnabled: true,
-      stealthOnLaunch: false,
-      liquidGlassLabEnabled: true,
-      liquidGlassCornerRadiusDp: 28,
-      liquidGlassBlurRadiusDp: 24,
-      liquidGlassRefractionStrength: 18,
-      liquidGlassEdgeFalloff: 0.32,
-      liquidGlassLensZoom: 1.06,
-      liquidGlassRefractionCurve: 2.5,
-      liquidGlassChromaticDispersion: 0.12,
-      liquidGlassSpecularStrength: 1.0,
-      liquidGlassTintAlpha: 0.44,
-      liquidGlassAccentGlowAlpha: 0.28,
-      lastBackupTimestamp: 1700000123000,
-      createdAt: created,
-      updatedAt: created,
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").set(fullPrimaryPayload)
+  );
+
+  // Full 64-field update matching VaultixCloudRepository.pushPrimarySettings succeeds well within rule expression limits
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      ...fullPrimaryPayload,
+      salaryAmount: 92000,
+      updatedAt: new Date(Date.now() - 1500),
     })
   );
 
@@ -312,8 +326,38 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
   );
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      liquidGlassCornerRadiusDp: "bad",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       visaCardBalance: -5,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Legacy vault_settings/primary doc with null userId/createdAt is repaired safely on update, while tampering existing createdAt fails
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminDb = ctx.firestore();
+    await adminDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").set({
+      ...fullPrimaryPayload,
+      userId: null,
+      createdAt: null,
+    });
+  });
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      ...fullPrimaryPayload,
+      userId: ALICE_UID,
+      createdAt: new Date(Date.now() - 800),
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      createdAt: new Date(Date.now() - 400),
+      updatedAt: new Date(Date.now() - 400),
     })
   );
 
@@ -355,10 +399,11 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
     })
   );
 
-  // Legacy doc missing userId/createdAt repaired safely via securityRulesDisabled seed + update
+  // Legacy doc missing/null userId/createdAt repaired safely via securityRulesDisabled seed + update
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const adminDb = ctx.firestore();
     await adminDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("assets").set({
+      userId: "",
       goldAssetHoldingsJson: "[]",
       binanceHoldingsJson: "[]",
       binancePricesJson: "[]",
@@ -369,6 +414,7 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       squarePinnedIdsJson: "[]",
       squareSyncIntervalMinutes: 60,
       squareEnabledSourceIdsJson: "",
+      createdAt: null,
       updatedAt: created,
     });
   });
