@@ -129,10 +129,12 @@ service cloud.firestore {
              optStr(data.visaCardProvider, 40) &&
              optStr(data.visaCardHolderName, 80) &&
              optStr(data.visaCardExpiry, 16) &&
+             data.get('visaCardBalance', 0) is number && data.get('visaCardBalance', 0) >= 0 &&
              data.thirdCardEnabled is bool &&
              optStr(data.thirdCardProvider, 40) &&
              optStr(data.thirdCardHolderName, 80) &&
              optStr(data.thirdCardExpiry, 16) &&
+             data.get('thirdCardBalance', 0) is number && data.get('thirdCardBalance', 0) >= 0 &&
              optStr(data.get('firstName', ''), 80) &&
              optStr(data.get('lastName', ''), 80) &&
              optStr(data.get('localUsername', ''), 80) &&
@@ -357,8 +359,8 @@ service cloud.firestore {
                            'savingsWalletBalance', 'savingsGoalAmount', 'savingsHistoryJson',
                            'includeAssetsInSavingsTotal', 'goldAssetHoldingsJson', 'binanceHoldingsJson',
                            'cardHubOrderJson', 'classicCardBankStyle', 'classicCardHolderName',
-                           'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry',
-                           'thirdCardEnabled', 'thirdCardProvider', 'thirdCardHolderName', 'thirdCardExpiry',
+                           'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry', 'visaCardBalance',
+                           'thirdCardEnabled', 'thirdCardProvider', 'thirdCardHolderName', 'thirdCardExpiry', 'thirdCardBalance',
                            'firstName', 'lastName',
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',
@@ -385,8 +387,8 @@ service cloud.firestore {
                            'savingsWalletBalance', 'savingsGoalAmount', 'savingsHistoryJson',
                            'includeAssetsInSavingsTotal', 'goldAssetHoldingsJson', 'binanceHoldingsJson',
                            'cardHubOrderJson', 'classicCardBankStyle', 'classicCardHolderName',
-                           'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry',
-                           'thirdCardEnabled', 'thirdCardProvider', 'thirdCardHolderName', 'thirdCardExpiry',
+                           'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry', 'visaCardBalance',
+                           'thirdCardEnabled', 'thirdCardProvider', 'thirdCardHolderName', 'thirdCardExpiry', 'thirdCardBalance',
                            'firstName', 'lastName',
                            'localUsername', 'localWilayaCode', 'localWilayaName', 'localCommuneName',
                            'language', 'themeMode', 'designStyle', 'stealthMode',

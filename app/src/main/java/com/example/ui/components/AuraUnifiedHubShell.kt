@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -57,7 +56,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,8 +67,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -102,10 +98,7 @@ import androidx.compose.ui.zIndex
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalPowerSavingMode
 import com.example.ui.theme.LocalReduceMotionEnabled
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 internal data class AuraHubTopAction(
@@ -134,29 +127,7 @@ internal fun AuraUnifiedHubTopBar(
 ) {
     val font = hubDisplayFont(isArabic)
     val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
-    val cleanUrl = avatarUrl?.trim().orEmpty()
-    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, cleanUrl) {
-        value = if (cleanUrl.isBlank()) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val client = okhttp3.OkHttpClient.Builder()
-                        .connectTimeout(5, TimeUnit.SECONDS)
-                        .readTimeout(7, TimeUnit.SECONDS)
-                        .build()
-                    val req = okhttp3.Request.Builder().url(cleanUrl).header("Accept", "image/*").build()
-                    client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            resp.body?.bytes()?.takeIf { it.isNotEmpty() }?.let {
-                                BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
-                            }
-                        } else null
-                    }
-                }.getOrNull()
-            }
-        }
-    }
+    val avatarBitmap = rememberCachedAvatarBitmap(avatarUrl)
 
     Row(
         modifier = modifier
@@ -185,7 +156,7 @@ internal fun AuraUnifiedHubTopBar(
         ) {
             if (avatarBitmap != null) {
                 Image(
-                    bitmap = avatarBitmap!!,
+                    bitmap = avatarBitmap,
                     contentDescription = if (isArabic) "القائمة والحساب" else "Account and menu",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -898,7 +869,7 @@ internal fun AuraUnifiedHubScaffold(
         LaunchedEffect(localBackdrop, backdropInvalidationKey) {
             if (localBackdrop != null) {
                 snapshotFlow {
-                    arrayOf(collapseAnim.value, backdropInvalidationKey)
+                    listOf(collapseAnim.value, backdropInvalidationKey)
                 }.collect {
                     localBackdrop.invalidateBackdrop()
                 }

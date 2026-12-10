@@ -101,6 +101,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -623,9 +625,10 @@ private fun AuthenticatedVaultContent(
     }
 
     // Active route (hubRoutes = 4-page bottom banner outside cards; cardInnerRoutes = inside Classic Blue card)
-    var currentRoute by remember { mutableStateOf("cards") }
-    var highlightedDebtId by remember { mutableStateOf<Long?>(null) }
-    var routeBeforeSettings by remember { mutableStateOf("cards") }
+    var currentRoute by rememberSaveable { mutableStateOf("cards") }
+    var highlightedDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var routeBeforeSettings by rememberSaveable { mutableStateOf("cards") }
+    var activeVisaDetailsIsThirdCard by rememberSaveable { mutableStateOf(false) }
     var editingGoldHoldingForRoute by remember { mutableStateOf<com.example.market.GoldAssetHolding?>(null) }
 
     LaunchedEffect(launchIntent) {
@@ -1052,6 +1055,16 @@ private fun AuthenticatedVaultContent(
                                             ) {
                                             val hubTabOrder = remember { listOf("cards", "keys", "ccps", "square") }
                                             val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
+                                            val hubSaveableStateHolder = rememberSaveableStateHolder()
+                                            val googlePhotoUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl
+                                            val resolvedHubAvatar = remember(userSettings.profileAvatarPath, googlePhotoUrl) {
+                                                val localPath = userSettings.profileAvatarPath.trim()
+                                                if (localPath.isNotBlank() && java.io.File(localPath).exists()) {
+                                                    localPath
+                                                } else {
+                                                    googlePhotoUrl
+                                                }
+                                            }
                             AnimatedContent(
                                 targetState = currentRoute,
                                 transitionSpec = {
@@ -1089,12 +1102,22 @@ private fun AuthenticatedVaultContent(
                                 },
                                 label = "vault_route_transition"
                             ) { activeRoute ->
+                                val wrapHubIfNeeded: @Composable (@Composable () -> Unit) -> Unit = { content ->
+                                    if (activeRoute in hubRoutes) {
+                                        hubSaveableStateHolder.SaveableStateProvider(activeRoute) {
+                                            content()
+                                        }
+                                    } else {
+                                        content()
+                                    }
+                                }
+                                wrapHubIfNeeded {
                                 when (activeRoute) {
                                 "cards" -> CardsHubScreen(
                                     summary = summary,
                                     userSettings = userSettings,
                                     transactions = transactions,
-                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userAvatarUrl = resolvedHubAvatar,
                                     userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
                                         ?: userSettings.localUsername.ifBlank {
                                             listOf(userSettings.firstName, userSettings.lastName)
@@ -1107,7 +1130,10 @@ private fun AuthenticatedVaultContent(
                                     binancePortfolioTotalUsd = binancePortfolioTotalUsd,
                                     binanceHoldingsCount = binanceHoldings.size,
                                     onOpenDashboard = { currentRoute = "dashboard_details" },
-                                    onOpenVisaDetails = { currentRoute = "visa_coming_soon" },
+                                    onOpenVisaDetails = { isThirdCard ->
+                                        activeVisaDetailsIsThirdCard = isThirdCard
+                                        currentRoute = "visa_coming_soon"
+                                    },
                                     onOpenBinanceWallet = { currentRoute = "binance_wallet" },
                                     onUpdateClassicCard = { name, number, expiry, cvc, bankStyle ->
                                         viewModel.updateClassicCardDetails(name, number, expiry, cvc, bankStyle)
@@ -1178,7 +1204,7 @@ private fun AuthenticatedVaultContent(
                                     onDeleteKey = { id ->
                                         viewModel.deleteVaultKey(id)
                                     },
-                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userAvatarUrl = resolvedHubAvatar,
                                     userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
                                         ?: userSettings.localUsername.ifBlank {
                                             listOf(userSettings.firstName, userSettings.lastName)
@@ -1232,7 +1258,7 @@ private fun AuthenticatedVaultContent(
                                     onDeleteCcpAccount = { id ->
                                         viewModel.deleteCcpAccount(id)
                                     },
-                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userAvatarUrl = resolvedHubAvatar,
                                     userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
                                         ?: userSettings.localUsername.ifBlank {
                                             listOf(userSettings.firstName, userSettings.lastName)
@@ -1283,7 +1309,7 @@ private fun AuthenticatedVaultContent(
                                     onTogglePin = { tickerId ->
                                         viewModel.toggleSquarePinnedId(tickerId)
                                     },
-                                    userAvatarUrl = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.photoUrl,
+                                    userAvatarUrl = resolvedHubAvatar,
                                     userDisplayName = (googleAuthState as? com.example.cloud.GoogleAuthUiState.SignedIn)?.displayName
                                         ?: userSettings.localUsername.ifBlank {
                                             listOf(userSettings.firstName, userSettings.lastName)
@@ -1604,11 +1630,25 @@ private fun AuthenticatedVaultContent(
                                     }
                                 )
                                 "visa_coming_soon" -> VisaComingSoonScreen(
-                                    provider = userSettings.visaCardProvider,
-                                    holderName = userSettings.visaCardHolderName.ifBlank {
-                                        userSettings.localUsername.ifBlank { "CARDHOLDER" }
+                                    provider = if (activeVisaDetailsIsThirdCard) {
+                                        userSettings.thirdCardProvider
+                                    } else {
+                                        userSettings.visaCardProvider
                                     },
-                                    cardNumber = userSettings.visaCardNumber,
+                                    holderName = if (activeVisaDetailsIsThirdCard) {
+                                        userSettings.thirdCardHolderName.ifBlank {
+                                            userSettings.localUsername.ifBlank { "CARDHOLDER" }
+                                        }
+                                    } else {
+                                        userSettings.visaCardHolderName.ifBlank {
+                                            userSettings.localUsername.ifBlank { "CARDHOLDER" }
+                                        }
+                                    },
+                                    cardNumber = if (activeVisaDetailsIsThirdCard) {
+                                        userSettings.thirdCardNumber
+                                    } else {
+                                        userSettings.visaCardNumber
+                                    },
                                     onBackClick = { currentRoute = "cards" }
                                 )
                                 "binance_wallet" -> BinanceWalletScreen(
@@ -1759,6 +1799,8 @@ private fun AuthenticatedVaultContent(
                                         viewModel.upsertGoldHolding(karat, grams, label, existingId)
                                     }
                                 )
+                                }
+                                }
                             }
                         }
                     }
@@ -1798,7 +1840,6 @@ private fun AuthenticatedVaultContent(
             }
         }
     }
-}
 }
 }
 

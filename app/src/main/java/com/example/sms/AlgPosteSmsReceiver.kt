@@ -21,7 +21,21 @@ import com.example.ui.i18n.formatDzdAmount
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+
+object AlgPosteSmsLiveEvents {
+    private val _incomingCloudSmsUid = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val incomingCloudSmsUid: SharedFlow<String> = _incomingCloudSmsUid.asSharedFlow()
+
+    fun notifyCloudSmsArrived(uid: String) {
+        if (uid.isNotBlank()) {
+            _incomingCloudSmsUid.tryEmit(uid)
+        }
+    }
+}
 
 class AlgPosteSmsReceiver : BroadcastReceiver() {
 
@@ -50,7 +64,78 @@ class AlgPosteSmsReceiver : BroadcastReceiver() {
 
         val appContext = context.applicationContext
         val realm = com.example.data.SessionMetaStore.getSessionRealm(appContext)
-        if (realm == com.example.data.SessionMetaStore.REALM_NONE || realm == com.example.data.SessionMetaStore.REALM_CLOUD) {
+        if (realm == com.example.data.SessionMetaStore.REALM_NONE || realm.isBlank()) {
+            return
+        }
+        if (realm == com.example.data.SessionMetaStore.REALM_CLOUD) {
+            val cloudUid = com.example.data.SessionMetaStore.getLastCloudUid(appContext).trim()
+            if (cloudUid.isEmpty()) return
+            val matchedCloudMessages = groupedBySender.mapNotNull { (sender, bodyBuilder) ->
+                val rawText = bodyBuilder.toString()
+                if (AlgPosteSmsAnalyzer.isAlgPosteMessage(sender, rawText)) {
+                    com.example.cloud.CloudPendingSyncCache.CloudQueuedSmsItem(
+                        sender = sender,
+                        body = rawText,
+                        timestampMillis = latestTimestamp
+                    )
+                } else {
+                    null
+                }
+            }
+            if (matchedCloudMessages.isEmpty()) return
+
+            val pendingResult = goAsync()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    val pendingSettings = com.example.cloud.CloudPendingSyncCache.loadPending(appContext, cloudUid)
+                    val smsConfig = com.example.cloud.CloudPendingSyncCache.loadCloudSmsConfig(appContext, cloudUid)
+                    val syncEnabled = pendingSettings?.baridiMobSmsSyncEnabled
+                        ?: smsConfig?.baridiMobSmsSyncEnabled
+                        ?: false
+                    val baselineMillis = pendingSettings?.smsSyncBaselineTimestampMillis
+                        ?: smsConfig?.smsSyncBaselineTimestampMillis
+                        ?: 0L
+                    val isAr = (pendingSettings?.language
+                        ?: smsConfig?.language
+                        ?: PreferencesManager.readLanguageFast(appContext)) == "ar"
+
+                    com.example.cloud.CloudPendingSyncCache.appendCloudQueuedSms(
+                        context = appContext,
+                        uid = cloudUid,
+                        newItems = matchedCloudMessages
+                    )
+                    AlgPosteSmsLiveEvents.notifyCloudSmsArrived(cloudUid)
+
+                    if (syncEnabled) {
+                        val processedKeys = pendingSettings?.processedSmsKeysJson
+                            ?.let { AlgPosteSmsCodec.parseProcessedKeys(it) }
+                            ?: emptySet()
+                        val allowForTimestamp = baselineMillis <= 0L || latestTimestamp > baselineMillis
+                        if (allowForTimestamp) {
+                            val firstSuggestion = matchedCloudMessages.firstNotNullOfOrNull { item ->
+                                AlgPosteSmsAnalyzer.parseSms(
+                                    sender = item.sender,
+                                    body = item.body,
+                                    timestampMillis = item.timestampMillis,
+                                    allowAnySenderForManualTest = false
+                                )?.takeIf { it.id !in processedKeys }
+                            }
+                            if (firstSuggestion != null) {
+                                postSuggestionNotification(
+                                    context = appContext,
+                                    suggestion = firstSuggestion,
+                                    caughtTax = null,
+                                    wasTaxAutoLogged = false,
+                                    isArabic = isAr
+                                )
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    pendingResult.finish()
+                }
+            }
             return
         }
         val prefsManager = PreferencesManager(appContext)

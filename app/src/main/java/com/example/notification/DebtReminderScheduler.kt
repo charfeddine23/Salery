@@ -140,4 +140,92 @@ object DebtReminderScheduler {
             }
         }
     }
+
+    private const val CLOUD_REMINDER_PREFS = "vaultix_cloud_debt_reminders_v1"
+    private const val CLOUD_REMINDER_KEY_PREFIX = "debt_reminders_"
+
+    private data class CloudReminderRecord(
+        val id: Long,
+        val typeName: String,
+        val personName: String,
+        val remainingAmount: Double,
+        val dueDateMillis: Long,
+        val isRecurringMonthlyInstallment: Boolean,
+        val installmentDayOfMonth: Int,
+        val isPaid: Boolean
+    )
+
+    private val moshi by lazy {
+        com.squareup.moshi.Moshi.Builder()
+            .addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+            .build()
+    }
+
+    private val reminderListAdapter by lazy {
+        val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, CloudReminderRecord::class.java)
+        moshi.adapter<List<CloudReminderRecord>>(listType)
+    }
+
+    fun saveCloudReminderSnapshot(context: Context, uid: String, debts: List<DebtEntity>) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        runCatching {
+            val records = debts.map { d ->
+                CloudReminderRecord(
+                    id = d.id,
+                    typeName = d.type.name,
+                    personName = d.personName,
+                    remainingAmount = d.remainingAmount,
+                    dueDateMillis = d.dueDateMillis,
+                    isRecurringMonthlyInstallment = d.isRecurringMonthlyInstallment,
+                    installmentDayOfMonth = d.installmentDayOfMonth,
+                    isPaid = d.isPaid
+                )
+            }
+            val json = reminderListAdapter.toJson(records)
+            val encrypted = com.example.security.VaultCryptoManager.encryptCloudVaultSecrets(json, cleanUid)
+            context.applicationContext
+                .getSharedPreferences(CLOUD_REMINDER_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString("$CLOUD_REMINDER_KEY_PREFIX$cleanUid", encrypted)
+                .apply()
+        }
+    }
+
+    fun loadCloudReminderSnapshot(context: Context, uid: String): List<DebtEntity> {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return emptyList()
+        val prefs = context.applicationContext.getSharedPreferences(CLOUD_REMINDER_PREFS, Context.MODE_PRIVATE)
+        val envelope = prefs.getString("$CLOUD_REMINDER_KEY_PREFIX$cleanUid", null)
+            ?.takeIf { it.isNotBlank() && com.example.security.VaultCryptoManager.isCloudSecretsEnvelope(it) }
+            ?: return emptyList()
+        val json = com.example.security.VaultCryptoManager.decryptCloudVaultSecrets(envelope, cleanUid)
+            ?: return emptyList()
+        val records = runCatching { reminderListAdapter.fromJson(json) }.getOrNull().orEmpty()
+        return records.mapNotNull { rec ->
+            val type = runCatching { DebtType.valueOf(rec.typeName) }.getOrNull() ?: return@mapNotNull null
+            DebtEntity(
+                id = rec.id,
+                type = type,
+                personName = rec.personName,
+                amount = rec.remainingAmount,
+                remainingAmount = rec.remainingAmount,
+                note = "",
+                dueDateMillis = rec.dueDateMillis,
+                isRecurringMonthlyInstallment = rec.isRecurringMonthlyInstallment,
+                installmentDayOfMonth = rec.installmentDayOfMonth,
+                isPaid = rec.isPaid
+            )
+        }
+    }
+
+    fun clearCloudReminderSnapshot(context: Context, uid: String) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        context.applicationContext
+            .getSharedPreferences(CLOUD_REMINDER_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove("$CLOUD_REMINDER_KEY_PREFIX$cleanUid")
+            .apply()
+    }
 }

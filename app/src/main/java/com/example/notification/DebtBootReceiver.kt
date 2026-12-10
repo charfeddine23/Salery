@@ -35,10 +35,21 @@ class DebtBootReceiver : BroadcastReceiver() {
                         AppUpdateManager.cleanupObsoleteUpdates(context)
                     }
                     val realm = com.example.data.SessionMetaStore.getSessionRealm(context)
-                    if (realm == com.example.data.SessionMetaStore.REALM_GUEST || realm.isBlank()) {
-                        val db = AppDatabase.getDatabase(context)
-                        val allDebts = db.appDao().getAllDebtsList()
-                        DebtReminderScheduler.rescheduleAllReminders(context, allDebts)
+                    when {
+                        realm == com.example.data.SessionMetaStore.REALM_GUEST || realm.isBlank() -> {
+                            val db = AppDatabase.getDatabase(context)
+                            val allDebts = db.appDao().getAllDebtsList()
+                            DebtReminderScheduler.rescheduleAllReminders(context, allDebts)
+                        }
+                        realm == com.example.data.SessionMetaStore.REALM_CLOUD -> {
+                            val cloudUid = com.example.data.SessionMetaStore.getLastCloudUid(context).trim()
+                            if (cloudUid.isNotEmpty()) {
+                                val cachedDebts = DebtReminderScheduler.loadCloudReminderSnapshot(context, cloudUid)
+                                if (cachedDebts.isNotEmpty()) {
+                                    DebtReminderScheduler.rescheduleAllReminders(context, cachedDebts)
+                                }
+                            }
+                        }
                     }
                 } catch (t: Throwable) {
                     Log.e(TAG, "Error handling boot/package-replace broadcast", t)

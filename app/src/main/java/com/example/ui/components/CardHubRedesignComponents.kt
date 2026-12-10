@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -52,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -59,11 +59,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.NorthEast
 import androidx.compose.material.icons.filled.SouthWest
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -75,7 +75,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,8 +85,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -233,32 +230,11 @@ internal fun CardHubHeroTopBar(
     onAvatarClick: () -> Unit,
     onCardsManageClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onUpdateClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val font = hubDisplayFont(isArabic)
-    val cleanUrl = avatarUrl?.trim().orEmpty()
-    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, cleanUrl) {
-        value = if (cleanUrl.isBlank()) {
-            null
-        } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val client = okhttp3.OkHttpClient.Builder()
-                        .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-                        .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
-                        .build()
-                    val req = okhttp3.Request.Builder().url(cleanUrl).header("Accept", "image/*").build()
-                    client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            resp.body?.bytes()?.takeIf { it.isNotEmpty() }?.let {
-                                BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap()
-                            }
-                        } else null
-                    }
-                }.getOrNull()
-            }
-        }
-    }
+    val avatarBitmap = rememberCachedAvatarBitmap(avatarUrl)
 
     Row(
         modifier = modifier
@@ -286,7 +262,7 @@ internal fun CardHubHeroTopBar(
         ) {
             if (avatarBitmap != null) {
                 Image(
-                    bitmap = avatarBitmap!!,
+                    bitmap = avatarBitmap,
                     contentDescription = if (isArabic) "القائمة والحساب" else "Account and menu",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -303,11 +279,45 @@ internal fun CardHubHeroTopBar(
             }
         }
 
-        // Right: Dark translucent Wallet + Bell circular utility buttons matching reference screenshot
+        // Right: Dark translucent utility buttons (Wallet, optional Update, Bell)
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (hasUpdateAvailable) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f), CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(bounded = false, radius = 22.dp, color = Color.White),
+                            onClick = onUpdateClick
+                        )
+                        .testTag("cards_hub_update_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SystemUpdate,
+                        contentDescription = if (isArabic) "تحديث التطبيق متاح" else "App update available",
+                        tint = Color.White.copy(alpha = 0.94f),
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 8.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF22C55E))
+                            .border(1.dp, Color(0xFF0A081E), CircleShape)
+                    )
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .size(42.dp)
@@ -360,7 +370,7 @@ internal fun CardHubHeroTopBar(
                     tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp)
                 )
-                if (pendingAlertsCount > 0 || hasUpdateAvailable) {
+                if (pendingAlertsCount > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -1599,7 +1609,7 @@ internal fun EmptyHubTransactionsCard(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.ReceiptLong,
+                imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
                 contentDescription = null,
                 tint = palette.linkViolet,
                 modifier = Modifier.size(24.dp)

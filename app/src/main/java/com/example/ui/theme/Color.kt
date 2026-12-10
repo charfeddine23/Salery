@@ -29,7 +29,6 @@ val AuraHeroMid = Color(0xFF270B9A)
 val AuraHeroBottom = Color(0xFF180566)
 val AuraVioletButtonStart = Color(0xFF5D34FF)
 val AuraVioletButtonEnd = Color(0xFF3410BE)
-val AuraIndigoSurfaceDark = Color(0xFF13162A)
 val AuraIndigoInputLight = Color(0xFFF4F5F8)
 val AuraIndigoInputDark = Color(0xFF1B1F34)
 

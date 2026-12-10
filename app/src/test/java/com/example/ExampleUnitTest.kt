@@ -370,10 +370,11 @@ class ExampleUnitTest {
   @Test
   fun themeEngineCatalog_containsClassicAndAll30NewThemes_andResolvesDarkAndLight() {
     val themes = com.example.ui.theme.ThemeEngineCatalog.allThemes
-    assertEquals(32, themes.size)
-    assertEquals(32, themes.map { it.id }.toSet().size)
+    assertEquals(33, themes.size)
+    assertEquals(33, themes.map { it.id }.toSet().size)
 
     val expectedNames = listOf(
+      "Aura Royal Indigo",
       "Liquid Glass",
       "Neumorphism",
       "Dark Luxury",
@@ -424,7 +425,7 @@ class ExampleUnitTest {
     }
 
     val fallback = com.example.ui.theme.ThemeEngineCatalog.findById("UNKNOWN_THEME_ID")
-    assertEquals("LIQUID_GLASS", fallback.id)
+    assertEquals("AURA_FINTECH", fallback.id)
     assertTrue(com.example.ui.theme.ThemeEngineCatalog.resolveColors("NEUMORPHISM", isDark = true).isNeumorphic)
   }
 

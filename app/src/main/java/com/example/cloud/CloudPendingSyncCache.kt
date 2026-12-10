@@ -9,6 +9,7 @@ import com.example.data.UserSettings
 import com.example.data.VaultKeyEntry
 import com.example.security.VaultCryptoManager
 import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 /**
@@ -33,6 +34,30 @@ object CloudPendingSyncCache {
     private val settingsAdapter by lazy {
         moshi.adapter(UserSettings::class.java)
     }
+
+    data class CloudSmsConfigSnapshot(
+        val baridiMobSmsSyncEnabled: Boolean = false,
+        val smsSyncBaselineTimestampMillis: Long = 0L,
+        val language: String = "en"
+    )
+
+    data class CloudQueuedSmsItem(
+        val sender: String,
+        val body: String,
+        val timestampMillis: Long
+    )
+
+    private val smsConfigAdapter by lazy {
+        moshi.adapter(CloudSmsConfigSnapshot::class.java)
+    }
+
+    private val smsQueueAdapter by lazy {
+        val listType = Types.newParameterizedType(List::class.java, CloudQueuedSmsItem::class.java)
+        moshi.adapter<List<CloudQueuedSmsItem>>(listType)
+    }
+
+    private const val SMS_CFG_PREFIX = "cloud_sms_cfg_"
+    private const val SMS_QUEUE_PREFIX = "cloud_sms_queue_"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -91,6 +116,85 @@ object CloudPendingSyncCache {
         prefs(context).edit()
             .remove("$KEY_PREFIX$cleanUid")
             .remove("$APPEARANCE_DIRTY_PREFIX$cleanUid")
+            .apply()
+    }
+
+    fun saveCloudSmsConfig(
+        context: Context,
+        uid: String,
+        baridiMobSmsSyncEnabled: Boolean,
+        smsSyncBaselineTimestampMillis: Long,
+        language: String
+    ) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        runCatching {
+            val json = smsConfigAdapter.toJson(
+                CloudSmsConfigSnapshot(
+                    baridiMobSmsSyncEnabled = baridiMobSmsSyncEnabled,
+                    smsSyncBaselineTimestampMillis = smsSyncBaselineTimestampMillis,
+                    language = language
+                )
+            )
+            val encrypted = VaultCryptoManager.encryptCloudVaultSecrets(json, cleanUid)
+            prefs(context).edit().putString("$SMS_CFG_PREFIX$cleanUid", encrypted).apply()
+        }
+    }
+
+    fun loadCloudSmsConfig(context: Context, uid: String): CloudSmsConfigSnapshot? {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return null
+        val envelope = prefs(context).getString("$SMS_CFG_PREFIX$cleanUid", null)
+            ?.takeIf { it.isNotBlank() && VaultCryptoManager.isCloudSecretsEnvelope(it) }
+            ?: return null
+        val plainJson = VaultCryptoManager.decryptCloudVaultSecrets(envelope, cleanUid) ?: return null
+        return runCatching { smsConfigAdapter.fromJson(plainJson) }.getOrNull()
+    }
+
+    @Synchronized
+    fun appendCloudQueuedSms(
+        context: Context,
+        uid: String,
+        newItems: List<CloudQueuedSmsItem>
+    ) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty() || newItems.isEmpty()) return
+        runCatching {
+            val existing = loadCloudQueuedSmsLocked(context, cleanUid)
+            val merged = (existing + newItems)
+                .distinctBy { "${it.sender.trim()}|${it.timestampMillis}|${it.body.trim()}" }
+                .takeLast(80)
+            val json = smsQueueAdapter.toJson(merged)
+            val encrypted = VaultCryptoManager.encryptCloudVaultSecrets(json, cleanUid)
+            prefs(context).edit().putString("$SMS_QUEUE_PREFIX$cleanUid", encrypted).commit()
+        }
+    }
+
+    @Synchronized
+    fun drainCloudQueuedSms(context: Context, uid: String): List<CloudQueuedSmsItem> {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return emptyList()
+        val items = loadCloudQueuedSmsLocked(context, cleanUid)
+        if (items.isNotEmpty()) {
+            prefs(context).edit().remove("$SMS_QUEUE_PREFIX$cleanUid").commit()
+        }
+        return items
+    }
+
+    private fun loadCloudQueuedSmsLocked(context: Context, cleanUid: String): List<CloudQueuedSmsItem> {
+        val envelope = prefs(context).getString("$SMS_QUEUE_PREFIX$cleanUid", null)
+            ?.takeIf { it.isNotBlank() && VaultCryptoManager.isCloudSecretsEnvelope(it) }
+            ?: return emptyList()
+        val plainJson = VaultCryptoManager.decryptCloudVaultSecrets(envelope, cleanUid) ?: return emptyList()
+        return runCatching { smsQueueAdapter.fromJson(plainJson) }.getOrNull().orEmpty()
+    }
+
+    fun clearCloudSmsStorage(context: Context, uid: String) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return
+        prefs(context).edit()
+            .remove("$SMS_CFG_PREFIX$cleanUid")
+            .remove("$SMS_QUEUE_PREFIX$cleanUid")
             .apply()
     }
 
@@ -227,6 +331,11 @@ object CloudPendingSyncCache {
                 cloud.visaCardExpiry
             },
             visaCardCvc = localPending.visaCardCvc.ifBlank { cloud.visaCardCvc },
+            visaCardBalance = if (cloud.visaCardBalance == 0.0 && localPending.visaCardBalance > 0.0) {
+                localPending.visaCardBalance
+            } else {
+                cloud.visaCardBalance
+            },
             thirdCardEnabled = cloud.thirdCardEnabled || localPending.thirdCardEnabled,
             thirdCardProvider = if (localPending.thirdCardProvider != defaultPrefs.thirdCardProvider || cloud.thirdCardProvider.isBlank()) {
                 localPending.thirdCardProvider
@@ -241,6 +350,11 @@ object CloudPendingSyncCache {
                 cloud.thirdCardExpiry
             },
             thirdCardCvc = localPending.thirdCardCvc.ifBlank { cloud.thirdCardCvc },
+            thirdCardBalance = if (cloud.thirdCardBalance == 0.0 && localPending.thirdCardBalance > 0.0) {
+                localPending.thirdCardBalance
+            } else {
+                cloud.thirdCardBalance
+            },
             cardHubOrderJson = if (localPending.cardHubOrderJson.isNotBlank() && localPending.cardHubOrderJson != CardHubOrder.DEFAULT_JSON) {
                 localPending.cardHubOrderJson
             } else {
@@ -332,8 +446,8 @@ object CloudPendingSyncCache {
     ): Boolean {
         if (txCount > 0 || debtCount > 0) return true
         if (settings.classicCardNumber.isNotBlank() || settings.classicCardCvc.isNotBlank()) return true
-        if (settings.visaCardNumber.isNotBlank() || settings.visaCardCvc.isNotBlank()) return true
-        if (settings.thirdCardEnabled || settings.thirdCardNumber.isNotBlank() || settings.thirdCardCvc.isNotBlank()) return true
+        if (settings.visaCardNumber.isNotBlank() || settings.visaCardCvc.isNotBlank() || settings.visaCardBalance > 0.0) return true
+        if (settings.thirdCardEnabled || settings.thirdCardNumber.isNotBlank() || settings.thirdCardCvc.isNotBlank() || settings.thirdCardBalance > 0.0) return true
         if (HubVaultCodec.parseVaultKeys(settings.vaultKeysJson).isNotEmpty()) return true
         if (HubVaultCodec.parseCcpAccounts(settings.ccpAccountsJson).isNotEmpty()) return true
         if (settings.savingsWalletBalance > 0.0 || settings.savingsGoalAmount > 0.0) return true

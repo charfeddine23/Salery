@@ -143,7 +143,7 @@ import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.ui.components.AuraCompactPeekingStrip
@@ -491,9 +491,20 @@ fun CcpsScreen(
 
     AuraUnifiedHubScaffold(
         modifier = modifier,
-        backdropInvalidationKey = arrayOf(deckPagerState.currentPage, accounts.size, withRipCount, selectedCcpId),
+        backdropInvalidationKey = listOf(deckPagerState.currentPage, accounts.size, withRipCount, selectedCcpId),
         topBar = {
             val actions = buildList {
+                if (hasAppUpdateAvailable) {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Default.SystemUpdate,
+                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
+                            hasBadgeDot = true,
+                            testTag = "ccps_top_update_btn",
+                            onClick = onOpenUpdateDialog
+                        )
+                    )
+                }
                 add(
                     AuraHubTopAction(
                         icon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -503,32 +514,20 @@ fun CcpsScreen(
                         onClick = onToggleStealth
                     )
                 )
-                if (hasAppUpdateAvailable) {
-                    add(
-                        AuraHubTopAction(
-                            icon = Icons.Outlined.Notifications,
-                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
-                            hasBadgeDot = true,
-                            testTag = "ccps_top_update_btn",
-                            onClick = onOpenUpdateDialog
-                        )
-                    )
-                } else {
-                    add(
-                        AuraHubTopAction(
-                            icon = Icons.Default.Add,
-                            contentDescription = if (isArabic) "إضافة حساب بريدي" else "Add CCP profile",
-                            testTag = "ccps_top_add_btn",
-                            onClick = {
-                                if (accounts.size < HubVaultCodec.MAX_CCP_PROFILES) {
-                                    onSelectCcpForActions(null)
-                                    editingAccount = null
-                                    showAddOrEditDialog = true
-                                }
+                add(
+                    AuraHubTopAction(
+                        icon = Icons.Default.Add,
+                        contentDescription = if (isArabic) "إضافة حساب بريدي" else "Add CCP profile",
+                        testTag = "ccps_top_add_btn",
+                        onClick = {
+                            if (accounts.size < HubVaultCodec.MAX_CCP_PROFILES) {
+                                onSelectCcpForActions(null)
+                                editingAccount = null
+                                showAddOrEditDialog = true
                             }
-                        )
+                        }
                     )
-                }
+                )
             }
             AuraUnifiedHubTopBar(
                 title = if (isArabic) "الحسابات البريدية" else "CCP's",

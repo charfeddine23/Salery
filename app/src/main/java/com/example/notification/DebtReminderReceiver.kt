@@ -66,12 +66,24 @@ class DebtReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (debtId > 0 && (realm == com.example.data.SessionMetaStore.REALM_GUEST || realm.isBlank())) {
-                    val db = AppDatabase.getDatabase(context)
-                    val debt = db.appDao().getDebtById(debtId)
-                    if (debt != null && (debt.isPaid || debt.remainingAmount <= 0.001)) {
-                        Log.d(TAG, "Debt $debtId was already paid or settled. Notification suppressed.")
-                        return@launch
+                if (debtId > 0) {
+                    if (realm == com.example.data.SessionMetaStore.REALM_GUEST || realm.isBlank()) {
+                        val db = AppDatabase.getDatabase(context)
+                        val debt = db.appDao().getDebtById(debtId)
+                        if (debt != null && (debt.isPaid || debt.remainingAmount <= 0.001)) {
+                            Log.d(TAG, "Debt $debtId was already paid or settled. Notification suppressed.")
+                            return@launch
+                        }
+                    } else if (realm == com.example.data.SessionMetaStore.REALM_CLOUD) {
+                        val cloudUid = com.example.data.SessionMetaStore.getLastCloudUid(context).trim()
+                        if (cloudUid.isNotEmpty()) {
+                            val debt = DebtReminderScheduler.loadCloudReminderSnapshot(context, cloudUid)
+                                .firstOrNull { it.id == debtId }
+                            if (debt != null && (debt.isPaid || debt.remainingAmount <= 0.001)) {
+                                Log.d(TAG, "Cloud debt $debtId was already paid or settled. Notification suppressed.")
+                                return@launch
+                            }
+                        }
                     }
                 }
 

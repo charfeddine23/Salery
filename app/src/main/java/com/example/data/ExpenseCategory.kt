@@ -276,11 +276,4 @@ object ExpenseCategories {
     }
 
     fun getIcon(id: String): ImageVector = findCategory(id).icon
-
-    fun getColor(id: String): Color = findCategory(id).color
-
-    fun getLocalizedName(id: String, isArabic: Boolean): String {
-        val item = findCategory(id)
-        return if (isArabic) item.nameAr else item.nameEn
-    }
 }

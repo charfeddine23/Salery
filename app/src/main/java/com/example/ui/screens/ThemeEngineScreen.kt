@@ -166,8 +166,9 @@ fun ThemeEngineScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
+                            val totalThemes = ThemeEngineCatalog.allThemes.size
                             Text(
-                                text = if (isArabic) "ابحث من بين 32 ثيماً..." else "Search 32 studio themes...",
+                                text = if (isArabic) "ابحث من بين $totalThemes ثيماً..." else "Search $totalThemes studio themes...",
                                 color = colors.textMuted,
                                 fontSize = 14.sp
                             )

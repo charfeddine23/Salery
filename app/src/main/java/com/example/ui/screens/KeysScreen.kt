@@ -150,7 +150,7 @@ import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.contrastInk
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.ui.components.AuraCompactPeekingStrip
@@ -519,9 +519,20 @@ fun KeysScreen(
 
     AuraUnifiedHubScaffold(
         modifier = modifier,
-        backdropInvalidationKey = arrayOf(deckPagerState.currentPage, keys.size, averageScore, selectedKeyId),
+        backdropInvalidationKey = listOf(deckPagerState.currentPage, keys.size, averageScore, selectedKeyId),
         topBar = {
             val actions = buildList {
+                if (hasAppUpdateAvailable) {
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Default.SystemUpdate,
+                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
+                            hasBadgeDot = true,
+                            testTag = "keys_top_update_btn",
+                            onClick = onOpenUpdateDialog
+                        )
+                    )
+                }
                 add(
                     AuraHubTopAction(
                         icon = if (isStealth) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -531,30 +542,18 @@ fun KeysScreen(
                         onClick = onToggleStealth
                     )
                 )
-                if (hasAppUpdateAvailable) {
-                    add(
-                        AuraHubTopAction(
-                            icon = Icons.Outlined.Notifications,
-                            contentDescription = if (isArabic) "تحديث متاح" else "Update available",
-                            hasBadgeDot = true,
-                            testTag = "keys_top_update_btn",
-                            onClick = onOpenUpdateDialog
-                        )
+                add(
+                    AuraHubTopAction(
+                        icon = Icons.Default.Add,
+                        contentDescription = if (isArabic) "إضافة حساب" else "Add account",
+                        testTag = "keys_top_add_btn",
+                        onClick = {
+                            onSelectKeyForActions(null)
+                            editingKey = null
+                            showAddOrEditDialog = true
+                        }
                     )
-                } else {
-                    add(
-                        AuraHubTopAction(
-                            icon = Icons.Default.Add,
-                            contentDescription = if (isArabic) "إضافة حساب" else "Add account",
-                            testTag = "keys_top_add_btn",
-                            onClick = {
-                                onSelectKeyForActions(null)
-                                editingKey = null
-                                showAddOrEditDialog = true
-                            }
-                        )
-                    )
-                }
+                )
             }
             AuraUnifiedHubTopBar(
                 title = if (isArabic) "المفاتيح" else "Keys",

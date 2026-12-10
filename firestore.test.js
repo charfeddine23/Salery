@@ -238,10 +238,12 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
       visaCardProvider: "DEFAULT",
       visaCardHolderName: "ALICE",
       visaCardExpiry: "08/28",
+      visaCardBalance: 250.5,
       thirdCardEnabled: false,
       thirdCardProvider: "BINANCE",
       thirdCardHolderName: "ALICE",
       thirdCardExpiry: "08/28",
+      thirdCardBalance: 100.0,
       language: "ar",
       themeMode: "DARK",
       designStyle: "LIQUID_GLASS",
@@ -305,6 +307,12 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       liquidGlassLensZoom: 5.0,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      visaCardBalance: -5,
       updatedAt: new Date(Date.now() - 1000),
     })
   );

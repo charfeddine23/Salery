@@ -129,11 +129,21 @@ fun LockScreen(
                 hasFailedAttempt = false
                 onBiometricUnlock()
             },
-            onError = { _ ->
-                // Prompt dismissal or cancellation returns calmly to idle tap state (no jarring red alert)
+            onUserCanceled = {
                 isVerifying = false
                 hasFailedAttempt = false
-                promptMessage = if (isArabic) "اضغط لفتح الخزنة" else "Tap to unlock"
+                promptMessage = when {
+                    canUseBiometrics -> if (isArabic) "اضغط لفتح الخزنة" else "Tap to unlock"
+                    canUseAnyDeviceAuth -> if (isArabic) "افتح بقفل الجهاز" else "Unlock with device passcode"
+                    else -> if (isArabic) "قفل الجهاز غير مفعّل" else "Device screen lock is off"
+                }
+            },
+            onError = { err ->
+                isVerifying = false
+                hasFailedAttempt = true
+                promptMessage = err.trim().ifBlank {
+                    if (isArabic) "تعذّر التحقق الآن — أعد المحاولة" else "Verification unavailable — try again"
+                }
             },
             onFailed = {
                 isVerifying = false

@@ -63,6 +63,7 @@ object BiometricAuthManager {
         allowDeviceCredential: Boolean = false,
         onSuccess: () -> Unit,
         onError: (String) -> Unit = {},
+        onUserCanceled: () -> Unit = {},
         onFailed: () -> Unit = {}
     ) {
         val canAuth = if (allowDeviceCredential) {
@@ -87,8 +88,12 @@ object BiometricAuthManager {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    // User canceled, negative button pressed, or lock out
-                    onError(errString.toString())
+                    when (errorCode) {
+                        BiometricPrompt.ERROR_USER_CANCELED,
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                        BiometricPrompt.ERROR_CANCELED -> onUserCanceled()
+                        else -> onError(errString.toString())
+                    }
                 }
 
                 override fun onAuthenticationFailed() {

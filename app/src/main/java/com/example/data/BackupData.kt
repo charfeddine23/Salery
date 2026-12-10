@@ -23,12 +23,14 @@ data class BackupPayload(
     val visaCardNumber: String = "",
     val visaCardExpiry: String = "08/28",
     val visaCardCvc: String = "",
+    val visaCardBalance: Double? = null,
     val thirdCardEnabled: Boolean = false,
     val thirdCardProvider: String = "BINANCE",
     val thirdCardHolderName: String = "",
     val thirdCardNumber: String = "",
     val thirdCardExpiry: String = "08/28",
     val thirdCardCvc: String = "",
+    val thirdCardBalance: Double? = null,
     val vaultKeysJson: String = "[]",
     val ccpAccountsJson: String = "[]",
     val savingsWalletBalance: Double? = null,
@@ -95,6 +97,7 @@ data class BackupPayload(
         visaObj.put("cardNumber", if (includeSensitiveCardFields) visaCardNumber else "")
         visaObj.put("expiryDate", visaCardExpiry)
         visaObj.put("cvc", if (includeSensitiveCardFields) visaCardCvc else "")
+        if (visaCardBalance != null) visaObj.put("cardBalance", visaCardBalance)
         root.put("visaCardSettings", visaObj)
 
         // Third Card Details
@@ -105,6 +108,7 @@ data class BackupPayload(
         thirdObj.put("cardNumber", if (includeSensitiveCardFields) thirdCardNumber else "")
         thirdObj.put("expiryDate", thirdCardExpiry)
         thirdObj.put("cvc", if (includeSensitiveCardFields) thirdCardCvc else "")
+        if (thirdCardBalance != null) thirdObj.put("cardBalance", thirdCardBalance)
         root.put("thirdCardSettings", thirdObj)
 
         // Encrypted-Only Secrets (Keys Vault & CCP Accounts — always redacted in plaintext backups)
@@ -296,6 +300,9 @@ data class BackupPayload(
                 val visaCardNumber = visaObj?.optString("cardNumber", "") ?: ""
                 val visaCardExpiry = visaObj?.optString("expiryDate", "08/28") ?: "08/28"
                 val visaCardCvc = visaObj?.optString("cvc", "") ?: ""
+                val visaCardBalance = visaObj?.takeIf { it.has("cardBalance") && !it.isNull("cardBalance") }
+                    ?.optDouble("cardBalance", Double.NaN)
+                    ?.takeIf { it.isFinite() && it >= 0.0 }
 
                 val thirdObj = root.optJSONObject("thirdCardSettings")
                 val thirdCardEnabled = thirdObj?.optBoolean("enabled", false) ?: false
@@ -304,6 +311,9 @@ data class BackupPayload(
                 val thirdCardNumber = thirdObj?.optString("cardNumber", "") ?: ""
                 val thirdCardExpiry = thirdObj?.optString("expiryDate", "08/28") ?: "08/28"
                 val thirdCardCvc = thirdObj?.optString("cvc", "") ?: ""
+                val thirdCardBalance = thirdObj?.takeIf { it.has("cardBalance") && !it.isNull("cardBalance") }
+                    ?.optDouble("cardBalance", Double.NaN)
+                    ?.takeIf { it.isFinite() && it >= 0.0 }
 
                 val vaultSecretsObj = root.optJSONObject("vaultSecrets")
                 val vaultKeysJson = vaultSecretsObj?.optString("vaultKeysJson", "[]") ?: "[]"
@@ -523,12 +533,14 @@ data class BackupPayload(
                     visaCardNumber = visaCardNumber,
                     visaCardExpiry = visaCardExpiry,
                     visaCardCvc = visaCardCvc,
+                    visaCardBalance = visaCardBalance,
                     thirdCardEnabled = thirdCardEnabled,
                     thirdCardProvider = thirdCardProvider,
                     thirdCardHolderName = thirdCardHolderName,
                     thirdCardNumber = thirdCardNumber,
                     thirdCardExpiry = thirdCardExpiry,
                     thirdCardCvc = thirdCardCvc,
+                    thirdCardBalance = thirdCardBalance,
                     vaultKeysJson = vaultKeysJson,
                     ccpAccountsJson = ccpAccountsJson,
                     savingsWalletBalance = savingsWalletBalance,

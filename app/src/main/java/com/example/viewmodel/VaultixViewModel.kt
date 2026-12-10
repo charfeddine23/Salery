@@ -290,10 +290,12 @@ internal fun applyCloudVaultSettingsSafely(
         visaCardProvider = cloud.visaCardProvider.ifBlank { current.visaCardProvider },
         visaCardHolderName = cloud.visaCardHolderName.ifBlank { current.visaCardHolderName },
         visaCardExpiry = cloud.visaCardExpiry.ifBlank { current.visaCardExpiry },
+        visaCardBalance = cloud.visaCardBalance.takeIf { it.isFinite() && it >= 0.0 } ?: current.visaCardBalance,
         thirdCardEnabled = cloud.thirdCardEnabled,
         thirdCardProvider = cloud.thirdCardProvider.ifBlank { current.thirdCardProvider },
         thirdCardHolderName = cloud.thirdCardHolderName.ifBlank { current.thirdCardHolderName },
         thirdCardExpiry = cloud.thirdCardExpiry.ifBlank { current.thirdCardExpiry },
+        thirdCardBalance = cloud.thirdCardBalance.takeIf { it.isFinite() && it >= 0.0 } ?: current.thirdCardBalance,
         localUsername = resolvedUsername,
         localWilayaCode = resolvedWilayaCode,
         localWilayaName = resolvedWilayaName,
@@ -395,12 +397,14 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.visaCardNumber)
     mix(s.visaCardExpiry)
     mix(s.visaCardCvc)
+    mix(s.visaCardBalance)
     mix(s.thirdCardEnabled)
     mix(s.thirdCardProvider)
     mix(s.thirdCardHolderName)
     mix(s.thirdCardNumber)
     mix(s.thirdCardExpiry)
     mix(s.thirdCardCvc)
+    mix(s.thirdCardBalance)
     mix(s.binanceHoldingsJson)
     mix(s.binancePricesJson)
     mix(s.binanceLastPriceSyncMillis)
@@ -983,6 +987,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
                 }
                 if (uid.isNotBlank() && updated.hasLocalAccount) {
+                    CloudPendingSyncCache.saveCloudSmsConfig(
+                        context = getApplication(),
+                        uid = uid,
+                        baridiMobSmsSyncEnabled = updated.baridiMobSmsSyncEnabled,
+                        smsSyncBaselineTimestampMillis = updated.smsSyncBaselineTimestampMillis,
+                        language = updated.language
+                    )
                     val fp = computeCloudSyncedSettingsFingerprint(updated)
                     val appFp = computeCloudSyncedAppearanceFingerprint(updated)
                     val appearanceDirty = lastSyncedAppearanceHash == 0L || appFp != lastSyncedAppearanceHash
@@ -1145,6 +1156,156 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 delay(CRYPTO_PRICE_REFRESH_INTERVAL_MILLIS)
             }
         }
+
+        // Observe live incoming ALG Poste SMS notifications while a Cloud session is active in memory
+        viewModelScope.launch(Dispatchers.IO) {
+            com.example.sms.AlgPosteSmsLiveEvents.incomingCloudSmsUid.collect { targetUid ->
+                val currentUid = _activeCloudUid.value.ifBlank {
+                    runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
+                }
+                if (_storageRealm.value == StorageRealm.CLOUD_MEMORY &&
+                    targetUid.isNotBlank() &&
+                    targetUid == currentUid
+                ) {
+                    drainQueuedCloudSms(targetUid)
+                }
+            }
+        }
+    }
+
+    private suspend fun syncDebtRemindersForActiveRealm(debtsOverride: List<DebtEntity>? = null) {
+        val appCtx = getApplication<Application>()
+        val debtsList = debtsOverride ?: withContext(Dispatchers.IO) { activeDao().getAllDebtsList() }
+        DebtReminderScheduler.rescheduleAllReminders(appCtx, debtsList)
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY) {
+            val uid = _activeCloudUid.value.ifBlank {
+                runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
+            }
+            if (uid.isNotBlank()) {
+                withContext(Dispatchers.IO) {
+                    DebtReminderScheduler.saveCloudReminderSnapshot(appCtx, uid, debtsList)
+                }
+            }
+        }
+    }
+
+    private suspend fun drainQueuedCloudSms(uid: String) {
+        if (uid.isBlank() || _storageRealm.value != StorageRealm.CLOUD_MEMORY) return
+        val appCtx = getApplication<Application>()
+        val queued = withContext(Dispatchers.IO) {
+            CloudPendingSyncCache.drainCloudQueuedSms(appCtx, uid)
+        }
+        if (queued.isEmpty()) return
+
+        withContext(Dispatchers.IO) {
+            val archivedToInsert = queued.mapNotNull { item ->
+                AlgPosteSmsAnalyzer.toArchivedEntity(
+                    sender = item.sender,
+                    body = item.body,
+                    timestampMillis = item.timestampMillis,
+                    captureSource = "RECEIVER",
+                    allowAnySenderForManualTest = false
+                )
+            }
+            if (archivedToInsert.isNotEmpty()) {
+                activeDao().insertArchivedSmsIfMissing(archivedToInsert)
+            }
+            val permanentSnaps = AlgPosteSmsAnalyzer.reconstructSnapshotsFromArchive(
+                activeDao().getAllArchivedAlgPosteSmsList()
+            )
+            val directSnaps = queued.mapNotNull { item ->
+                AlgPosteSmsAnalyzer.parseBalanceSnapshot(
+                    sender = item.sender,
+                    body = item.body,
+                    timestampMillis = item.timestampMillis,
+                    allowAnySenderForManualTest = false
+                )
+            }
+            val directSuggestions = queued.mapNotNull { item ->
+                AlgPosteSmsAnalyzer.parseSms(
+                    sender = item.sender,
+                    body = item.body,
+                    timestampMillis = item.timestampMillis,
+                    allowAnySenderForManualTest = false
+                )
+            }
+
+            val newSnapIds = directSnaps.map { it.id }.toSet()
+            prefsManager.updateSettings { current ->
+                if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) return@updateSettings current
+                val processed = AlgPosteSmsCodec.parseProcessedKeys(current.processedSmsKeysJson)
+                val existing = AlgPosteSmsCodec.parseSuggestions(current.pendingSmsSuggestionsJson)
+                val existingHistory = AlgPosteSmsCodec.parseBalanceHistory(current.smsBalanceHistoryJson)
+                val mergedHistory = (existingHistory + permanentSnaps + directSnaps)
+                    .distinctBy { it.id }
+                    .sortedBy { it.timestampMillis }
+                val latestSnap = mergedHistory.maxByOrNull { it.timestampMillis }
+
+                val existingFailed = AlgPosteSmsCodec.parseFailedTransactions(current.detectedFailedSmsTransactionsJson)
+                val dismissedFailedIds = AlgPosteSmsCodec.parseProcessedKeys(current.dismissedFailedSmsIdsJson)
+                val failedAnalysis = AlgPosteSmsAnalyzer.analyzeFailedTransactions(
+                    snapshots = mergedHistory,
+                    existingEntries = existingFailed,
+                    dismissedIds = dismissedFailedIds
+                )
+                val excludedIds = failedAnalysis.excludedSuggestionSmsIds
+                val cleanedExisting = existing.filterNot {
+                    it.id.removePrefix("bal_op_") in excludedIds
+                }
+                val existingBaseIds = cleanedExisting.map { it.id.removePrefix("bal_op_") }.toSet()
+
+                val newPending = if (current.baridiMobSmsSyncEnabled) {
+                    val baseline = current.smsSyncBaselineTimestampMillis
+                    val explicitFiltered = directSuggestions.filter { s ->
+                        (baseline <= 0L || s.receivedAtMillis > baseline) &&
+                            s.id.removePrefix("bal_op_") !in excludedIds
+                    }
+                    val deltaOps = AlgPosteSmsAnalyzer.detectBalanceOperationSuggestions(
+                        snapshots = mergedHistory,
+                        minTimestampMillis = baseline,
+                        excludedSmsIds = excludedIds
+                    ).filter { op ->
+                        val baseKey = op.id.removePrefix("bal_op_")
+                        baseKey in newSnapIds
+                    }
+                    (explicitFiltered + deltaOps)
+                        .distinctBy { it.id.removePrefix("bal_op_") }
+                        .filter { candidate ->
+                            val baseKey = candidate.id.removePrefix("bal_op_")
+                            candidate.id !in processed &&
+                                baseKey !in processed &&
+                                "bal_op_$baseKey" !in processed &&
+                                baseKey !in existingBaseIds
+                        }
+                } else {
+                    emptyList()
+                }
+
+                val existingTaxes = AlgPosteSmsCodec.parseTaxAnomalies(current.detectedSmsTaxesJson)
+                val updatedTaxes = AlgPosteSmsAnalyzer.detectTaxAnomalies(
+                    snapshots = mergedHistory,
+                    existingAnomalies = existingTaxes,
+                    failedAnalysis = failedAnalysis
+                )
+
+                current.copy(
+                    pendingSmsSuggestionsJson = AlgPosteSmsCodec.encodeSuggestions(
+                        (newPending + cleanedExisting).distinctBy { it.id.removePrefix("bal_op_") }
+                    ),
+                    smsBalanceHistoryJson = AlgPosteSmsCodec.encodeBalanceHistory(mergedHistory),
+                    detectedSmsTaxesJson = AlgPosteSmsCodec.encodeTaxAnomalies(updatedTaxes),
+                    detectedFailedSmsTransactionsJson = AlgPosteSmsCodec.encodeFailedTransactions(failedAnalysis.failedTransactions),
+                    latestSmsBalanceAmount = latestSnap?.balance ?: current.latestSmsBalanceAmount,
+                    latestSmsBalanceUpdatedAt = latestSnap?.timestampMillis ?: current.latestSmsBalanceUpdatedAt,
+                    latestSmsBalanceRawSnippet = latestSnap?.rawBody ?: current.latestSmsBalanceRawSnippet
+                )
+            }
+            TaxExpenseAutoLogger.logFutureTaxesIfEnabled(
+                dao = activeDao(),
+                prefsManager = prefsManager,
+                isArabic = settings.value.language == "ar"
+            )
+        }
     }
 
     private suspend fun runActiveRealmMaintenanceAndSmsScan() {
@@ -1153,10 +1314,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             checkAndApplySalaryScheduler()
             checkAndExecuteAutoPayDebts()
             val currentDebts = activeDao().getAllDebtsList()
-            DebtReminderScheduler.rescheduleAllReminders(getApplication(), currentDebts)
+            syncDebtRemindersForActiveRealm(currentDebts)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+        }
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY) {
+            val uid = _activeCloudUid.value.ifBlank {
+                runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
+            }
+            if (uid.isNotBlank()) {
+                runCatching { drainQueuedCloudSms(uid) }
+            }
         }
         val cfg = settings.value
         if (cfg.hasCompletedPermissionsOnboarding && AlgPosteSmsInboxScanner.hasSmsPermissions(getApplication())) {
@@ -1211,9 +1380,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val currentYear = cal.get(Calendar.YEAR)
         val currentMonth = cal.get(Calendar.MONTH) + 1 // 1-12
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
+        val maxDayInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val effectivePayday = userConfig.salaryPayday.coerceIn(1, maxDayInMonth)
         val monthYearKey = "$currentYear-$currentMonth"
 
-        if (force || (currentDay >= userConfig.salaryPayday && userConfig.lastCreditedMonthYear != monthYearKey)) {
+        if (force || (currentDay >= effectivePayday && userConfig.lastCreditedMonthYear != monthYearKey)) {
             val isAr = userConfig.language == "ar"
             val formattedSalary = formatDzdAmount(userConfig.salaryAmount, if (isAr) "د.ج" else "DZD")
             activeDao().insertTransaction(
@@ -1252,6 +1423,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val currentYear = cal.get(Calendar.YEAR)
         val currentMonth = cal.get(Calendar.MONTH) + 1
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
+        val maxDayInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val monthYearKey = "$currentYear-$currentMonth"
 
         val autoDebts = activeDao().getPendingAutoPayDebts()
@@ -1259,8 +1431,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         for (debt in autoDebts) {
             if (debt.isRecurringMonthlyInstallment) {
-                // Monthly recurring installment check
-                if (currentDay >= debt.installmentDayOfMonth && debt.lastInstallmentCreditedMonth != monthYearKey) {
+                // Monthly recurring installment check (clamp 29-31 to shorter months)
+                val effectiveInstallmentDay = debt.installmentDayOfMonth.coerceIn(1, maxDayInMonth)
+                if (currentDay >= effectiveInstallmentDay && debt.lastInstallmentCreditedMonth != monthYearKey) {
                     val payNow = if (debt.monthlyInstallmentAmount > 0) {
                         minOf(debt.monthlyInstallmentAmount, debt.remainingAmount)
                     } else debt.remainingAmount
@@ -1346,6 +1519,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+        syncDebtRemindersForActiveRealm()
     }
 
     // Transaction Actions
@@ -1464,9 +1638,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 paidDateMillis = if (isSettled) now else null
             )
             val newId = activeDao().insertDebt(newEntity)
-            if (!isSettled) {
-                DebtReminderScheduler.scheduleDebtReminder(getApplication(), newEntity.copy(id = newId))
-            }
+            syncDebtRemindersForActiveRealm()
             val isAr = settings.value.language == "ar"
             _toastEvent.emit(
                 if (isAr) "تم تسجيل الدين بنجاح" else "Debt recorded successfully"
@@ -1487,6 +1659,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 )
             )
             DebtReminderScheduler.cancelDebtReminder(getApplication(), debt.id)
+            syncDebtRemindersForActiveRealm()
             // Record wallet impact
             if (debt.type == DebtType.OWED_BY_ME) {
                 activeDao().insertTransaction(
@@ -1522,11 +1695,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val isAr = settings.value.language == "ar"
             activeDao().updateDebt(debt)
-            if (debt.isPaid || debt.remainingAmount <= 0.001) {
-                DebtReminderScheduler.cancelDebtReminder(getApplication(), debt.id)
-            } else {
-                DebtReminderScheduler.scheduleDebtReminder(getApplication(), debt)
-            }
+            syncDebtRemindersForActiveRealm()
             _toastEvent.emit(
                 if (isAr) "تم تحديث الدين بنجاح" else "Debt updated successfully"
             )
@@ -1560,7 +1729,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 note = mergedNote
             )
             activeDao().updateDebt(updatedDebt)
-            DebtReminderScheduler.scheduleDebtReminder(getApplication(), updatedDebt)
+            syncDebtRemindersForActiveRealm()
             _toastEvent.emit(
                 if (isAr) {
                     "تمت إضافة ${addedAmount.toLong()} د.ج إلى دين ${debt.personName} • المتبقي: ${newRemaining.toLong()} د.ج"
@@ -1586,11 +1755,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 paidDateMillis = if (isFullySettled) now else debt.paidDateMillis
             )
             activeDao().updateDebt(updatedDebt)
-            if (isFullySettled) {
-                DebtReminderScheduler.cancelDebtReminder(getApplication(), debt.id)
-            } else {
-                DebtReminderScheduler.scheduleDebtReminder(getApplication(), updatedDebt)
-            }
+            syncDebtRemindersForActiveRealm()
 
             if (recordTransaction) {
                 if (debt.type == DebtType.OWED_BY_ME) {
@@ -1649,6 +1814,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             val isAr = settings.value.language == "ar"
             activeDao().deleteDebt(debt)
             DebtReminderScheduler.cancelDebtReminder(getApplication(), debt.id)
+            syncDebtRemindersForActiveRealm()
             _toastEvent.emit(
                 if (isAr) "تم حذف سجل الدين" else "Debt record removed"
             )
@@ -1659,6 +1825,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             val isAr = settings.value.language == "ar"
             val count = activeDao().clearSettledDebts()
+            syncDebtRemindersForActiveRealm()
             _toastEvent.emit(
                 if (isAr) "تم حذف $count ديون مسددة" else "$count settled debts deleted"
             )
@@ -2584,12 +2751,14 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             visaCardNumber = userConfig.visaCardNumber,
             visaCardExpiry = userConfig.visaCardExpiry,
             visaCardCvc = userConfig.visaCardCvc,
+            visaCardBalance = userConfig.visaCardBalance,
             thirdCardEnabled = userConfig.thirdCardEnabled,
             thirdCardProvider = userConfig.thirdCardProvider,
             thirdCardHolderName = userConfig.thirdCardHolderName,
             thirdCardNumber = userConfig.thirdCardNumber,
             thirdCardExpiry = userConfig.thirdCardExpiry,
             thirdCardCvc = userConfig.thirdCardCvc,
+            thirdCardBalance = userConfig.thirdCardBalance,
             vaultKeysJson = userConfig.vaultKeysJson,
             ccpAccountsJson = userConfig.ccpAccountsJson,
             savingsWalletBalance = userConfig.savingsWalletBalance,
@@ -2686,12 +2855,14 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 visaCardNumber = payload.visaCardNumber.ifBlank { it.visaCardNumber },
                 visaCardExpiry = payload.visaCardExpiry.ifBlank { it.visaCardExpiry },
                 visaCardCvc = payload.visaCardCvc.ifBlank { it.visaCardCvc },
+                visaCardBalance = payload.visaCardBalance ?: it.visaCardBalance,
                 thirdCardEnabled = payload.thirdCardEnabled || it.thirdCardEnabled,
                 thirdCardProvider = payload.thirdCardProvider.ifBlank { it.thirdCardProvider },
                 thirdCardHolderName = payload.thirdCardHolderName.ifBlank { it.thirdCardHolderName },
                 thirdCardNumber = payload.thirdCardNumber.ifBlank { it.thirdCardNumber },
                 thirdCardExpiry = payload.thirdCardExpiry.ifBlank { it.thirdCardExpiry },
                 thirdCardCvc = payload.thirdCardCvc.ifBlank { it.thirdCardCvc },
+                thirdCardBalance = payload.thirdCardBalance ?: it.thirdCardBalance,
                 vaultKeysJson = if (payload.vaultKeysJson != "[]" && payload.vaultKeysJson.isNotBlank()) payload.vaultKeysJson else it.vaultKeysJson,
                 ccpAccountsJson = if (payload.ccpAccountsJson != "[]" && payload.ccpAccountsJson.isNotBlank()) payload.ccpAccountsJson else it.ccpAccountsJson,
                 savingsWalletBalance = payload.savingsWalletBalance ?: it.savingsWalletBalance,
@@ -3319,6 +3490,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             _lastCloudSyncMillis.value = 0L
                             SessionMetaStore.clearCloudBiometricGate(appCtx, liveUser.uid)
                             SessionMetaStore.clearCloudAppearanceMirror(appCtx, liveUser.uid)
+                            DebtReminderScheduler.clearCloudReminderSnapshot(appCtx, liveUser.uid)
+                            CloudPendingSyncCache.clearCloudSmsStorage(appCtx, liveUser.uid)
                             SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
                             SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                             _activeCloudUid.value = ""
@@ -4243,6 +4416,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         if (activeUser != null) {
             SessionMetaStore.clearCloudBiometricGate(appCtx, activeUser.uid)
             SessionMetaStore.clearCloudAppearanceMirror(appCtx, activeUser.uid)
+            DebtReminderScheduler.clearCloudReminderSnapshot(appCtx, activeUser.uid)
+            CloudPendingSyncCache.clearCloudSmsStorage(appCtx, activeUser.uid)
         }
         SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
@@ -5182,10 +5357,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 visaCardProvider = currentBeforeMerge.visaCardProvider,
                 visaCardHolderName = currentBeforeMerge.visaCardHolderName,
                 visaCardExpiry = currentBeforeMerge.visaCardExpiry,
+                visaCardBalance = currentBeforeMerge.visaCardBalance,
                 thirdCardEnabled = currentBeforeMerge.thirdCardEnabled,
                 thirdCardProvider = currentBeforeMerge.thirdCardProvider,
                 thirdCardHolderName = currentBeforeMerge.thirdCardHolderName,
                 thirdCardExpiry = currentBeforeMerge.thirdCardExpiry,
+                thirdCardBalance = currentBeforeMerge.thirdCardBalance,
                 salaryAutoCredit = false,
                 hasCompletedPermissionsOnboarding = false
             )
@@ -5231,6 +5408,15 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             lastSyncedArchivedSmsHash = latestSms.hashCode()
             lastSyncedAvatarBase64 = pulled.secrets?.avatarBase64.orEmpty()
             SessionMetaStore.setCloudBiometricGate(appCtx, uid, settings.value.biometricEnabled)
+            CloudPendingSyncCache.saveCloudSmsConfig(
+                context = appCtx,
+                uid = uid,
+                baridiMobSmsSyncEnabled = settings.value.baridiMobSmsSyncEnabled,
+                smsSyncBaselineTimestampMillis = settings.value.smsSyncBaselineTimestampMillis,
+                language = settings.value.language
+            )
+            DebtReminderScheduler.saveCloudReminderSnapshot(appCtx, uid, latestDebts)
+            DebtReminderScheduler.rescheduleAllReminders(appCtx, latestDebts)
         } finally {
             isApplyingCloudPull = false
         }

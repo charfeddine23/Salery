@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -81,7 +80,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -103,7 +101,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -113,6 +110,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.imageResource
+import com.example.ui.components.rememberCachedAvatarBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -1570,33 +1568,7 @@ private fun SignedInQuickBannerHero(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val photoUrl = savedAccount.photoUrl?.trim().orEmpty()
-    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, photoUrl) {
-        value = if (photoUrl.isBlank()) {
-            null
-        } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val client = okhttp3.OkHttpClient.Builder()
-                        .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
-                        .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-                        .build()
-                    val req = okhttp3.Request.Builder()
-                        .url(photoUrl)
-                        .header("Accept", "image/*")
-                        .build()
-                    client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            val bytes = resp.body?.bytes()
-                            if (bytes != null && bytes.isNotEmpty()) {
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                            } else null
-                        } else null
-                    }
-                }.getOrNull()
-            }
-        }
-    }
+    val avatarBitmap = rememberCachedAvatarBitmap(savedAccount.photoUrl)
 
     Row(
         modifier = modifier
@@ -1615,7 +1587,7 @@ private fun SignedInQuickBannerHero(
         ) {
             if (avatarBitmap != null) {
                 Image(
-                    bitmap = avatarBitmap!!,
+                    bitmap = avatarBitmap,
                     contentDescription = savedAccount.displayName,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

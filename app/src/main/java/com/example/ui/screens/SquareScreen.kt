@@ -29,9 +29,9 @@ import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -471,7 +471,7 @@ fun SquareScreen(
         showIdleHint = false
     ) {
         AuraUnifiedHubScaffold(
-            backdropInvalidationKey = arrayOf(
+            backdropInvalidationKey = listOf(
                 heroPagerState.currentPage,
                 primaryTab,
                 venueFilter,
@@ -480,6 +480,17 @@ fun SquareScreen(
             ),
             topBar = {
                 val actions = buildList {
+                    if (hasAppUpdateAvailable) {
+                        add(
+                            AuraHubTopAction(
+                                icon = Icons.Default.SystemUpdate,
+                                contentDescription = if (isArabic) "تحديث متاح" else "Update available",
+                                hasBadgeDot = true,
+                                testTag = "square_top_update_btn",
+                                onClick = onOpenUpdateDialog
+                            )
+                        )
+                    }
                     add(
                         AuraHubTopAction(
                             icon = Icons.Default.Refresh,
@@ -489,26 +500,14 @@ fun SquareScreen(
                             onClick = { onRefresh(true) }
                         )
                     )
-                    if (hasAppUpdateAvailable) {
-                        add(
-                            AuraHubTopAction(
-                                icon = Icons.Outlined.Notifications,
-                                contentDescription = if (isArabic) "تحديث متاح" else "Update available",
-                                hasBadgeDot = true,
-                                testTag = "square_top_update_btn",
-                                onClick = onOpenUpdateDialog
-                            )
+                    add(
+                        AuraHubTopAction(
+                            icon = Icons.Default.Tune,
+                            contentDescription = if (isArabic) "إعدادات المزامنة والمصادر" else "Sync & source settings",
+                            testTag = "square_top_sync_settings_btn",
+                            onClick = { showSyncSettingsDialog = true }
                         )
-                    } else {
-                        add(
-                            AuraHubTopAction(
-                                icon = Icons.Default.Tune,
-                                contentDescription = if (isArabic) "إعدادات المزامنة والمصادر" else "Sync & source settings",
-                                testTag = "square_top_sync_settings_btn",
-                                onClick = { showSyncSettingsDialog = true }
-                            )
-                        )
-                    }
+                    )
                 }
                 AuraUnifiedHubTopBar(
                     title = if (isArabic) "السكوار" else "Square",
