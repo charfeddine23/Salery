@@ -192,16 +192,19 @@ object DebtReminderScheduler {
         }
     }
 
-    fun loadCloudReminderSnapshot(context: Context, uid: String): List<DebtEntity> {
+    fun loadCloudReminderSnapshot(context: Context, uid: String): List<DebtEntity> =
+        loadCloudReminderSnapshotOrNull(context, uid).orEmpty()
+
+    fun loadCloudReminderSnapshotOrNull(context: Context, uid: String): List<DebtEntity>? {
         val cleanUid = uid.trim()
-        if (cleanUid.isEmpty()) return emptyList()
+        if (cleanUid.isEmpty()) return null
         val prefs = context.applicationContext.getSharedPreferences(CLOUD_REMINDER_PREFS, Context.MODE_PRIVATE)
         val envelope = prefs.getString("$CLOUD_REMINDER_KEY_PREFIX$cleanUid", null)
             ?.takeIf { it.isNotBlank() && com.example.security.VaultCryptoManager.isCloudSecretsEnvelope(it) }
-            ?: return emptyList()
+            ?: return null
         val json = com.example.security.VaultCryptoManager.decryptCloudVaultSecrets(envelope, cleanUid)
-            ?: return emptyList()
-        val records = runCatching { reminderListAdapter.fromJson(json) }.getOrNull().orEmpty()
+            ?: return null
+        val records = runCatching { reminderListAdapter.fromJson(json) }.getOrNull() ?: return null
         return records.mapNotNull { rec ->
             val type = runCatching { DebtType.valueOf(rec.typeName) }.getOrNull() ?: return@mapNotNull null
             DebtEntity(

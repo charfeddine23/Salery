@@ -153,20 +153,22 @@ fun ProvideFullBlurDialogSurface(
             val dialogWindow = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             runCatching {
                 dialogWindow.setFormat(PixelFormat.TRANSLUCENT)
-                if (hardwareBlurSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    val params = dialogWindow.attributes
-                    if (params.blurBehindRadius != 110) {
-                        params.blurBehindRadius = 110
-                        dialogWindow.attributes = params
-                    }
-                    dialogWindow.setBackgroundBlurRadius(110)
-                    dialogWindow.setDimAmount(if (isDark) 0.26f else 0.16f)
-                } else {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    if (!powerSaving) {
+                        dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        val params = dialogWindow.attributes
+                        if (params.blurBehindRadius != 110) {
+                            params.blurBehindRadius = 110
+                            dialogWindow.attributes = params
+                        }
+                        dialogWindow.setBackgroundBlurRadius(110)
+                        dialogWindow.setDimAmount(if (isDark) 0.26f else 0.16f)
+                    } else {
                         dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                         dialogWindow.setBackgroundBlurRadius(0)
+                        dialogWindow.setDimAmount(if (isDark) 0.56f else 0.42f)
                     }
+                } else {
                     dialogWindow.setDimAmount(if (isDark) 0.56f else 0.42f)
                 }
             }

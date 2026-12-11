@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.Gravity
 import android.view.ViewGroup
@@ -89,7 +88,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -146,20 +144,9 @@ import com.example.ui.theme.contrastInk
 import com.example.ui.theme.solidOver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.TimeUnit
-
-private val avatarHttpClient: OkHttpClient by lazy {
-    OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
-}
 
 @Composable
 fun AccountSettingsScreen(
@@ -526,33 +513,17 @@ private fun rememberResolvedAvatarBitmap(
     localAvatarPath: String,
     remotePhotoUrl: String?
 ): androidx.compose.runtime.State<ImageBitmap?> {
-    return produceState<ImageBitmap?>(initialValue = null, localAvatarPath, remotePhotoUrl) {
+    val localStamp = com.example.ui.components.AvatarImageLoader.localFileStamp(localAvatarPath)
+    return produceState<ImageBitmap?>(initialValue = null, localAvatarPath, localStamp, remotePhotoUrl) {
         value = withContext(Dispatchers.IO) {
             if (localAvatarPath.isNotBlank()) {
-                val file = File(localAvatarPath)
-                if (file.exists()) {
-                    runCatching {
-                        BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
-                    }.getOrNull()?.let { return@withContext it }
-                }
+                com.example.ui.components.AvatarImageLoader.loadBitmap(localAvatarPath)
+                    ?.let { return@withContext it }
             }
             if (!remotePhotoUrl.isNullOrBlank()) {
                 val cleanUrl = remotePhotoUrl.trim()
                 repeat(2) { attempt ->
-                    val decoded = runCatching {
-                        val req = Request.Builder()
-                            .url(cleanUrl)
-                            .header("Accept", "image/*")
-                            .build()
-                        avatarHttpClient.newCall(req).execute().use { resp ->
-                            if (resp.isSuccessful) {
-                                val bytes = resp.body?.bytes()
-                                if (bytes != null && bytes.isNotEmpty()) {
-                                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                } else null
-                            } else null
-                        }
-                    }.getOrNull()
+                    val decoded = com.example.ui.components.AvatarImageLoader.loadBitmap(cleanUrl)
                     if (decoded != null) return@withContext decoded
                     if (attempt == 0) delay(450L)
                 }
@@ -1057,11 +1028,7 @@ private fun EditAccountProfileDialog(
         value = when {
             removeCustomPhoto -> googleAvatarBitmap
             localUri != null -> withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(localUri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    }
-                }.getOrNull()
+                com.example.ui.components.AvatarImageLoader.decodeSampledBitmap(context, localUri, maxDimPx = 512)
             }
             else -> currentAvatarBitmap
         }

@@ -234,8 +234,24 @@ fun BackupRestoreDialog(
             scope.launch {
                 try {
                     val content = withContext(Dispatchers.IO) {
+                        val maxChars = 10 * 1024 * 1024
                         context.contentResolver.openInputStream(uri)?.use { stream ->
-                            stream.bufferedReader().use { it.readText() }
+                            stream.bufferedReader().use { reader ->
+                                val sb = StringBuilder()
+                                val buffer = CharArray(8192)
+                                while (true) {
+                                    val count = reader.read(buffer)
+                                    if (count == -1) break
+                                    if (sb.length + count > maxChars) {
+                                        throw IllegalArgumentException(
+                                            if (isArabic) "ملف النسخة الاحتياطية يتجاوز الحد المسموح (10 ميغابايت)"
+                                            else "Backup file exceeds maximum allowed size (10 MB)"
+                                        )
+                                    }
+                                    sb.append(buffer, 0, count)
+                                }
+                                sb.toString()
+                            }
                         }
                     }
                     isLoading = false
