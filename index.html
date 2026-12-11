@@ -519,16 +519,27 @@
 
     .formula-bar {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
       gap: 10px;
       padding: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
     @media (max-width: 560px) {
       .formula-bar {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+    }
+
+    .sync-meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .sync-meta-strip.hidden {
+      display: none;
     }
 
     .formula-cell {
@@ -1111,6 +1122,9 @@
         <button class="neu-btn" id="openEmailAuthBtn" type="button" data-i18n="emailSignIn">
           Email / Password
         </button>
+        <button class="neu-btn neu-btn-emerald hidden" id="syncNowBtn" type="button" data-i18n="syncNowBtn">
+          Sync Now
+        </button>
         <button class="neu-btn neu-btn-danger hidden" id="signOutBtn" type="button" data-i18n="signOut">
           Sign Out
         </button>
@@ -1149,7 +1163,13 @@
             <div class="formula-label" data-i18n="expensesLbl">- Expenses</div>
             <div class="formula-num num-neg tabular" id="totalExpenseDisplay">-0.00</div>
           </div>
+          <div class="formula-cell hidden" id="savingsFormulaCell">
+            <div class="formula-label" data-i18n="savingsLbl">- Savings</div>
+            <div class="formula-num tabular" style="color: var(--accent-gold);" id="savingsBalanceDisplay">-0.00</div>
+          </div>
         </div>
+
+        <div class="sync-meta-strip hidden" id="androidMetaStrip"></div>
 
         <form class="base-edit-row" id="baseBalanceForm">
           <div class="field" style="flex: 1; min-width: 170px;">
@@ -1161,7 +1181,7 @@
               inputmode="decimal"
               min="0"
               step="0.01"
-              placeholder="e.g. 50000"
+              placeholder="e.g. 0"
               required
             />
           </div>
@@ -1600,10 +1620,13 @@
     import {
       getFirestore,
       initializeFirestore,
+      collection,
       doc,
       getDoc,
+      getDocs,
       setDoc,
       updateDoc,
+      deleteDoc,
       onSnapshot,
       serverTimestamp,
     } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
@@ -1639,12 +1662,14 @@
         cloudIdentityKicker: "CLOUD IDENTITY & SYNC (vaultix-2a1b7)",
         signInGoogle: "Sign in with Google",
         emailSignIn: "Email / Password",
+        syncNowBtn: "Sync Now",
         signOut: "Sign Out",
         balanceKicker: "DYNAMIC LIQUIDITY",
         netBalanceTitle: "Available Balance",
         baseBalanceLbl: "Default Base Balance",
         incomesLbl: "+ Incomes",
         expensesLbl: "- Expenses",
+        savingsLbl: "- Savings",
         adjustBaseLbl: "Adjust Default Base Balance (DZD)",
         saveBaseBtn: "Update Base",
         cardsKicker: "DUAL CARD ARCHITECTURE",
@@ -1725,12 +1750,14 @@
         cloudIdentityKicker: "الهوية السحابية والمزامنة (vaultix-2a1b7)",
         signInGoogle: "الدخول عبر Google",
         emailSignIn: "البريد وكلمة المرور",
+        syncNowBtn: "مزامنة الآن",
         signOut: "تسجيل الخروج",
         balanceKicker: "السيولة الديناميكية",
         netBalanceTitle: "الرصيد المتاح",
         baseBalanceLbl: "الرصيد الأساسي الافتراضي",
         incomesLbl: "+ المداخيل",
         expensesLbl: "- المصاريف",
+        savingsLbl: "- الادخار",
         adjustBaseLbl: "تعديل الرصيد الأساسي الافتراضي (دج)",
         saveBaseBtn: "تحديث الأساس",
         cardsKicker: "نظام البطاقتين التفاعلي",
@@ -1957,6 +1984,96 @@
     }
 
     /* ---------------------------------------------------------------------
+       3B. ANDROID VAULTIX_CLOUD_SECRETS_V1 CRYPTO INTEROP
+       (Exact match to VaultCryptoManager.kt HMAC-SHA256 + AES-256-GCM)
+       --------------------------------------------------------------------- */
+    const ANDROID_CLOUD_SECRETS_FORMAT = "VAULTIX_CLOUD_SECRETS_V1";
+    const ANDROID_CLOUD_SECRETS_AAD_PREFIX = "VaultixCloudSecretsV1:";
+    const ANDROID_CLOUD_KEY_CONTEXT = "VaultixCloudEnvelopeDomainV1:";
+
+    async function deriveAndroidCloudUidKey(uid, saltBytes) {
+      const enc = new TextEncoder();
+      const saltKey = await crypto.subtle.importKey(
+        "raw",
+        saltBytes,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const prkBuf = await crypto.subtle.sign(
+        "HMAC",
+        saltKey,
+        enc.encode(`${ANDROID_CLOUD_KEY_CONTEXT}${uid}`)
+      );
+      const prkKey = await crypto.subtle.importKey(
+        "raw",
+        prkBuf,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      );
+      const okmBuf = await crypto.subtle.sign("HMAC", prkKey, new Uint8Array([0x01]));
+      return crypto.subtle.importKey(
+        "raw",
+        okmBuf,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function decryptAndroidCloudSecrets(envelopeJsonStr, uid) {
+      const cleanUid = String(uid || "").trim();
+      if (!cleanUid || !envelopeJsonStr) return null;
+      try {
+        const root = typeof envelopeJsonStr === "string" ? JSON.parse(envelopeJsonStr) : envelopeJsonStr;
+        if (!root || root.vaultixCloudSecretsFormat !== ANDROID_CLOUD_SECRETS_FORMAT) return null;
+        const salt = fromBase64(root.saltB64);
+        const iv = fromBase64(root.ivB64);
+        const ciphertext = fromBase64(root.ciphertextB64);
+        if (salt.length !== 16 || iv.length !== 12 || ciphertext.length === 0) return null;
+        const aesKey = await deriveAndroidCloudUidKey(cleanUid, salt);
+        const plainBuf = await crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv,
+            additionalData: new TextEncoder().encode(`${ANDROID_CLOUD_SECRETS_AAD_PREFIX}${cleanUid}`),
+          },
+          aesKey,
+          ciphertext
+        );
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      } catch (err) {
+        console.warn("Android secrets decrypt failed:", err);
+        return null;
+      }
+    }
+
+    async function encryptAndroidCloudSecrets(plainObj, uid) {
+      const cleanUid = String(uid || "").trim();
+      if (!cleanUid) throw new Error("UID required for cloud secrets encryption");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const aesKey = await deriveAndroidCloudUidKey(cleanUid, salt);
+      const encoded = new TextEncoder().encode(JSON.stringify(plainObj));
+      const ctBuf = await crypto.subtle.encrypt(
+        {
+          name: "AES-GCM",
+          iv,
+          additionalData: new TextEncoder().encode(`${ANDROID_CLOUD_SECRETS_AAD_PREFIX}${cleanUid}`),
+        },
+        aesKey,
+        encoded
+      );
+      return JSON.stringify({
+        vaultixCloudSecretsFormat: ANDROID_CLOUD_SECRETS_FORMAT,
+        saltB64: toBase64(salt),
+        ivB64: toBase64(iv),
+        ciphertextB64: toBase64(new Uint8Array(ctBuf)),
+      });
+    }
+
+    /* ---------------------------------------------------------------------
        4. APPLICATION STATE & HELPERS
        --------------------------------------------------------------------- */
     function todayIso() {
@@ -1968,21 +2085,33 @@
       return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    function defaultState() {
+    function dateIsoToMillis(dateIso) {
+      if (!dateIso || typeof dateIso !== "string") return Date.now();
+      const parsed = Date.parse(`${dateIso}T12:00:00`);
+      return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : Date.now();
+    }
+
+    function millisToDateIso(ms) {
+      const n = Number(ms);
+      if (!Number.isFinite(n) || n <= 0) return todayIso();
+      return new Date(n).toISOString().slice(0, 10);
+    }
+
+    function defaultState(initialBaseBalance = 0) {
       return {
         schemaVersion: 1,
-        baseBalance: 50000,
+        baseBalance: initialBaseBalance,
         selectedCard: "EDAHABIA",
         card1: {
           label: "Edahabia",
           holder: "VAULTIX MEMBER",
-          last4: "4821",
+          last4: "0000",
           expiry: "12/29",
         },
         card2: {
           provider: "VISA",
           holder: "VAULTIX MEMBER",
-          last4: "7740",
+          last4: "0000",
           expiry: "08/28",
           currency: "USD",
         },
@@ -1996,7 +2125,7 @@
     }
 
     const runtime = {
-      state: defaultState(),
+      state: defaultState(0),
       txFilter: "ALL",
       authMode: "SIGNIN",
       pinModalMode: "UNLOCK",
@@ -2011,13 +2140,29 @@
         iterations: PBKDF2_ITERATIONS,
         secrets: { keys: [], ccps: [] },
       },
+      // Live Android Cloud collections & docs (users/{uid}/...)
+      android: {
+        hasPrimaryDoc: false,
+        primaryData: null,
+        hasTransactionsLoaded: false,
+        hasSecretsDoc: false,
+        secretsMeta: { missingUserId: false, missingCreatedAt: false },
+        secretsPlainCache: null, // decrypted VAULTIX_CLOUD_SECRETS_V1 held in RAM for merging/saving
+        transactions: [],
+        debts: [],
+        smsSyncData: null,
+        savingsWalletBalance: 0,
+        visaCardBalance: 0,
+        card2DisplayProvider: "",
+      },
+      lastTxTimestampMs: 0,
       firebase: {
         configured: false,
         app: null,
         auth: null,
         db: null,
         user: null,
-        unsubSnapshot: null,
+        unsubs: [],
         remoteCreatedAt: null,
         hasRemoteDoc: false,
         syncStatus: "OFFLINE", // OFFLINE | SYNCING | SYNCED | ERROR
@@ -2216,13 +2361,22 @@
     function computeTotals() {
       let incomes = 0;
       let expenses = 0;
-      for (const tx of runtime.state.transactions) {
+      const list = getActiveTransactions();
+      for (const tx of list) {
         const amt = Number(tx.amount) || 0;
         if (tx.type === "INCOME") incomes += amt;
         else if (tx.type === "EXPENSE") expenses += amt;
       }
       const base = Math.max(0, Number(runtime.state.baseBalance) || 0);
-      return { base, incomes, expenses, net: base + incomes - expenses };
+      const savings = Math.max(0, Number(runtime.android.savingsWalletBalance) || 0);
+      return { base, incomes, expenses, savings, net: base + incomes - expenses - savings };
+    }
+
+    function getActiveTransactions() {
+      if (runtime.firebase.user && (runtime.android.hasTransactionsLoaded || runtime.android.hasPrimaryDoc)) {
+        return runtime.android.transactions;
+      }
+      return runtime.state.transactions;
     }
 
     function persistLocalState() {
@@ -2245,7 +2399,7 @@
     }
 
     function mergeSafeState(raw) {
-      const base = defaultState();
+      const base = defaultState(0);
       if (!raw || typeof raw !== "object") return base;
       return {
         schemaVersion: 1,
@@ -2280,7 +2434,7 @@
     }
 
     /* ---------------------------------------------------------------------
-       6. FIRESTORE SYNC ENGINE (users/{uid}/vaultix/state)
+       6. FIRESTORE SYNC ENGINE (ANDROID COLLECTION SYNC + users/{uid}/vaultix/state)
        --------------------------------------------------------------------- */
     function isValidConfigObj(cfg) {
       if (!cfg || typeof cfg !== "object") return false;
@@ -2299,11 +2453,324 @@
       return isValidConfigObj(DEFAULT_FIREBASE_CONFIG) ? DEFAULT_FIREBASE_CONFIG : null;
     }
 
-    async function initFirebaseSubsystem() {
-      if (runtime.firebase.unsubSnapshot) {
-        runtime.firebase.unsubSnapshot();
-        runtime.firebase.unsubSnapshot = null;
+    function clearFirestoreListeners() {
+      for (const unsub of runtime.firebase.unsubs) {
+        try {
+          if (typeof unsub === "function") unsub();
+        } catch (_) {}
       }
+      runtime.firebase.unsubs = [];
+    }
+
+    function resetAndroidRuntimeState() {
+      runtime.android = {
+        hasPrimaryDoc: false,
+        primaryData: null,
+        hasTransactionsLoaded: false,
+        hasSecretsDoc: false,
+        secretsMeta: { missingUserId: false, missingCreatedAt: false },
+        secretsPlainCache: null,
+        transactions: [],
+        debts: [],
+        smsSyncData: null,
+        savingsWalletBalance: 0,
+        visaCardBalance: 0,
+        card2DisplayProvider: "",
+      };
+    }
+
+    function mapAndroidProviderToWeb(rawProvider) {
+      const p = String(rawProvider || "DEFAULT").toUpperCase();
+      if (p === "BYBIT") return "BYBIT";
+      if (p === "BINANCE") return "BINANCE";
+      return "VISA";
+    }
+
+    function normalizeAndroidSecretsToWeb(plain) {
+      if (!plain || typeof plain !== "object") return { keys: [], ccps: [], classicLast4: "", visaLast4: "" };
+      let parsedKeys = [];
+      let parsedCcps = [];
+      try {
+        const arr = JSON.parse(plain.vaultKeysJson || "[]");
+        if (Array.isArray(arr)) {
+          parsedKeys = arr
+            .filter((x) => x && (x.label || x.secretValue || x.secret))
+            .map((x) => ({
+              id: String(x.id || genId("key")),
+              label: String(x.label || "").trim(),
+              tag: String(x.username || x.tag || "").trim(),
+              secret: String(x.secretValue ?? x.secret ?? ""),
+              category: String(x.category || "APP"),
+              note: String(x.note || ""),
+              isPinned: Boolean(x.isPinned),
+              pinnedAt: Number(x.pinnedAt) || 0,
+              createdAt: Number(x.createdAt) || Date.now(),
+              appPresetId: String(x.appPresetId || "custom"),
+            }));
+        }
+      } catch (_) {}
+
+      try {
+        const arr = JSON.parse(plain.ccpAccountsJson || "[]");
+        if (Array.isArray(arr)) {
+          parsedCcps = arr
+            .filter((x) => x && (x.ccpNumber || x.ripFull || x.holderName || x.firstName))
+            .map((x) => {
+              const fullName = [String(x.firstName || "").trim(), String(x.lastName || "").trim()]
+                .filter(Boolean)
+                .join(" ") || String(x.holderName || x.label || "CCP").trim();
+              return {
+                id: String(x.id || genId("ccp")),
+                label: fullName,
+                ccpNumber: String(x.ccpNumber || "").trim(),
+                cle: String(x.ccpKey ?? x.cle ?? "").trim(),
+                rip: String(x.ripFull ?? x.rip ?? "").trim(),
+                note: String(x.agencyNote ?? x.note ?? "").trim(),
+                firstName: String(x.firstName || "").trim(),
+                lastName: String(x.lastName || "").trim(),
+                holderName: fullName,
+                contactName: String(x.contactName || ""),
+                contactUri: String(x.contactUri || ""),
+                contactPhone: String(x.contactPhone || ""),
+                isPinned: Boolean(x.isPinned),
+                pinnedAt: Number(x.pinnedAt) || 0,
+                createdAt: Number(x.createdAt) || Date.now(),
+                appPresetId: String(x.appPresetId || "algerie_poste"),
+              };
+            });
+        }
+      } catch (_) {}
+
+      const c1Digits = String(plain.classicCardNumber || "").replace(/\D/g, "");
+      const c2Digits = String(plain.visaCardNumber || "").replace(/\D/g, "");
+      return {
+        keys: parsedKeys,
+        ccps: parsedCcps,
+        classicLast4: c1Digits ? c1Digits.slice(-4) : "",
+        visaLast4: c2Digits ? c2Digits.slice(-4) : "",
+      };
+    }
+
+    function mergeSecretArrays(primaryList, secondaryList, kind) {
+      const seenIds = new Set();
+      const seenKeys = new Set();
+      const merged = [];
+      const fingerprint = (item) =>
+        kind === "key"
+          ? `${(item.label || "").toLowerCase()}::${item.secret || ""}`
+          : `${(item.ccpNumber || "").replace(/\D/g, "")}::${item.cle || ""}::${(item.rip || "").replace(/\D/g, "")}`;
+
+      for (const item of [...primaryList, ...secondaryList]) {
+        if (!item) continue;
+        const fp = fingerprint(item);
+        if (seenIds.has(item.id) || (fp !== "::" && fp !== "::::" && seenKeys.has(fp))) continue;
+        seenIds.add(item.id);
+        seenKeys.add(fp);
+        merged.push(item);
+      }
+      return merged;
+    }
+
+    function applyAndroidPrimarySnapshot(data, isFirstHydrate = false) {
+      if (!data) return;
+      runtime.android.hasPrimaryDoc = true;
+      runtime.android.primaryData = data;
+      runtime.android.savingsWalletBalance = Math.max(0, Number(data.savingsWalletBalance) || 0);
+      runtime.android.visaCardBalance = Math.max(0, Number(data.visaCardBalance) || 0);
+      runtime.android.card2DisplayProvider = String(data.visaCardProvider || "DEFAULT").toUpperCase();
+
+      runtime.state.card1 = {
+        ...runtime.state.card1,
+        label: String(data.classicCardBankStyle || runtime.state.card1.label || "EDAHABIA").slice(0, 60),
+        holder: String(data.classicCardHolderName || runtime.state.card1.holder || "CARDHOLDER").slice(0, 80),
+        expiry: String(data.classicCardExpiry || runtime.state.card1.expiry || "11/29").slice(0, 16),
+      };
+      runtime.state.card2 = {
+        ...runtime.state.card2,
+        provider: mapAndroidProviderToWeb(data.visaCardProvider),
+        holder: String(data.visaCardHolderName || runtime.state.card2.holder || "CARDHOLDER").slice(0, 80),
+        expiry: String(data.visaCardExpiry || runtime.state.card2.expiry || "08/28").slice(0, 16),
+      };
+
+      if (isFirstHydrate) {
+        if (data.language === "ar" || data.language === "en") runtime.state.uiLang = data.language;
+        if (data.themeMode === "LIGHT" || data.themeMode === "DARK") runtime.state.themeMode = data.themeMode;
+        if (typeof data.stealthMode === "boolean") runtime.state.stealthMode = data.stealthMode;
+      }
+    }
+
+    function applyAndroidTransactionsSnapshot(docs) {
+      const parsed = [];
+      for (const dSnap of docs) {
+        const d = dSnap.data();
+        if (!d) continue;
+        const txType = d.type === "INCOME" ? "INCOME" : "EXPENSE";
+        const amount = Number(d.amount);
+        if (!Number.isFinite(amount) || amount < 0) continue;
+        const dateMillis = Number(d.dateMillis) || 0;
+        const noteText = String(d.note || "");
+        const catText = String(d.category || "other");
+        const looksGlobal = /visa|bybit|binance|redot/i.test(`${catText} ${noteText} ${d.title || ""}`);
+        parsed.push({
+          id: dSnap.id,
+          docId: dSnap.id,
+          type: txType,
+          title: String(d.title || catText || "Transaction").slice(0, 160),
+          category: catText.slice(0, 64),
+          note: noteText.slice(0, 500),
+          amount,
+          dateMillis,
+          dateIso: millisToDateIso(dateMillis),
+          card: looksGlobal ? "GLOBAL" : "EDAHABIA",
+          salaryCredit: Boolean(d.salaryCredit),
+          paidFromSavings: Boolean(d.paidFromSavings),
+          fromAndroid: true,
+        });
+      }
+      parsed.sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+      runtime.android.hasTransactionsLoaded = true;
+      runtime.android.transactions = parsed;
+    }
+
+    function applyCachedAndroidSecretsToUi() {
+      const decrypted = runtime.android.secretsPlainCache;
+      if (!decrypted) return;
+      const norm = normalizeAndroidSecretsToWeb(decrypted);
+      if (norm.classicLast4) runtime.state.card1.last4 = norm.classicLast4;
+      if (norm.visaLast4) runtime.state.card2.last4 = norm.visaLast4;
+      if (runtime.sessionCrypto.unlocked) {
+        runtime.sessionCrypto.secrets = {
+          keys: norm.keys,
+          ccps: norm.ccps,
+        };
+      }
+      runtime.state.vaultSummary = {
+        keysCount: norm.keys.length,
+        ccpsCount: norm.ccps.length,
+      };
+    }
+
+    async function applyAndroidSecretsSnapshot(snapData, uid) {
+      if (!snapData) return;
+      runtime.android.hasSecretsDoc = true;
+      runtime.android.secretsMeta = {
+        missingUserId: !snapData.userId,
+        missingCreatedAt: !snapData.createdAt,
+      };
+      if (!snapData.envelopeJson) return;
+      const decrypted = await decryptAndroidCloudSecrets(snapData.envelopeJson, uid);
+      if (!decrypted) return;
+      runtime.android.secretsPlainCache = decrypted;
+      applyCachedAndroidSecretsToUi();
+    }
+
+    function applyAndroidDebtsSnapshot(docs) {
+      const list = [];
+      for (const snap of docs) {
+        const d = snap.data();
+        if (!d || d.paid) continue;
+        const rem = Number(d.remainingAmount) > 0 ? Number(d.remainingAmount) : Number(d.amount) || 0;
+        list.push({
+          id: snap.id,
+          type: d.type === "OWED_TO_ME" ? "OWED_TO_ME" : "OWED_BY_ME",
+          personName: String(d.personName || "Contact"),
+          remainingAmount: rem,
+        });
+      }
+      runtime.android.debts = list;
+    }
+
+    async function hydrateCloudVaultForUser(user, showSuccessToast = false) {
+      const db = runtime.firebase.db;
+      if (!user || !db) return;
+      const uid = user.uid;
+      runtime.firebase.syncStatus = "SYNCING";
+      renderStatusPills();
+
+      const stateRef = doc(db, "users", uid, "vaultix", "state");
+      const primaryRef = doc(db, "users", uid, "vault_settings", "primary");
+      const secretsRef = doc(db, "users", uid, "vault_settings", "secrets");
+      const smsSyncRef = doc(db, "users", uid, "vault_settings", "sms_sync");
+      const txColRef = collection(db, "users", uid, "transactions");
+      const debtsColRef = collection(db, "users", uid, "debts");
+
+      const [stateRes, primaryRes, secretsRes, txRes, debtsRes, smsRes] = await Promise.allSettled([
+        getDoc(stateRef),
+        getDoc(primaryRef),
+        getDoc(secretsRef),
+        getDocs(txColRef),
+        getDocs(debtsColRef),
+        getDoc(smsSyncRef),
+      ]);
+
+      const stateSnap = stateRes.status === "fulfilled" ? stateRes.value : null;
+      const primarySnap = primaryRes.status === "fulfilled" ? primaryRes.value : null;
+      const secretsSnap = secretsRes.status === "fulfilled" ? secretsRes.value : null;
+      const txSnap = txRes.status === "fulfilled" ? txRes.value : null;
+      const debtsSnap = debtsRes.status === "fulfilled" ? debtsRes.value : null;
+      const smsSnap = smsRes.status === "fulfilled" ? smsRes.value : null;
+
+      const hasAndroidCloudData =
+        Boolean(primarySnap?.exists()) ||
+        Boolean(secretsSnap?.exists()) ||
+        Boolean(txSnap && !txSnap.empty) ||
+        Boolean(debtsSnap && !debtsSnap.empty);
+
+      let clearedPlaceholder = false;
+      if (stateSnap && stateSnap.exists()) {
+        const sData = stateSnap.data();
+        runtime.firebase.hasRemoteDoc = true;
+        runtime.firebase.remoteCreatedAt = sData.createdAt || null;
+        applyRemoteState(sData);
+        // Clean up legacy unedited 50,000 web placeholder if user actually has Android data
+        const isLegacyPlaceholder =
+          Number(sData.baseBalance) === 50000 &&
+          (!Array.isArray(sData.transactions) || sData.transactions.length === 0);
+        if (hasAndroidCloudData && isLegacyPlaceholder) {
+          runtime.state.baseBalance = 0;
+          clearedPlaceholder = true;
+        }
+      } else if (hasAndroidCloudData) {
+        runtime.state = defaultState(0);
+      }
+
+      if (primarySnap?.exists()) {
+        applyAndroidPrimarySnapshot(primarySnap.data(), !stateSnap?.exists());
+      }
+      if (txSnap) {
+        applyAndroidTransactionsSnapshot(txSnap.docs);
+      }
+      if (debtsSnap) {
+        applyAndroidDebtsSnapshot(debtsSnap.docs);
+      }
+      if (smsSnap?.exists()) {
+        runtime.android.smsSyncData = smsSnap.data();
+      }
+      if (secretsSnap?.exists()) {
+        await applyAndroidSecretsSnapshot(secretsSnap.data(), uid);
+      }
+
+      // Sync mirror state doc without overwriting Android truth
+      runtime.state.transactions = getActiveTransactions().slice(0, 500);
+      persistLocalState();
+      if (!stateSnap?.exists() || clearedPlaceholder) {
+        await pushStateToFirestore(true);
+      } else {
+        runtime.firebase.syncStatus = "SYNCED";
+      }
+
+      renderAll();
+      if (showSuccessToast) {
+        showToast(
+          runtime.state.uiLang === "ar"
+            ? "تمت مزامنة بيانات التطبيق والسحابة بنجاح"
+            : "Synced Android & Web vault data"
+        );
+      }
+    }
+
+    async function initFirebaseSubsystem() {
+      clearFirestoreListeners();
       for (const app of getApps()) {
         await deleteApp(app);
       }
@@ -2355,10 +2822,8 @@
         });
 
       onAuthStateChanged(auth, async (user) => {
-        if (runtime.firebase.unsubSnapshot) {
-          runtime.firebase.unsubSnapshot();
-          runtime.firebase.unsubSnapshot = null;
-        }
+        clearFirestoreListeners();
+        resetAndroidRuntimeState();
         runtime.firebase.user = user || null;
         runtime.firebase.hasRemoteDoc = false;
         runtime.firebase.remoteCreatedAt = null;
@@ -2369,44 +2834,89 @@
           return;
         }
 
-        const stateRef = doc(db, "users", user.uid, "vaultix", "state");
-        runtime.firebase.syncStatus = "SYNCING";
-        renderStatusPills();
-
         try {
-          const initialSnap = await getDoc(stateRef);
-          if (initialSnap.exists()) {
-            const data = initialSnap.data();
-            runtime.firebase.hasRemoteDoc = true;
-            runtime.firebase.remoteCreatedAt = data.createdAt || null;
-            applyRemoteState(data);
-          } else {
-            await pushStateToFirestore(true);
-          }
+          await hydrateCloudVaultForUser(user, false);
 
-          runtime.firebase.unsubSnapshot = onSnapshot(
-            stateRef,
-            (snap) => {
-              if (!snap.exists() || snap.metadata.hasPendingWrites) return;
-              const data = snap.data();
-              runtime.firebase.hasRemoteDoc = true;
-              runtime.firebase.remoteCreatedAt = data.createdAt || null;
-              applyRemoteState(data);
-              runtime.firebase.syncStatus = "SYNCED";
-              renderAll();
-            },
-            (err) => {
-              runtime.firebase.syncStatus = "ERROR";
-              runtime.firebase.syncError = err.message;
-              renderStatusPills();
-            }
+          const uid = user.uid;
+          const stateRef = doc(db, "users", uid, "vaultix", "state");
+          const primaryRef = doc(db, "users", uid, "vault_settings", "primary");
+          const secretsRef = doc(db, "users", uid, "vault_settings", "secrets");
+          const txColRef = collection(db, "users", uid, "transactions");
+          const debtsColRef = collection(db, "users", uid, "debts");
+
+          runtime.firebase.unsubs.push(
+            onSnapshot(
+              stateRef,
+              (snap) => {
+                if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+                const data = snap.data();
+                runtime.firebase.hasRemoteDoc = true;
+                runtime.firebase.remoteCreatedAt = data.createdAt || null;
+                applyRemoteState(data);
+                if (runtime.android.hasPrimaryDoc) applyAndroidPrimarySnapshot(runtime.android.primaryData, false);
+                if (runtime.android.hasTransactionsLoaded) runtime.state.transactions = runtime.android.transactions.slice(0, 500);
+                if (runtime.android.secretsPlainCache) applyCachedAndroidSecretsToUi();
+                runtime.firebase.syncStatus = "SYNCED";
+                renderAll();
+              },
+              (err) => {
+                runtime.firebase.syncStatus = "ERROR";
+                runtime.firebase.syncError = err.message;
+                renderStatusPills();
+              }
+            ),
+            onSnapshot(
+              primaryRef,
+              (snap) => {
+                if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+                applyAndroidPrimarySnapshot(snap.data(), false);
+                persistLocalState();
+                runtime.firebase.syncStatus = "SYNCED";
+                renderAll();
+              },
+              () => {}
+            ),
+            onSnapshot(
+              txColRef,
+              (snap) => {
+                if (snap.metadata.hasPendingWrites) return;
+                applyAndroidTransactionsSnapshot(snap.docs);
+                runtime.state.transactions = runtime.android.transactions.slice(0, 500);
+                persistLocalState();
+                runtime.firebase.syncStatus = "SYNCED";
+                renderAll();
+              },
+              (err) => {
+                console.warn("Transactions listener warning:", err.message);
+              }
+            ),
+            onSnapshot(
+              secretsRef,
+              async (snap) => {
+                if (!snap.exists() || snap.metadata.hasPendingWrites) return;
+                await applyAndroidSecretsSnapshot(snap.data(), uid);
+                persistLocalState();
+                runtime.firebase.syncStatus = "SYNCED";
+                renderAll();
+              },
+              () => {}
+            ),
+            onSnapshot(
+              debtsColRef,
+              (snap) => {
+                if (snap.metadata.hasPendingWrites) return;
+                applyAndroidDebtsSnapshot(snap.docs);
+                renderBalanceAndCards();
+              },
+              () => {}
+            )
           );
         } catch (err) {
           runtime.firebase.syncStatus = "ERROR";
           runtime.firebase.syncError = err.message;
           showToast(`Sync error: ${err.message}`);
+          renderAll();
         }
-        renderAll();
       });
     }
 
@@ -2424,36 +2934,45 @@
 
     function buildFirestorePayload(uid, isCreate) {
       const s = runtime.state;
+      const txToStore = getActiveTransactions().slice(0, 500).map((t) => ({
+        id: t.id,
+        type: t.type,
+        title: t.title,
+        category: t.category || "General",
+        amount: Math.max(0, Number(t.amount) || 0),
+        card: t.card === "GLOBAL" ? "GLOBAL" : "EDAHABIA",
+        dateIso: t.dateIso || todayIso(),
+      }));
       const payload = {
-        userId: uid,
         schemaVersion: 1,
         baseBalance: Math.max(0, Number(s.baseBalance) || 0),
-        selectedCard: s.selectedCard,
+        selectedCard: s.selectedCard === "GLOBAL" ? "GLOBAL" : "EDAHABIA",
         card1: {
           label: String(s.card1.label || "Edahabia").slice(0, 60),
           holder: String(s.card1.holder || "VAULTIX MEMBER").slice(0, 80),
-          last4: String(s.card1.last4 || "").slice(0, 4),
+          last4: String(s.card1.last4 || "").replace(/\D/g, "").slice(0, 4),
           expiry: String(s.card1.expiry || "12/29").slice(0, 16),
         },
         card2: {
-          provider: s.card2.provider,
+          provider: mapAndroidProviderToWeb(s.card2.provider),
           holder: String(s.card2.holder || "VAULTIX MEMBER").slice(0, 80),
-          last4: String(s.card2.last4 || "").slice(0, 4),
+          last4: String(s.card2.last4 || "").replace(/\D/g, "").slice(0, 4),
           expiry: String(s.card2.expiry || "08/28").slice(0, 16),
-          currency: s.card2.currency,
+          currency: ["USD", "EUR", "USDT", "DZD"].includes(s.card2.currency) ? s.card2.currency : "USD",
         },
-        transactions: s.transactions.slice(0, 500),
+        transactions: txToStore,
         vaultSummary: {
           keysCount: Number(s.vaultSummary.keysCount) || 0,
           ccpsCount: Number(s.vaultSummary.ccpsCount) || 0,
         },
         encryptedSecretsEnvelope: s.encryptedSecretsEnvelope || null,
-        themeMode: s.themeMode,
-        uiLang: s.uiLang,
+        themeMode: s.themeMode === "LIGHT" ? "LIGHT" : "DARK",
+        uiLang: s.uiLang === "ar" ? "ar" : "en",
         stealthMode: Boolean(s.stealthMode),
         updatedAt: serverTimestamp(),
       };
       if (isCreate) {
+        payload.userId = uid;
         payload.createdAt = runtime.firebase.remoteCreatedAt || serverTimestamp();
       }
       return payload;
@@ -2494,6 +3013,132 @@
       }
     }
 
+    async function pushAndroidPrimaryFields(partialFields) {
+      const user = runtime.firebase.user;
+      const db = runtime.firebase.db;
+      if (!user || !db || !runtime.android.hasPrimaryDoc) return;
+      try {
+        const primaryRef = doc(db, "users", user.uid, "vault_settings", "primary");
+        await updateDoc(primaryRef, {
+          ...partialFields,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.warn("Android primary settings sync note:", err.message);
+      }
+    }
+
+    async function pushAndroidTransactionDoc(tx) {
+      const user = runtime.firebase.user;
+      const db = runtime.firebase.db;
+      if (!user || !db) return;
+      const docId = tx.docId || tx.id;
+      const txRef = doc(db, "users", user.uid, "transactions", docId);
+      await setDoc(txRef, {
+        userId: user.uid,
+        type: tx.type === "INCOME" ? "INCOME" : "EXPENSE",
+        amount: Math.max(0, Number(tx.amount) || 0),
+        category: String(tx.category || "other").trim().slice(0, 64) || "other",
+        title: String(tx.title || "Transaction").trim().slice(0, 160) || "Transaction",
+        note: String(tx.note || (tx.card === "GLOBAL" ? `[${runtime.state.card2.provider}]` : "")).slice(0, 500),
+        dateMillis: Number(tx.dateMillis) || dateIsoToMillis(tx.dateIso),
+        salaryCredit: Boolean(tx.salaryCredit),
+        paidFromSavings: Boolean(tx.paidFromSavings),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    async function deleteAndroidTransactionDoc(tx) {
+      const user = runtime.firebase.user;
+      const db = runtime.firebase.db;
+      if (!user || !db) return;
+      const docId = tx.docId || tx.id;
+      try {
+        await deleteDoc(doc(db, "users", user.uid, "transactions", docId));
+      } catch (err) {
+        console.warn("Transaction delete note:", err.message);
+      }
+    }
+
+    async function pushAndroidCloudSecrets() {
+      const user = runtime.firebase.user;
+      const db = runtime.firebase.db;
+      const sc = runtime.sessionCrypto;
+      if (!user || !db || !sc.unlocked) return;
+
+      const prevPlain = runtime.android.secretsPlainCache || {};
+      const androidKeys = sc.secrets.keys.map((k) => ({
+        id: String(k.id),
+        label: String(k.label || ""),
+        username: String(k.tag || ""),
+        secretValue: String(k.secret || ""),
+        category: String(k.category || "APP"),
+        note: String(k.note || ""),
+        isPinned: Boolean(k.isPinned),
+        pinnedAt: Number(k.pinnedAt) || 0,
+        createdAt: Number(k.createdAt) || Date.now(),
+        appPresetId: String(k.appPresetId || "custom"),
+      }));
+      const androidCcps = sc.secrets.ccps.map((c) => {
+        const parts = String(c.label || "").trim().split(/\s+/).filter(Boolean);
+        const firstName = c.firstName || (parts.length > 0 ? parts[0] : "");
+        const lastName = c.lastName || (parts.length > 1 ? parts.slice(1).join(" ") : "");
+        return {
+          id: String(c.id),
+          firstName,
+          lastName,
+          holderName: String(c.holderName || c.label || "CCP"),
+          ccpNumber: String(c.ccpNumber || "").replace(/\D/g, ""),
+          ccpKey: String(c.cle || "").replace(/\D/g, "").slice(0, 2),
+          ripFull: String(c.rip || "").replace(/\D/g, "").slice(0, 20),
+          agencyNote: String(c.note || ""),
+          contactName: String(c.contactName || ""),
+          contactUri: String(c.contactUri || ""),
+          contactPhone: String(c.contactPhone || ""),
+          isPinned: Boolean(c.isPinned),
+          pinnedAt: Number(c.pinnedAt) || 0,
+          createdAt: Number(c.createdAt) || Date.now(),
+          appPresetId: String(c.appPresetId || "algerie_poste"),
+        };
+      });
+
+      const mergedPlain = {
+        classicCardNumber: String(prevPlain.classicCardNumber || ""),
+        classicCardCvc: String(prevPlain.classicCardCvc || ""),
+        visaCardNumber: String(prevPlain.visaCardNumber || ""),
+        visaCardCvc: String(prevPlain.visaCardCvc || ""),
+        thirdCardNumber: String(prevPlain.thirdCardNumber || ""),
+        thirdCardCvc: String(prevPlain.thirdCardCvc || ""),
+        vaultKeysJson: JSON.stringify(androidKeys),
+        ccpAccountsJson: JSON.stringify(androidCcps),
+        latestSmsBalanceRawSnippet: String(prevPlain.latestSmsBalanceRawSnippet || ""),
+        avatarBase64: String(prevPlain.avatarBase64 || ""),
+      };
+
+      const envelopeJson = await encryptAndroidCloudSecrets(mergedPlain, user.uid);
+      runtime.android.secretsPlainCache = mergedPlain;
+      const secretsRef = doc(db, "users", user.uid, "vault_settings", "secrets");
+      const baseFields = {
+        format: ANDROID_CLOUD_SECRETS_FORMAT,
+        envelopeJson,
+        updatedAt: serverTimestamp(),
+      };
+      if (runtime.android.hasSecretsDoc) {
+        if (runtime.android.secretsMeta.missingUserId) baseFields.userId = user.uid;
+        if (runtime.android.secretsMeta.missingCreatedAt) baseFields.createdAt = serverTimestamp();
+        await updateDoc(secretsRef, baseFields);
+        runtime.android.secretsMeta = { missingUserId: false, missingCreatedAt: false };
+      } else {
+        await setDoc(secretsRef, {
+          ...baseFields,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        runtime.android.hasSecretsDoc = true;
+      }
+    }
+
     function lockVault(notify = true) {
       runtime.sessionCrypto.unlocked = false;
       runtime.sessionCrypto.aesKey = null;
@@ -2505,7 +3150,7 @@
       renderAll();
     }
 
-    async function reEncryptAndPersistSecrets() {
+    async function reEncryptAndPersistSecrets(pushToAndroid = true) {
       const sc = runtime.sessionCrypto;
       if (!sc.unlocked || !sc.aesKey) throw new Error("Vault is locked");
       const envelope = await sealSecretsWithKey(
@@ -2520,6 +3165,12 @@
         keysCount: sc.secrets.keys.length,
         ccpsCount: sc.secrets.ccps.length,
       };
+      if (pushToAndroid) {
+        await pushAndroidCloudSecrets().catch((err) => {
+          console.warn("Android secrets sync note:", err);
+          showToast(`Cloud secrets sync warning: ${err.message}`);
+        });
+      }
       await pushStateToFirestore(true);
       renderVaultSections();
       renderStatusPills();
@@ -2610,14 +3261,20 @@
       $("changePinBtn").disabled = !env;
       $("googleSignInBtn").classList.toggle("hidden", Boolean(user));
       $("openEmailAuthBtn").classList.toggle("hidden", Boolean(user));
+      $("syncNowBtn").classList.toggle("hidden", !user);
       $("signOutBtn").classList.toggle("hidden", !user);
-      $("userGreeting").textContent = user
-        ? `${user.displayName || user.email} — users/${user.uid}/vaultix/state`
-        : "Local Encrypted Session — Sign in to sync users/{uid}/vaultix/state";
+      if (user) {
+        const txCount = getActiveTransactions().length;
+        const kCount = runtime.state.vaultSummary.keysCount || 0;
+        const cCount = runtime.state.vaultSummary.ccpsCount || 0;
+        $("userGreeting").textContent = `${user.displayName || user.email} — Android + Web Sync (${txCount} tx • ${kCount} keys • ${cCount} CCPs)`;
+      } else {
+        $("userGreeting").textContent = "Local Encrypted Session — Sign in to sync with Vaultix Android";
+      }
     }
 
     function renderBalanceAndCards() {
-      const { base, incomes, expenses, net } = computeTotals();
+      const { base, incomes, expenses, savings, net } = computeTotals();
       const stealth = runtime.state.stealthMode;
 
       $("totalBalanceValue").textContent = formatMoney(net);
@@ -2628,6 +3285,42 @@
       $("totalExpenseDisplay").textContent = `-${formatMoney(expenses)}`;
       $("baseBalanceInput").value = base;
 
+      const savingsCell = $("savingsFormulaCell");
+      if (savings > 0) {
+        savingsCell.classList.remove("hidden");
+        $("savingsBalanceDisplay").textContent = `-${formatMoney(savings)}`;
+        $("savingsBalanceDisplay").classList.toggle("stealth-blur", stealth);
+      } else {
+        savingsCell.classList.add("hidden");
+      }
+
+      // Android synced metadata strip (Debts / SMS Ref / Virtual Card Balance)
+      const strip = $("androidMetaStrip");
+      strip.replaceChildren();
+      const pills = [];
+      if (runtime.android.visaCardBalance > 0) {
+        pills.push(`${runtime.android.card2DisplayProvider || runtime.state.card2.provider}: ${stealth ? "•••" : formatMoney(runtime.android.visaCardBalance)}`);
+      }
+      const owedToMe = runtime.android.debts.filter((d) => d.type === "OWED_TO_ME").reduce((s, d) => s + d.remainingAmount, 0);
+      const owedByMe = runtime.android.debts.filter((d) => d.type === "OWED_BY_ME").reduce((s, d) => s + d.remainingAmount, 0);
+      if (owedToMe > 0) pills.push(`Owed To Me: +${stealth ? "•••" : formatMoney(owedToMe)} DZD`);
+      if (owedByMe > 0) pills.push(`Owed By Me: -${stealth ? "•••" : formatMoney(owedByMe)} DZD`);
+      const smsAmt = Number(runtime.android.smsSyncData?.latestSmsBalanceAmount);
+      if (Number.isFinite(smsAmt) && smsAmt >= 0) {
+        pills.push(`BaridiMob SMS: ${stealth ? "•••" : formatMoney(smsAmt)} DZD`);
+      }
+      if (pills.length > 0) {
+        strip.classList.remove("hidden");
+        for (const label of pills) {
+          const span = document.createElement("span");
+          span.className = "status-pill tabular";
+          span.textContent = label;
+          strip.appendChild(span);
+        }
+      } else {
+        strip.classList.add("hidden");
+      }
+
       // Card 1: Edahabia
       const c1 = runtime.state.card1;
       $("card1LabelBadge").textContent = c1.label || "EDAHABIA";
@@ -2635,7 +3328,7 @@
       $("card1Holder").textContent = c1.holder || "VAULTIX MEMBER";
       $("card1Expiry").textContent = c1.expiry || "12/29";
 
-      // Card 2: Visa / Bybit / Binance
+      // Card 2: Visa / Bybit / Binance / RedotPay
       const c2 = runtime.state.card2;
       const card2El = $("card2El");
       card2El.classList.remove("card-visa", "card-bybit", "card-binance");
@@ -2643,8 +3336,13 @@
       else if (c2.provider === "BINANCE") card2El.classList.add("card-binance");
       else card2El.classList.add("card-visa");
 
-      $("card2ProviderBadge").textContent = c2.provider;
-      $("card2CurrencySub").textContent = `Currency: ${c2.currency}`;
+      const displayProv = runtime.android.card2DisplayProvider && runtime.android.card2DisplayProvider !== "DEFAULT"
+        ? runtime.android.card2DisplayProvider
+        : c2.provider;
+      $("card2ProviderBadge").textContent = displayProv;
+      $("card2CurrencySub").textContent = runtime.android.visaCardBalance > 0 && !stealth
+        ? `Bal: ${formatMoney(runtime.android.visaCardBalance)} • ${c2.currency}`
+        : `Currency: ${c2.currency}`;
       const prefix = c2.provider === "BYBIT" ? "5311" : c2.provider === "BINANCE" ? "5199" : "4532";
       $("card2NumberMask").textContent = stealth ? "•••• •••• •••• ••••" : `${prefix} •••• •••• ${c2.last4 || "0000"}`;
       $("card2Holder").textContent = c2.holder || "VAULTIX MEMBER";
@@ -2657,13 +3355,14 @@
       const active = runtime.state.selectedCard;
       $("card1El").classList.toggle("active", active === "EDAHABIA");
       $("card2El").classList.toggle("active", active === "GLOBAL");
-      $("activeCardPill").textContent = active === "EDAHABIA" ? "Card: EDAHABIA" : `Card: ${c2.provider}`;
+      $("activeCardPill").textContent = active === "EDAHABIA" ? `Card: ${c1.label || "EDAHABIA"}` : `Card: ${displayProv}`;
     }
 
     function renderTransactions() {
       const listEl = $("txList");
       listEl.replaceChildren();
-      const filtered = runtime.state.transactions.filter((tx) => {
+      const source = getActiveTransactions();
+      const filtered = source.filter((tx) => {
         if (runtime.txFilter === "ALL") return true;
         return tx.type === runtime.txFilter;
       });
@@ -2714,11 +3413,13 @@
         delBtn.className = "mini-btn danger";
         delBtn.textContent = "✕";
         delBtn.title = t("delete");
-        delBtn.addEventListener("click", () => {
+        delBtn.addEventListener("click", async () => {
+          runtime.android.transactions = runtime.android.transactions.filter((x) => x.id !== tx.id);
           runtime.state.transactions = runtime.state.transactions.filter((x) => x.id !== tx.id);
-          pushStateToFirestore(false);
           renderBalanceAndCards();
           renderTransactions();
+          await deleteAndroidTransactionDoc(tx);
+          await pushStateToFirestore(false);
           showToast("Entry removed");
         });
 
@@ -2728,7 +3429,7 @@
       }
     }
 
-    function renderLockedBox(container, countText) {
+    function renderLockedBox(container, countText, itemCount = 0) {
       const hasEnv = Boolean(runtime.state.encryptedSecretsEnvelope);
       const box = document.createElement("div");
       box.className = "neu-well vault-lock-box";
@@ -2736,7 +3437,11 @@
       const p = document.createElement("p");
       p.className = "muted-note";
       p.style.margin = "0 0 12px";
-      p.textContent = hasEnv ? `${t("lockedNotice")} (${countText})` : t("setupPinNotice");
+      if (hasEnv) {
+        p.textContent = `${t("lockedNotice")} (${countText})`;
+      } else {
+        p.textContent = itemCount > 0 ? `${t("setupPinNotice")} (${countText})` : t("setupPinNotice");
+      }
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -2755,8 +3460,10 @@
       ccpEl.replaceChildren();
 
       if (!runtime.sessionCrypto.unlocked) {
-        renderLockedBox(keysEl, `${runtime.state.vaultSummary.keysCount} encrypted`);
-        renderLockedBox(ccpEl, `${runtime.state.vaultSummary.ccpsCount} encrypted`);
+        const kc = runtime.state.vaultSummary.keysCount || 0;
+        const cc = runtime.state.vaultSummary.ccpsCount || 0;
+        renderLockedBox(keysEl, `${kc} encrypted`, kc);
+        renderLockedBox(ccpEl, `${cc} encrypted`, cc);
         return;
       }
 
@@ -3050,12 +3757,14 @@
       $("themeToggleBtn").addEventListener("click", () => {
         runtime.state.themeMode = runtime.state.themeMode === "DARK" ? "LIGHT" : "DARK";
         renderAll();
+        pushAndroidPrimaryFields({ themeMode: runtime.state.themeMode });
         pushStateToFirestore(false);
       });
 
       $("langToggleBtn").addEventListener("click", () => {
         runtime.state.uiLang = runtime.state.uiLang === "en" ? "ar" : "en";
         renderAll();
+        pushAndroidPrimaryFields({ language: runtime.state.uiLang });
         pushStateToFirestore(false);
       });
 
@@ -3064,6 +3773,7 @@
         renderBalanceAndCards();
         renderTransactions();
         applyThemeAndLabels();
+        pushAndroidPrimaryFields({ stealthMode: runtime.state.stealthMode });
         pushStateToFirestore(false);
       });
 
@@ -3212,7 +3922,14 @@
         }
       });
 
+      $("syncNowBtn").addEventListener("click", async () => {
+        if (!runtime.firebase.user) return;
+        await hydrateCloudVaultForUser(runtime.firebase.user, true);
+      });
+
       $("signOutBtn").addEventListener("click", async () => {
+        clearFirestoreListeners();
+        resetAndroidRuntimeState();
         if (runtime.firebase.auth) await signOut(runtime.firebase.auth);
         lockVault(false);
         showToast("Signed out");
@@ -3247,8 +3964,10 @@
         pill.addEventListener("click", (e) => {
           e.stopPropagation();
           runtime.state.card2.provider = pill.dataset.provider;
+          runtime.android.card2DisplayProvider = pill.dataset.provider;
           runtime.state.selectedCard = "GLOBAL";
           renderBalanceAndCards();
+          pushAndroidPrimaryFields({ visaCardProvider: pill.dataset.provider });
           pushStateToFirestore(false);
         });
       });
@@ -3274,6 +3993,7 @@
         const expiry = $("cardExpiryInput").value.trim().slice(0, 7) || "12/29";
         if (runtime.editingCardTarget === "EDAHABIA") {
           runtime.state.card1 = { ...runtime.state.card1, holder, last4, expiry };
+          pushAndroidPrimaryFields({ classicCardHolderName: holder, classicCardExpiry: expiry });
         } else {
           runtime.state.card2 = {
             ...runtime.state.card2,
@@ -3282,6 +4002,7 @@
             expiry,
             currency: $("cardCurrencyInput").value,
           };
+          pushAndroidPrimaryFields({ visaCardHolderName: holder, visaCardExpiry: expiry });
         }
         closeModal("cardModal");
         renderBalanceAndCards();
@@ -3299,27 +4020,46 @@
       });
 
       $("txDate").value = todayIso();
-      $("txForm").addEventListener("submit", (e) => {
+      $("txForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const amount = Number($("txAmount").value);
         const title = $("txTitle").value.trim();
         if (!title || !Number.isFinite(amount) || amount <= 0) return;
 
-        runtime.state.transactions.unshift({
-          id: genId("tx"),
+        const nowMs = Math.max(Date.now(), (runtime.lastTxTimestampMs || 0) + 1);
+        runtime.lastTxTimestampMs = nowMs;
+        const txDocId = `tx_${nowMs}`;
+        const dateIso = $("txDate").value || todayIso();
+        const txObj = {
+          id: txDocId,
+          docId: txDocId,
           type: $("txType").value === "EXPENSE" ? "EXPENSE" : "INCOME",
-          title: title.slice(0, 80),
-          category: ($("txCategory").value.trim() || "General").slice(0, 40),
+          title: title.slice(0, 160),
+          category: ($("txCategory").value.trim() || "General").slice(0, 64),
+          note: "",
           amount: Math.round(amount * 100) / 100,
           card: $("txCard").value === "GLOBAL" ? "GLOBAL" : "EDAHABIA",
-          dateIso: $("txDate").value || todayIso(),
-        });
+          dateIso,
+          dateMillis: dateIsoToMillis(dateIso),
+          salaryCredit: false,
+          paidFromSavings: false,
+          fromAndroid: true,
+        };
+
+        runtime.android.transactions.unshift(txObj);
+        runtime.state.transactions.unshift(txObj);
         $("txTitle").value = "";
         $("txAmount").value = "";
         renderBalanceAndCards();
         renderTransactions();
-        pushStateToFirestore(false);
-        showToast("Transaction recorded");
+        try {
+          await pushAndroidTransactionDoc(txObj);
+        } catch (err) {
+          console.warn("Android transaction write error:", err);
+          showToast(`Cloud write warning: ${err.message}`);
+        }
+        await pushStateToFirestore(false);
+        showToast("Transaction synced");
       });
 
       // PIN Modal Form Submit
@@ -3337,32 +4077,56 @@
               $("pinErrorMsg").textContent = "PINs do not match.";
               return;
             }
-            const emptySecrets = { keys: [], ccps: [] };
-            const res = await createFreshEnvelope(pin, emptySecrets);
+            const androidNorm = normalizeAndroidSecretsToWeb(runtime.android.secretsPlainCache);
+            const initialSecrets = {
+              keys: androidNorm.keys,
+              ccps: androidNorm.ccps,
+            };
+            const res = await createFreshEnvelope(pin, initialSecrets);
             runtime.sessionCrypto = {
               unlocked: true,
               aesKey: res.aesKey,
               saltB64: res.saltB64,
               pinVerifierB64: res.pinVerifierB64,
               iterations: res.iterations,
-              secrets: emptySecrets,
+              secrets: initialSecrets,
             };
             runtime.state.encryptedSecretsEnvelope = res.envelope;
-            runtime.state.vaultSummary = { keysCount: 0, ccpsCount: 0 };
+            runtime.state.vaultSummary = {
+              keysCount: initialSecrets.keys.length,
+              ccpsCount: initialSecrets.ccps.length,
+            };
             await pushStateToFirestore(true);
             closeModal("pinModal");
             renderAll();
             showToast(mode === "RESET_GOOGLE" ? "Vault PIN reset safely" : "AES-256-GCM vault initialized");
           } else if (mode === "UNLOCK") {
             const res = await unlockEnvelopeWithPin(pin, runtime.state.encryptedSecretsEnvelope);
+            const hasCloudSecrets = Boolean(runtime.android.hasSecretsDoc && runtime.android.secretsPlainCache);
+            const androidNorm = normalizeAndroidSecretsToWeb(runtime.android.secretsPlainCache);
+            const finalKeys = hasCloudSecrets ? androidNorm.keys : res.secrets.keys;
+            const finalCcps = hasCloudSecrets ? androidNorm.ccps : res.secrets.ccps;
+
             runtime.sessionCrypto = {
               unlocked: true,
               aesKey: res.aesKey,
               saltB64: res.saltB64,
               pinVerifierB64: res.pinVerifierB64,
               iterations: res.iterations,
-              secrets: res.secrets,
+              secrets: { keys: finalKeys, ccps: finalCcps },
             };
+            runtime.state.vaultSummary = {
+              keysCount: finalKeys.length,
+              ccpsCount: finalCcps.length,
+            };
+            const webCountsChanged =
+              finalKeys.length !== res.secrets.keys.length || finalCcps.length !== res.secrets.ccps.length;
+            if (hasCloudSecrets && webCountsChanged) {
+              // Refresh local web envelope silently from authoritative Android cloud secrets
+              await reEncryptAndPersistSecrets(false);
+            } else if (!hasCloudSecrets && runtime.firebase.user && (finalKeys.length > 0 || finalCcps.length > 0)) {
+              await pushAndroidCloudSecrets().catch(() => {});
+            }
             closeModal("pinModal");
             renderAll();
             showToast("Vault unlocked with AES-256-GCM");
@@ -3373,16 +4137,26 @@
             }
             const oldPin = $("oldPinInput").value;
             const unlocked = await unlockEnvelopeWithPin(oldPin, runtime.state.encryptedSecretsEnvelope);
-            const res = await createFreshEnvelope(pin, unlocked.secrets);
+            const hasCloudSecrets = Boolean(runtime.android.hasSecretsDoc && runtime.android.secretsPlainCache);
+            const androidNorm = normalizeAndroidSecretsToWeb(runtime.android.secretsPlainCache);
+            const mergedSecrets = {
+              keys: hasCloudSecrets ? androidNorm.keys : unlocked.secrets.keys,
+              ccps: hasCloudSecrets ? androidNorm.ccps : unlocked.secrets.ccps,
+            };
+            const res = await createFreshEnvelope(pin, mergedSecrets);
             runtime.sessionCrypto = {
               unlocked: true,
               aesKey: res.aesKey,
               saltB64: res.saltB64,
               pinVerifierB64: res.pinVerifierB64,
               iterations: res.iterations,
-              secrets: unlocked.secrets,
+              secrets: mergedSecrets,
             };
             runtime.state.encryptedSecretsEnvelope = res.envelope;
+            runtime.state.vaultSummary = {
+              keysCount: mergedSecrets.keys.length,
+              ccpsCount: mergedSecrets.ccps.length,
+            };
             await pushStateToFirestore(true);
             closeModal("pinModal");
             renderAll();
@@ -3405,15 +4179,25 @@
 
       $("keyModalForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        runtime.sessionCrypto.secrets.keys.unshift({
-          id: genId("key"),
-          label: $("keyLabelInput").value.trim(),
-          tag: $("keyTagInput").value.trim(),
-          secret: $("keySecretInput").value,
-        });
-        await reEncryptAndPersistSecrets();
-        closeModal("keyModal");
-        showToast("Key encrypted with AES-256-GCM");
+        try {
+          runtime.sessionCrypto.secrets.keys.unshift({
+            id: genId("key"),
+            label: $("keyLabelInput").value.trim(),
+            tag: $("keyTagInput").value.trim(),
+            secret: $("keySecretInput").value,
+            category: "APP",
+            note: "",
+            isPinned: false,
+            pinnedAt: 0,
+            createdAt: Date.now(),
+            appPresetId: "custom",
+          });
+          await reEncryptAndPersistSecrets(true);
+          closeModal("keyModal");
+          showToast("Key encrypted with AES-256-GCM");
+        } catch (err) {
+          showToast(`Error saving key: ${err.message}`);
+        }
       });
 
       $("addCcpBtn").addEventListener("click", () => {
@@ -3427,17 +4211,25 @@
 
       $("ccpModalForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        runtime.sessionCrypto.secrets.ccps.unshift({
-          id: genId("ccp"),
-          label: $("ccpLabelInput").value.trim(),
-          ccpNumber: $("ccpNumberInput").value.trim(),
-          cle: $("ccpCleInput").value.trim(),
-          rip: $("ccpRipInput").value.trim(),
-          note: $("ccpNoteInput").value.trim(),
-        });
-        await reEncryptAndPersistSecrets();
-        closeModal("ccpModal");
-        showToast("CCP account encrypted & saved");
+        try {
+          runtime.sessionCrypto.secrets.ccps.unshift({
+            id: genId("ccp"),
+            label: $("ccpLabelInput").value.trim(),
+            ccpNumber: $("ccpNumberInput").value.trim(),
+            cle: $("ccpCleInput").value.trim(),
+            rip: $("ccpRipInput").value.trim(),
+            note: $("ccpNoteInput").value.trim(),
+            isPinned: false,
+            pinnedAt: 0,
+            createdAt: Date.now(),
+            appPresetId: "algerie_poste",
+          });
+          await reEncryptAndPersistSecrets(true);
+          closeModal("ccpModal");
+          showToast("CCP account encrypted & saved");
+        } catch (err) {
+          showToast(`Error saving CCP: ${err.message}`);
+        }
       });
     }
 
