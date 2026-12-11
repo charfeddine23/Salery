@@ -13,6 +13,7 @@ const val APP_NAME = "Vaultix"
 const val DEVELOPER_NAME = "Charfeddine Ka"
 const val DEVELOPER_CONTACT_TITLE = "Contact the developer"
 const val DEVELOPER_CONTACT_URL = "https://wa.me/charfeddineka"
+const val WEB_PORTAL_DEFAULT_URL = "https://vaultix-2a1b7.web.app"
 val APP_VERSION: String get() = com.example.BuildConfig.APP_VERSION_NAME
 
 interface StringsBundle {

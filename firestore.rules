@@ -256,6 +256,75 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    function isValidWebCard1(c) {
+      return c is map &&
+             c.keys().hasAll(['label', 'holder', 'last4', 'expiry']) &&
+             c.keys().hasOnly(['label', 'holder', 'last4', 'expiry']) &&
+             c.label is string && c.label.size() <= 60 &&
+             c.holder is string && c.holder.size() <= 80 &&
+             c.last4 is string && c.last4.size() <= 4 &&
+             c.expiry is string && c.expiry.size() <= 16;
+    }
+
+    function isValidWebCard2(c) {
+      return c is map &&
+             c.keys().hasAll(['provider', 'holder', 'last4', 'expiry', 'currency']) &&
+             c.keys().hasOnly(['provider', 'holder', 'last4', 'expiry', 'currency']) &&
+             c.provider in ['VISA', 'BYBIT', 'BINANCE'] &&
+             c.holder is string && c.holder.size() <= 80 &&
+             c.last4 is string && c.last4.size() <= 4 &&
+             c.expiry is string && c.expiry.size() <= 16 &&
+             c.currency in ['USD', 'EUR', 'USDT', 'DZD'];
+    }
+
+    function isValidWebVaultSummary(s) {
+      return s is map &&
+             s.keys().hasAll(['keysCount', 'ccpsCount']) &&
+             s.keys().hasOnly(['keysCount', 'ccpsCount']) &&
+             s.keysCount is int && s.keysCount >= 0 && s.keysCount <= 1000 &&
+             s.ccpsCount is int && s.ccpsCount >= 0 && s.ccpsCount <= 1000;
+    }
+
+    function isValidWebEnvelope(env) {
+      return env == null ||
+             (env is map &&
+              env.keys().hasAll([
+                'format', 'kdf', 'iterations', 'saltB64', 'ivB64',
+                'ciphertextB64', 'pinVerifierB64', 'updatedEpochMs'
+              ]) &&
+              env.keys().hasOnly([
+                'format', 'kdf', 'iterations', 'saltB64', 'ivB64',
+                'ciphertextB64', 'pinVerifierB64', 'updatedEpochMs'
+              ]) &&
+              env.format == 'VAULTIX_WEB_GCM_V1' &&
+              env.kdf == 'PBKDF2-SHA256' &&
+              env.iterations is int && env.iterations >= 100000 && env.iterations <= 1000000 &&
+              env.saltB64 is string && env.saltB64.size() >= 16 && env.saltB64.size() <= 128 &&
+              env.ivB64 is string && env.ivB64.size() >= 12 && env.ivB64.size() <= 64 &&
+              env.ciphertextB64 is string && env.ciphertextB64.size() >= 1 && env.ciphertextB64.size() <= 600000 &&
+              env.pinVerifierB64 is string && env.pinVerifierB64.size() >= 16 && env.pinVerifierB64.size() <= 128 &&
+              env.updatedEpochMs is int && env.updatedEpochMs >= 0);
+    }
+
+    function isValidWebVaultState(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.schemaVersion is int && data.schemaVersion == 1 &&
+             data.baseBalance is number && data.baseBalance >= 0 &&
+             data.selectedCard in ['EDAHABIA', 'GLOBAL'] &&
+             isValidWebCard1(data.card1) &&
+             isValidWebCard2(data.card2) &&
+             data.transactions is list && data.transactions.size() <= 500 &&
+             isValidWebVaultSummary(data.vaultSummary) &&
+             isValidWebEnvelope(data.encryptedSecretsEnvelope) &&
+             data.themeMode in ['DARK', 'LIGHT'] &&
+             data.uiLang in ['en', 'ar'] &&
+             data.stealthMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if isOwner(userId);
@@ -561,6 +630,37 @@ service cloud.firestore {
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(backupId);
+      }
+
+      match /vaultix/state {
+        allow get: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         request.resource.data.keys().hasAll([
+                           'userId', 'schemaVersion', 'baseBalance', 'selectedCard',
+                           'card1', 'card2', 'transactions', 'vaultSummary',
+                           'encryptedSecretsEnvelope', 'themeMode', 'uiLang',
+                           'stealthMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         request.resource.data.keys().hasOnly([
+                           'userId', 'schemaVersion', 'baseBalance', 'selectedCard',
+                           'card1', 'card2', 'transactions', 'vaultSummary',
+                           'encryptedSecretsEnvelope', 'themeMode', 'uiLang',
+                           'stealthMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWebVaultState(request.resource.data, userId);
+
+        allow update: if isOwner(userId) &&
+                         canKeepOrRepairMeta(resource.data, request.resource.data) &&
+                         isValidWebVaultState(request.resource.data, userId) &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'userId', 'schemaVersion', 'baseBalance', 'selectedCard',
+                           'card1', 'card2', 'transactions', 'vaultSummary',
+                           'encryptedSecretsEnvelope', 'themeMode', 'uiLang',
+                           'stealthMode', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId);
       }
     }
   }

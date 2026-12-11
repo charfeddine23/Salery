@@ -5,6 +5,57 @@
       "rules": "firestore.rules"
     }
   ],
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      ".*",
+      ".*/**",
+      "*/**",
+      "app/**",
+      "gradle/**",
+      "build/**",
+      "*.kts",
+      "*.pro",
+      "*.jks",
+      "*.keystore",
+      "*.base64",
+      "*.js",
+      "*.json",
+      "*.rules",
+      "*.md",
+      "gradlew",
+      "gradlew.bat"
+    ],
+    "headers": [
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "SAMEORIGIN"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",

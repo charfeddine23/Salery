@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
@@ -88,6 +89,7 @@ fun SidebarDrawer(
     updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
     onCheckForUpdates: () -> Unit = {},
     onTogglePowerSaving: (Boolean) -> Unit = {},
+    onBeforeExternalFlow: () -> Unit = {},
     googleAuthState: GoogleAuthUiState = GoogleAuthUiState.SignedOut,
     modifier: Modifier = Modifier
 ) {
@@ -450,6 +452,68 @@ fun SidebarDrawer(
                                 .background(colors.adaptiveRose)
                         )
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 4b. Quick Open Web Portal (HTML) in any browser
+            val webPortalUrl = WebVaultPortalHelper.getUrl(context)
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("drawer_web_portal_button"),
+                backgroundColor = colors.glassCard,
+                borderColor = colors.adaptiveCyan.copy(alpha = 0.35f).solidOver(colors.glassCard),
+                shape = RoundedCornerShape(18.dp),
+                onClick = {
+                    onBeforeExternalFlow()
+                    WebVaultPortalHelper.openInAnyBrowser(context, webPortalUrl, isArabic)
+                }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.adaptiveCyan.copy(alpha = 0.14f).solidOver(colors.glassCard)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = null,
+                            tint = colors.adaptiveCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = isolateLtr(webPortalUrl),
+                            color = colors.adaptiveCyan,
+                            fontSize = 10.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = if (isArabic) "فتح في المتصفح" else "Open in browser",
+                        tint = colors.adaptiveCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
 

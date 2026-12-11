@@ -568,3 +568,127 @@ test("vault_settings/secrets & archived_sms: encrypted owner-only storage and cr
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("archived_sms").get());
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("archived_sms").get());
 });
+
+test("vaultix/state web vault: owner-only CRUD, strict AES-GCM envelope, and secret exclusion", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const created = new Date(Date.now() - 5000);
+
+  const validState = {
+    userId: ALICE_UID,
+    schemaVersion: 1,
+    baseBalance: 120000,
+    selectedCard: "EDAHABIA",
+    card1: {
+      label: "Edahabia Gold",
+      holder: "ALICE BENALI",
+      last4: "4821",
+      expiry: "09/29",
+    },
+    card2: {
+      provider: "BYBIT",
+      holder: "ALICE BENALI",
+      last4: "7740",
+      expiry: "11/28",
+      currency: "USDT",
+    },
+    transactions: [
+      {
+        id: "tx_w1",
+        type: "INCOME",
+        title: "Freelance Retainer",
+        category: "Client",
+        amount: 35000,
+        card: "EDAHABIA",
+        dateIso: "2026-12-10",
+      },
+    ],
+    vaultSummary: {
+      keysCount: 2,
+      ccpsCount: 1,
+    },
+    encryptedSecretsEnvelope: {
+      format: "VAULTIX_WEB_GCM_V1",
+      kdf: "PBKDF2-SHA256",
+      iterations: 150000,
+      saltB64: "dGVzdF9zYWx0XzE2Ynl0ZXM=",
+      ivB64: "dGVzdF9pdl8xMmJ5",
+      ciphertextB64: "ZW5jcnlwdGVkX3BheWxvYWRfYmluYXJ5",
+      pinVerifierB64: "dmVyaWZpZXJfc2hhMjU2X2Jhc2U2NA==",
+      updatedEpochMs: 1700000000000,
+    },
+    themeMode: "DARK",
+    uiLang: "en",
+    stealthMode: false,
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").set(validState)
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").get()
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
+      baseBalance: 145000,
+      themeMode: "LIGHT",
+      uiLang: "ar",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject unauthenticated & cross-user access
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").get());
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").set({
+      ...validState,
+      userId: BOB_UID,
+    })
+  );
+
+  // Reject plaintext secrets / raw PIN injection
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
+      pin: "1234",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject negative baseBalance or malformed envelope
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
+      baseBalance: -50,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
+      encryptedSecretsEnvelope: {
+        format: "PLAINTEXT",
+        kdf: "NONE",
+        iterations: 1,
+        saltB64: "short",
+        ivB64: "short",
+        ciphertextB64: "raw",
+        pinVerifierB64: "short",
+        updatedEpochMs: 1,
+      },
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject createdAt tampering
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
+      createdAt: new Date(Date.now() - 200),
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+});
+

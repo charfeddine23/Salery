@@ -1,0 +1,41 @@
+name: Deploy Web Vault (Firebase Hosting)
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'firebase.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-hosting:
+    name: Deploy index.html to vaultix-2a1b7.web.app
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Firebase Hosting Service Account Secret
+        id: check_secret
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_SA" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Notice: Add FIREBASE_SERVICE_ACCOUNT secret in GitHub Settings to enable automatic Hosting deployment, or run 'firebase deploy --only hosting' locally."
+          fi
+
+      - name: Deploy to Firebase Hosting (Live)
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: vaultix-2a1b7
+          channelId: live

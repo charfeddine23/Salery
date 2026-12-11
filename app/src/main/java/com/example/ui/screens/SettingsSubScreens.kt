@@ -122,6 +122,7 @@ import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.components.LiquidLanguageSegmentedControl
 import com.example.ui.components.LiquidThemeSegmentedControl
 import com.example.ui.components.VaultixLogoContainer
+import com.example.ui.components.WebVaultPortalCard
 import com.example.ui.components.WhatsAppLogoIcon
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.APP_NAME
@@ -465,6 +466,14 @@ fun AccountSettingsScreen(
                 backupDriveTitle = strings.backupDriveTitle,
                 onSaveClick = onOpenBackupRestore,
                 onRestoreClick = onOpenBackupRestore
+            )
+        }
+
+        // 4. Vaultix Web Portal (HTML) Link Card
+        item(key = "account_web_portal_card") {
+            WebVaultPortalCard(
+                isArabic = isArabic,
+                onBeforeExternalFlow = onBeforeExternalFlow
             )
         }
     }
@@ -2542,6 +2551,7 @@ private fun LanguageOptionRow(
 
 @Composable
 fun DeveloperSettingsScreen(
+    onBeforeExternalFlow: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = AppStrings.current
@@ -2654,6 +2664,13 @@ fun DeveloperSettingsScreen(
                     }
                 }
             }
+        }
+
+        item(key = "developer_web_portal_card") {
+            WebVaultPortalCard(
+                isArabic = isArabic,
+                onBeforeExternalFlow = onBeforeExternalFlow
+            )
         }
     }
 }

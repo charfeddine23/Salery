@@ -133,7 +133,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val LuxuryCardRevealEasing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
+private val LuxuryCardRevealEasing = CubicBezierEasing(0.16f, 1.0f, 0.30f, 1.0f)
 
 private fun smoothstepFraction(edge0: Float, edge1: Float, x: Float): Float {
     if (edge1 <= edge0) return if (x >= edge1) 1f else 0f
@@ -713,23 +713,22 @@ internal fun StackedAuraHeroCardDeck(
 
     val clampedP = revealFraction.coerceIn(0f, 1f)
     val overshootRaw = (revealFraction - 1f).coerceAtLeast(0f)
-    val overshootDp = (overshootRaw * 16f).dp
+    val overshootDp = (overshootRaw * 12f).dp
     val easedP = LuxuryCardRevealEasing.transform(clampedP)
     val currentCardHeight = lerp(106.dp, 222.dp, easedP) + overshootDp
     val pagerTopPadding = lerp(26.dp, 4.dp, easedP)
 
-    // Multi-stage choreographed reveal curves
-    val backPeekProgress = smoothstepFraction(0f, 0.48f, clampedP)
+    // Multi-stage choreographed reveal curves (calm, velvety cross-dissolve)
+    val backPeekProgress = smoothstepFraction(0f, 0.56f, clampedP)
     val backPeekAlpha = (1f - backPeekProgress).coerceIn(0f, 1f)
-    val auraSurfaceAlpha = (1f - smoothstepFraction(0.14f, 0.72f, clampedP)).coerceIn(0f, 1f)
-    val auraContentAlpha = (1f - smoothstepFraction(0f, 0.44f, clampedP)).coerceIn(0f, 1f)
-    val officialLayerAlpha = smoothstepFraction(0.08f, 0.56f, clampedP)
-    val outerAuraBorderAlpha = (1f - smoothstepFraction(0.32f, 0.84f, clampedP)).coerceIn(0f, 1f)
+    val auraSurfaceAlpha = (1f - smoothstepFraction(0.16f, 0.76f, clampedP)).coerceIn(0f, 1f)
+    val auraContentAlpha = (1f - smoothstepFraction(0f, 0.46f, clampedP)).coerceIn(0f, 1f)
+    val officialLayerAlpha = smoothstepFraction(0.10f, 0.62f, clampedP)
+    val outerAuraBorderAlpha = (1f - smoothstepFraction(0.36f, 0.88f, clampedP)).coerceIn(0f, 1f)
     val liftWave = if (reduceMotion) 0f else sin(easedP * PI).toFloat().coerceIn(0f, 1f)
     val sheenPulse = if (reduceMotion) 0f else sin(clampedP * PI).toFloat().coerceIn(0f, 1f)
-    val hintAlpha = smoothstepFraction(0.48f, 0.92f, clampedP)
+    val hintAlpha = smoothstepFraction(0.54f, 0.94f, clampedP)
 
-    val latestRevealFraction by rememberUpdatedState(revealFraction)
     val latestOnDragDelta by rememberUpdatedState(onDragDelta)
     val latestOnDragSettle by rememberUpdatedState(onDragSettle)
 
@@ -746,27 +745,26 @@ internal fun StackedAuraHeroCardDeck(
                     velocityTracker.addPosition(down.uptimeMillis, down.position)
                     var claimed = false
                     val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-                        if (latestRevealFraction > 0.02f || over > 0f) {
-                            change.consume()
-                            claimed = true
-                            velocityTracker.addPosition(change.uptimeMillis, change.position)
-                            latestOnDragDelta(over)
-                        }
+                        change.consume()
+                        claimed = true
+                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                        latestOnDragDelta(over)
                     }
                     if (drag != null && claimed) {
-                        var dragging = true
-                        while (dragging) {
+                        var pointerId = drag.id
+                        while (true) {
                             val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == drag.id }
-                            if (change == null || !change.pressed || change.isConsumed) {
-                                dragging = false
-                            } else {
-                                val dy = change.position.y - change.previousPosition.y
-                                if (dy != 0f) {
-                                    change.consume()
-                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    latestOnDragDelta(dy)
-                                }
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                                ?: event.changes.firstOrNull { it.pressed }
+                            if (change == null || !change.pressed) {
+                                break
+                            }
+                            pointerId = change.id
+                            val dy = change.position.y - change.previousPosition.y
+                            if (dy != 0f) {
+                                change.consume()
+                                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                latestOnDragDelta(dy)
                             }
                         }
                         val vy = velocityTracker.calculateVelocity().y
@@ -887,10 +885,10 @@ internal fun StackedAuraHeroCardDeck(
                         .fillMaxWidth()
                         .height(currentCardHeight)
                         .graphicsLayer {
-                            cameraDistance = 18f * density.density
+                            cameraDistance = 20f * density.density
                             if (!reduceMotion) {
-                                rotationX = -5.8f * liftWave
-                                val focusScale = 1f + 0.022f * liftWave + overshootRaw * 0.015f
+                                rotationX = -4.2f * liftWave
+                                val focusScale = 1f + 0.016f * liftWave + overshootRaw * 0.010f
                                 scaleX = focusScale
                                 scaleY = focusScale
                             }
@@ -964,10 +962,10 @@ internal fun StackedAuraHeroCardDeck(
                                 .graphicsLayer {
                                     alpha = officialLayerAlpha
                                     if (!reduceMotion) {
-                                        val s = 0.94f + 0.06f * easedP
+                                        val s = 0.955f + 0.045f * easedP
                                         scaleX = s
                                         scaleY = s
-                                        translationY = -(1f - easedP) * 22f
+                                        translationY = -(1f - easedP) * 16f
                                     }
                                 }
                         ) {
@@ -977,7 +975,7 @@ internal fun StackedAuraHeroCardDeck(
 
                     // Layer 2: Compact Aura Card Strip (fades & glides cleanly out before official text overlaps)
                     if (auraContentAlpha > 0.01f) {
-                        val compactDismiss = smoothstepFraction(0f, 0.44f, clampedP)
+                        val compactDismiss = smoothstepFraction(0f, 0.46f, clampedP)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -986,10 +984,10 @@ internal fun StackedAuraHeroCardDeck(
                                 .graphicsLayer {
                                     alpha = auraContentAlpha
                                     if (!reduceMotion) {
-                                        val s = 1f - 0.045f * compactDismiss
+                                        val s = 1f - 0.035f * compactDismiss
                                         scaleX = s
                                         scaleY = s
-                                        translationY = -20f * compactDismiss
+                                        translationY = -16f * compactDismiss
                                     }
                                 }
                                 .padding(horizontal = 22.dp),

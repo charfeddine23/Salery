@@ -16,6 +16,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +77,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -358,36 +362,31 @@ fun CardsHubScreen(
         val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
         var savedCardRevealed by rememberSaveable { mutableStateOf(false) }
         val cardRevealAnim = remember { Animatable(if (savedCardRevealed) 1f else 0f) }
-        LaunchedEffect(cardRevealAnim.value >= 0.5f) {
-            savedCardRevealed = cardRevealAnim.value >= 0.5f
-        }
-        val revealDistancePx = with(density) { 142.dp.toPx() }
+        val revealDistancePx = with(density) { 176.dp.toPx() }
+        val openFlingVelocityPx = with(density) { 210.dp.toPx() }
+        val foldFlingVelocityPx = with(density) { 250.dp.toPx() }
+        val collapseFlingVelocityPx = with(density) { 240.dp.toPx() }
         val revealFraction = cardRevealAnim.value
         val revealClamped = revealFraction.coerceIn(0f, 1f)
-        val revealEased = remember { CubicBezierEasing(0.22f, 1.0f, 0.36f, 1f) }.transform(revealClamped)
-        val overshootDp = ((revealFraction - 1f).coerceAtLeast(0f) * 18f).dp
+        val revealEased = remember { CubicBezierEasing(0.16f, 1.0f, 0.30f, 1.0f) }.transform(revealClamped)
+        val overshootDp = ((revealFraction - 1f).coerceAtLeast(0f) * 12f).dp
         val revealSpringSpec = remember(reduceMotion) {
             if (reduceMotion) tween<Float>(durationMillis = 160, easing = FastOutSlowInEasing)
-            else spring<Float>(dampingRatio = 0.86f, stiffness = 250f)
+            else spring<Float>(dampingRatio = 0.95f, stiffness = 175f)
         }
+        val collapseSpringSpec = remember(reduceMotion) {
+            if (reduceMotion) tween<Float>(durationMillis = 160, easing = FastOutSlowInEasing)
+            else spring<Float>(dampingRatio = 0.94f, stiffness = 230f)
+        }
+        var isCardSettledOpen by remember { mutableStateOf(savedCardRevealed) }
         var crossedRevealThreshold by remember { mutableStateOf(savedCardRevealed) }
 
         fun applyRubberBandReveal(raw: Float): Float {
             return if (raw > 1f) {
                 val extra = raw - 1f
-                1f + (extra / (1f + extra * 3.4f)) * 0.14f
+                1f + (extra / (1f + extra * 3.8f)) * 0.11f
             } else {
                 raw.coerceAtLeast(0f)
-            }
-        }
-
-        BackHandler(enabled = cardRevealAnim.value > 0.05f && !showManageCardsDialog) {
-            crossedRevealThreshold = false
-            scope.launch {
-                cardRevealAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = revealSpringSpec
-                )
             }
         }
 
@@ -406,26 +405,145 @@ fun CardsHubScreen(
         val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
         val collapseAnim = remember { Animatable(0f) }
 
-    val nestedScrollConnection = remember(maxCollapsePx, revealDistancePx, revealSpringSpec) {
+        fun handleUnifiedVerticalDrag(dy: Float, allowRevealOpen: Boolean = true): Float {
+            if (dy == 0f) return 0f
+            var remaining = dy
+            var consumed = 0f
+            if (remaining > 0f) {
+                val currentCollapse = collapseAnim.value
+                if (currentCollapse > 0f) {
+                    val expand = remaining.coerceAtMost(currentCollapse)
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        collapseAnim.snapTo((currentCollapse - expand).coerceAtLeast(0f))
+                    }
+                    consumed += expand
+                    remaining -= expand
+                }
+                val collapseAfter = (currentCollapse - consumed).coerceAtLeast(0f)
+                if (allowRevealOpen && remaining > 0.25f && collapseAfter <= 0.5f) {
+                    val nextVal = applyRubberBandReveal(cardRevealAnim.value + (remaining / revealDistancePx))
+                    if (!isCardSettledOpen && !crossedRevealThreshold && nextVal >= 0.24f) {
+                        crossedRevealThreshold = true
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        cardRevealAnim.snapTo(nextVal)
+                    }
+                    consumed += remaining
+                }
+            } else {
+                val currentReveal = cardRevealAnim.value
+                var revealAfter = currentReveal
+                if (currentReveal > 0.005f) {
+                    val stepFraction = -remaining / revealDistancePx
+                    val consumedFraction = stepFraction.coerceAtMost(currentReveal)
+                    val nextVal = (currentReveal - consumedFraction).coerceAtLeast(0f)
+                    revealAfter = nextVal
+                    if (nextVal <= 0.005f) {
+                        isCardSettledOpen = false
+                        crossedRevealThreshold = false
+                        savedCardRevealed = false
+                    } else if (isCardSettledOpen && crossedRevealThreshold && nextVal <= 0.72f) {
+                        crossedRevealThreshold = false
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        cardRevealAnim.snapTo(nextVal)
+                    }
+                    val usedDy = -consumedFraction * revealDistancePx
+                    consumed += usedDy
+                    remaining -= usedDy
+                }
+                if (remaining < -0.25f && revealAfter <= 0.005f && collapseAnim.value < maxCollapsePx) {
+                    val currentCollapse = collapseAnim.value
+                    val usedCollapse = (-remaining).coerceAtMost(maxCollapsePx - currentCollapse)
+                    if (usedCollapse > 0f) {
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            collapseAnim.snapTo((currentCollapse + usedCollapse).coerceAtMost(maxCollapsePx))
+                        }
+                        consumed -= usedCollapse
+                    }
+                }
+            }
+            return consumed
+        }
+
+        fun settleCardReveal(velocityY: Float) {
+            val currentVal = cardRevealAnim.value
+            val projected = currentVal + (velocityY / revealDistancePx) * 0.14f
+            val target = if (!isCardSettledOpen) {
+                when {
+                    velocityY > openFlingVelocityPx -> 1f
+                    velocityY < -foldFlingVelocityPx -> 0f
+                    projected >= 0.24f -> 1f
+                    else -> 0f
+                }
+            } else {
+                when {
+                    velocityY < -foldFlingVelocityPx -> 0f
+                    velocityY > openFlingVelocityPx -> 1f
+                    projected <= 0.72f -> 0f
+                    else -> 1f
+                }
+            }
+            val targetOpen = target > 0.5f
+            if (targetOpen != isCardSettledOpen &&
+                ((targetOpen && !crossedRevealThreshold) || (!targetOpen && crossedRevealThreshold))
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            isCardSettledOpen = targetOpen
+            crossedRevealThreshold = targetOpen
+            savedCardRevealed = targetOpen
+            val calmInitialVel = (velocityY / revealDistancePx * 0.55f).coerceIn(-2.4f, 2.4f)
+            scope.launch {
+                cardRevealAnim.animateTo(
+                    targetValue = target,
+                    animationSpec = revealSpringSpec,
+                    initialVelocity = calmInitialVel
+                )
+            }
+        }
+
+        fun settleSheetCollapse(velocityY: Float) {
+            val currentCollapse = collapseAnim.value
+            if (currentCollapse !in 1f..(maxCollapsePx - 1f)) return
+            val projected = currentCollapse - (velocityY * 0.14f)
+            val target = when {
+                velocityY < -collapseFlingVelocityPx -> maxCollapsePx
+                velocityY > collapseFlingVelocityPx -> 0f
+                projected >= maxCollapsePx * 0.42f -> maxCollapsePx
+                else -> 0f
+            }
+            val calmInitialVel = (-velocityY * 0.45f).coerceIn(-900f, 900f)
+            scope.launch {
+                collapseAnim.animateTo(
+                    targetValue = target,
+                    animationSpec = collapseSpringSpec,
+                    initialVelocity = calmInitialVel
+                )
+            }
+        }
+
+        BackHandler(enabled = cardRevealAnim.value > 0.05f && !showManageCardsDialog) {
+            isCardSettledOpen = false
+            crossedRevealThreshold = false
+            savedCardRevealed = false
+            scope.launch {
+                cardRevealAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = revealSpringSpec
+                )
+            }
+        }
+
+    val nestedScrollConnection = remember(maxCollapsePx, revealDistancePx, revealSpringSpec, collapseSpringSpec) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
-                if (dy < 0f && cardRevealAnim.value > 0.01f) {
-                    val stepFraction = (-dy / revealDistancePx)
-                    val consumedFraction = stepFraction.coerceAtMost(cardRevealAnim.value)
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        val nextVal = (cardRevealAnim.value - consumedFraction).coerceAtLeast(0f)
-                        if (nextVal < 0.30f) crossedRevealThreshold = false
-                        cardRevealAnim.snapTo(nextVal)
-                    }
-                    return Offset(0f, -consumedFraction * revealDistancePx)
-                }
-                if (dy < 0f && collapseAnim.value < maxCollapsePx) {
-                    val consumed = (-dy).coerceAtMost(maxCollapsePx - collapseAnim.value)
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        collapseAnim.snapTo(collapseAnim.value + consumed)
-                    }
-                    return Offset(0f, -consumed)
+                if (dy < 0f && (cardRevealAnim.value > 0.005f || collapseAnim.value < maxCollapsePx)) {
+                    val consumed = handleUnifiedVerticalDrag(dy, allowRevealOpen = false)
+                    if (consumed != 0f) return Offset(0f, consumed)
                 }
                 return Offset.Zero
             }
@@ -436,56 +554,29 @@ fun CardsHubScreen(
                 source: NestedScrollSource
             ): Offset {
                 val dy = available.y
-                if (dy > 0f && collapseAnim.value > 0f) {
-                    val expand = dy.coerceAtMost(collapseAnim.value)
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        collapseAnim.snapTo(collapseAnim.value - expand)
-                    }
-                    return Offset(0f, expand)
-                }
-                if (dy > 0f &&
-                    collapseAnim.value <= 0.5f &&
-                    consumed.y == 0f &&
-                    source == NestedScrollSource.UserInput
-                ) {
-                    val deltaFraction = dy / (revealDistancePx * 1.15f)
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        val nextVal = applyRubberBandReveal(cardRevealAnim.value + deltaFraction)
-                        if (!crossedRevealThreshold && nextVal >= 0.38f) {
-                            crossedRevealThreshold = true
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        cardRevealAnim.snapTo(nextVal)
-                    }
-                    return Offset(0f, dy)
+                if (dy > 0f && (collapseAnim.value > 0f || (consumed.y == 0f && source == NestedScrollSource.UserInput))) {
+                    val used = handleUnifiedVerticalDrag(
+                        dy = dy,
+                        allowRevealOpen = consumed.y == 0f && source == NestedScrollSource.UserInput
+                    )
+                    if (used != 0f) return Offset(0f, used)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (cardRevealAnim.value > 0.01f) {
-                    val projectedReveal = cardRevealAnim.value + (available.y / revealDistancePx) * 0.16f
-                    val targetReveal = when {
-                        available.y < -360f -> 0f
-                        available.y > 780f && cardRevealAnim.value >= 0.08f -> 1f
-                        projectedReveal >= 0.38f -> 1f
-                        else -> 0f
-                    }
-                    crossedRevealThreshold = targetReveal > 0.5f
-                    cardRevealAnim.animateTo(
-                        targetValue = targetReveal,
-                        animationSpec = revealSpringSpec,
-                        initialVelocity = (available.y / revealDistancePx).coerceIn(-6f, 6f)
-                    )
+                var consumedVerticalVelocity = false
+                if (cardRevealAnim.value > 0.005f &&
+                    (cardRevealAnim.value !in 0.995f..1.005f || available.y < 0f || !isCardSettledOpen)
+                ) {
+                    settleCardReveal(available.y)
+                    consumedVerticalVelocity = true
                 }
                 if (collapseAnim.value in 1f..(maxCollapsePx - 1f)) {
-                    val target = if (collapseAnim.value > maxCollapsePx * 0.45f) maxCollapsePx else 0f
-                    collapseAnim.animateTo(
-                        targetValue = target,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
-                    )
+                    settleSheetCollapse(available.y)
+                    consumedVerticalVelocity = true
                 }
-                return Velocity.Zero
+                return if (consumedVerticalVelocity) Velocity(0f, available.y) else Velocity.Zero
             }
         }
     }
@@ -782,11 +873,48 @@ fun CardsHubScreen(
             .nestedScroll(nestedScrollConnection)
     ) {
         // 1. Midnight-to-Royal-Indigo Header (Top Bar + Centered Balance + Delta Pill)
+        val latestHeaderVerticalDrag by androidx.compose.runtime.rememberUpdatedState(::handleUnifiedVerticalDrag)
+        val latestHeaderSettleCard by androidx.compose.runtime.rememberUpdatedState(::settleCardReveal)
+        val latestHeaderSettleCollapse by androidx.compose.runtime.rememberUpdatedState(::settleSheetCollapse)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .onSizeChanged { measuredHeaderTopPx = it.height }
+                .pointerInput(Unit) {
+                    val velocityTracker = VelocityTracker()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        velocityTracker.resetTracking()
+                        velocityTracker.addPosition(down.uptimeMillis, down.position)
+                        var claimed = false
+                        val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                            change.consume()
+                            claimed = true
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            latestHeaderVerticalDrag(over, true)
+                        }
+                        if (drag != null && claimed) {
+                            var pointerId = drag.id
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: event.changes.firstOrNull { it.pressed }
+                                if (change == null || !change.pressed) break
+                                pointerId = change.id
+                                val dy = change.position.y - change.previousPosition.y
+                                if (dy != 0f) {
+                                    change.consume()
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    latestHeaderVerticalDrag(dy, true)
+                                }
+                            }
+                            val vy = velocityTracker.calculateVelocity().y
+                            if (cardRevealAnim.value > 0.005f) latestHeaderSettleCard(vy)
+                            if (collapseAnim.value in 1f..(maxCollapsePx - 1f)) latestHeaderSettleCollapse(vy)
+                        }
+                    }
+                }
                 .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -1067,42 +1195,16 @@ fun CardsHubScreen(
                             }
                         },
                         onDragDelta = { dy ->
-                            val deltaFraction = dy / revealDistancePx
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                val nextVal = applyRubberBandReveal(cardRevealAnim.value + deltaFraction)
-                                if (!crossedRevealThreshold && nextVal >= 0.38f) {
-                                    crossedRevealThreshold = true
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                } else if (crossedRevealThreshold && nextVal < 0.24f) {
-                                    crossedRevealThreshold = false
-                                }
-                                cardRevealAnim.snapTo(nextVal)
-                            }
+                            handleUnifiedVerticalDrag(dy)
                         },
                         onDragSettle = { velocityY ->
-                            scope.launch {
-                                val projected = cardRevealAnim.value + (velocityY / revealDistancePx) * 0.16f
-                                val target = when {
-                                    velocityY > 360f -> 1f
-                                    velocityY < -360f -> 0f
-                                    projected >= 0.38f -> 1f
-                                    else -> 0f
-                                }
-                                crossedRevealThreshold = target > 0.5f
-                                if ((target == 1f && cardRevealAnim.value < 0.95f) ||
-                                    (target == 0f && cardRevealAnim.value > 0.05f)
-                                ) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                cardRevealAnim.animateTo(
-                                    targetValue = target,
-                                    animationSpec = revealSpringSpec,
-                                    initialVelocity = (velocityY / revealDistancePx).coerceIn(-6f, 6f)
-                                )
-                            }
+                            if (cardRevealAnim.value > 0.005f) settleCardReveal(velocityY)
+                            if (collapseAnim.value in 1f..(maxCollapsePx - 1f)) settleSheetCollapse(velocityY)
                         },
                         onFoldRequest = {
+                            isCardSettledOpen = false
                             crossedRevealThreshold = false
+                            savedCardRevealed = false
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             scope.launch {
                                 cardRevealAnim.animateTo(

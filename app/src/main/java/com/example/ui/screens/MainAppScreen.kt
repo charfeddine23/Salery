@@ -787,6 +787,9 @@ private fun AuthenticatedVaultContent(
                             onTogglePowerSaving = { enabled ->
                                 viewModel.setPowerSavingModeEnabled(enabled)
                             },
+                            onBeforeExternalFlow = {
+                                viewModel.suppressNextAutoLockForExternalFlow()
+                            },
                             googleAuthState = googleAuthState
                         )
                     }
@@ -1501,7 +1504,9 @@ private fun AuthenticatedVaultContent(
                                         viewModel.setLanguage(lang)
                                     }
                                 )
-                                "settings_developer" -> DeveloperSettingsScreen()
+                                "settings_developer" -> DeveloperSettingsScreen(
+                                    onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() }
+                                )
                                 "theme_engine" -> ThemeEngineScreen(
                                     currentDesignStyle = userSettings.designStyle,
                                     currentThemeMode = userSettings.themeMode,
