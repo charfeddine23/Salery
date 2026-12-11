@@ -10,21 +10,9 @@
     "ignore": [
       ".*",
       ".*/**",
-      "*/**",
-      "app/**",
-      "gradle/**",
-      "build/**",
-      "*.kts",
-      "*.pro",
-      "*.jks",
-      "*.keystore",
-      "*.base64",
-      "*.js",
-      "*.json",
-      "*.rules",
-      "*.md",
-      "gradlew",
-      "gradlew.bat"
+      "**/.*",
+      "*/**/*",
+      "!(index.html)"
     ],
     "headers": [
       {
