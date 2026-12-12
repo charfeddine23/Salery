@@ -2466,4 +2466,22 @@ class ExampleUnitTest {
       0.01
     )
   }
+
+  @Test
+  fun googleDriveBackupAndRestore_titlesAndScheduleConfig_areValid() {
+    assertEquals("Google Drive Backups & Restore", EnglishStrings.backupDriveTitle)
+    assertEquals("النسخ والاستعادة عبر جوجل درايف", ArabicStrings.backupDriveTitle)
+    assertEquals(
+      "https://www.googleapis.com/auth/drive.file",
+      com.example.cloud.GoogleDriveBackupManager.DRIVE_FILE_SCOPE
+    )
+    assertEquals(
+      listOf(6, 12, 24, 72, 168),
+      com.example.cloud.GoogleDriveAutoBackupConfig.SUPPORTED_INTERVAL_HOURS
+    )
+    val defaultConfig = com.example.cloud.GoogleDriveAutoBackupConfig()
+    assertEquals(false, defaultConfig.enabled)
+    assertEquals(24, defaultConfig.intervalHours)
+    assertEquals(true, defaultConfig.wifiOnly)
+  }
 }

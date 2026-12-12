@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -74,6 +76,10 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -81,6 +87,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,8 +114,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.cloud.CloudSyncUiState
+import com.example.cloud.DriveAuthResult
 import com.example.cloud.GoogleAuthUiState
+import com.example.cloud.GoogleDriveAutoBackupConfig
+import com.example.cloud.GoogleDriveBackupPrefs
 import com.example.data.UserSettings
 import com.example.ui.components.AppearanceLivePreviewCard
 import com.example.ui.components.AppearanceMotionAndPrivacySection
@@ -157,9 +168,15 @@ fun AccountSettingsScreen(
     lastCloudSyncMillis: Long,
     recordsCount: Int = 0,
     isSigningOutWithCloudSync: Boolean = false,
+    googleDriveConfig: GoogleDriveAutoBackupConfig = GoogleDriveAutoBackupConfig(),
     onGoogleSignIn: () -> Unit,
     onCloudSyncNow: () -> Unit,
     onOpenBackupRestore: () -> Unit,
+    onToggleAutoDriveBackup: (Boolean) -> Unit = {},
+    onSelectAutoDriveIntervalHours: (Int) -> Unit = {},
+    onToggleAutoDriveWifiOnly: (Boolean) -> Unit = {},
+    onAuthorizeGoogleDrive: suspend () -> DriveAuthResult = { DriveAuthResult.Failed("Unavailable") },
+    onHandleGoogleDriveConsentResult: (Intent?) -> Result<String> = { Result.failure(IllegalStateException("Unavailable")) },
     onSignOutToAuthScreen: (onComplete: () -> Unit) -> Unit,
     onUpdateAccountProfile: (firstName: String, lastName: String, username: String, pickedPhotoUri: Uri?, removeCustomPhoto: Boolean) -> Unit,
     onBeforeExternalFlow: () -> Unit = {},
@@ -169,6 +186,7 @@ fun AccountSettingsScreen(
     val isArabic = strings is ArabicStrings
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
+    val scope = rememberCoroutineScope()
 
     val fullName = listOf(userSettings.firstName.trim(), userSettings.lastName.trim())
         .filter { it.isNotEmpty() }
@@ -178,6 +196,79 @@ fun AccountSettingsScreen(
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
+    var driveAuthBusy by remember { mutableStateOf(false) }
+    var driveFeedbackMessage by remember { mutableStateOf<String?>(null) }
+    var driveFeedbackIsError by remember { mutableStateOf(false) }
+    var pendingAutoEnableAfterDriveConsent by remember { mutableStateOf(false) }
+
+    val driveConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val enableAutoOnSuccess = pendingAutoEnableAfterDriveConsent
+        pendingAutoEnableAfterDriveConsent = false
+        driveAuthBusy = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            onHandleGoogleDriveConsentResult(result.data)
+                .onSuccess {
+                    if (enableAutoOnSuccess) {
+                        onToggleAutoDriveBackup(true)
+                    }
+                    driveFeedbackMessage = if (isArabic) {
+                        "تم منح صلاحية جوجل درايف بنجاح ✓"
+                    } else {
+                        "Google Drive permission granted ✓"
+                    }
+                    driveFeedbackIsError = false
+                }
+                .onFailure { err ->
+                    driveFeedbackMessage = err.localizedMessage ?: if (isArabic) "تعذر تأكيد صلاحية Drive" else "Failed to confirm Drive permission"
+                    driveFeedbackIsError = true
+                }
+        } else {
+            driveFeedbackMessage = if (isArabic) {
+                "تم إلغاء منح صلاحية جوجل درايف"
+            } else {
+                "Google Drive permission cancelled"
+            }
+            driveFeedbackIsError = true
+        }
+    }
+
+    fun requestDriveAuthorization(enableAutoOnSuccess: Boolean) {
+        if (driveAuthBusy) return
+        driveAuthBusy = true
+        driveFeedbackMessage = null
+        pendingAutoEnableAfterDriveConsent = enableAutoOnSuccess
+        scope.launch {
+            when (val authRes = onAuthorizeGoogleDrive()) {
+                is DriveAuthResult.Authorized -> {
+                    driveAuthBusy = false
+                    pendingAutoEnableAfterDriveConsent = false
+                    if (enableAutoOnSuccess) {
+                        onToggleAutoDriveBackup(true)
+                    }
+                    driveFeedbackMessage = if (isArabic) {
+                        "صلاحية جوجل درايف مفعّلة ✓"
+                    } else {
+                        "Google Drive permission active ✓"
+                    }
+                    driveFeedbackIsError = false
+                }
+                is DriveAuthResult.NeedsUserConsent -> {
+                    onBeforeExternalFlow()
+                    driveConsentLauncher.launch(
+                        IntentSenderRequest.Builder(authRes.pendingIntent.intentSender).build()
+                    )
+                }
+                is DriveAuthResult.Failed -> {
+                    driveAuthBusy = false
+                    pendingAutoEnableAfterDriveConsent = false
+                    driveFeedbackMessage = authRes.message
+                    driveFeedbackIsError = true
+                }
+            }
+        }
+    }
 
     val directPhotoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -458,12 +549,26 @@ fun AccountSettingsScreen(
             )
         }
 
-        // 3. Google Drive & Backup Card (Save & Restore)
+        // 3. Google Drive Backups & Restore Card (Permissions, Auto-Schedule & Restore)
         item(key = "account_backup_card") {
             AccountBackupCard(
                 isArabic = isArabic,
                 lastBackupTimestamp = userSettings.lastBackupTimestamp,
                 backupDriveTitle = strings.backupDriveTitle,
+                googleDriveConfig = googleDriveConfig,
+                isDriveAuthBusy = driveAuthBusy,
+                driveFeedbackMessage = driveFeedbackMessage,
+                driveFeedbackIsError = driveFeedbackIsError,
+                onRequestDrivePermission = { requestDriveAuthorization(enableAutoOnSuccess = false) },
+                onToggleAutoBackup = { enabled ->
+                    if (enabled && !googleDriveConfig.drivePermissionGranted) {
+                        requestDriveAuthorization(enableAutoOnSuccess = true)
+                    } else {
+                        onToggleAutoDriveBackup(enabled)
+                    }
+                },
+                onSelectIntervalHours = onSelectAutoDriveIntervalHours,
+                onToggleWifiOnly = onToggleAutoDriveWifiOnly,
                 onSaveClick = onOpenBackupRestore,
                 onRestoreClick = onOpenBackupRestore
             )
@@ -861,21 +966,54 @@ private fun AccountCloudSyncCard(
     }
 }
 
+private fun formatDriveScheduleLabel(hours: Int, isArabic: Boolean): String = when (hours) {
+    6 -> if (isArabic) "كل 6 ساعات" else "Every 6h"
+    12 -> if (isArabic) "كل 12 ساعة" else "Every 12h"
+    24 -> if (isArabic) "يومياً (24س)" else "Daily (24h)"
+    72 -> if (isArabic) "كل 3 أيام" else "Every 3d"
+    168 -> if (isArabic) "أسبوعياً (7أ)" else "Weekly (7d)"
+    else -> if (isArabic) "كل $hours ساعة" else "Every ${hours}h"
+}
+
+private fun formatDriveChipLabel(hours: Int, isArabic: Boolean): String = when (hours) {
+    6 -> if (isArabic) "6س" else "6h"
+    12 -> if (isArabic) "12س" else "12h"
+    24 -> if (isArabic) "24س" else "24h"
+    72 -> if (isArabic) "3أ" else "3d"
+    168 -> if (isArabic) "7أ" else "7d"
+    else -> "${hours}h"
+}
+
 @Composable
 private fun AccountBackupCard(
     isArabic: Boolean,
     lastBackupTimestamp: Long,
     backupDriveTitle: String,
+    googleDriveConfig: GoogleDriveAutoBackupConfig,
+    isDriveAuthBusy: Boolean,
+    driveFeedbackMessage: String?,
+    driveFeedbackIsError: Boolean,
+    onRequestDrivePermission: () -> Unit,
+    onToggleAutoBackup: (Boolean) -> Unit,
+    onSelectIntervalHours: (Int) -> Unit,
+    onToggleWifiOnly: (Boolean) -> Unit,
     onSaveClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
     val colors = LiquidGlassTheme.colors
+    val permGranted = googleDriveConfig.drivePermissionGranted
+    val permTint = if (permGranted) colors.adaptiveEmerald else colors.adaptiveAmber
+
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("settings_google_drive_backups_button"),
         backgroundColor = colors.glassCard,
-        borderColor = colors.glassBorderSubtle,
+        borderColor = if (googleDriveConfig.enabled && permGranted) {
+            colors.adaptiveEmerald.copy(alpha = 0.42f).solidOver(colors.glassCard)
+        } else {
+            colors.glassBorderSubtle
+        },
         shape = RoundedCornerShape(22.dp)
     ) {
         Column(
@@ -895,37 +1033,261 @@ private fun AccountBackupCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.SdStorage,
+                        imageVector = Icons.Default.CloudUpload,
                         contentDescription = null,
                         tint = colors.adaptiveEmerald,
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = backupDriveTitle,
                         color = colors.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val subtitle = if (lastBackupTimestamp > 0L) {
-                        val dateLabel = isolateLtr(formatDate(lastBackupTimestamp, isArabic))
+                    Spacer(modifier = Modifier.height(3.dp))
+                    val effectiveLastTs = maxOf(lastBackupTimestamp, googleDriveConfig.lastAutoBackupTimestamp)
+                    val subtitle = if (effectiveLastTs > 0L) {
+                        val dateLabel = isolateLtr(formatDate(effectiveLastTs, isArabic))
                         if (isArabic) "آخر نسخة: $dateLabel" else "Last backup: $dateLabel"
                     } else {
-                        if (isArabic) "حفظ واستعادة النسخة على Drive أو الجهاز" else "Save & restore backup on Drive or device"
+                        if (isArabic) "نسخ احتياطي تلقائي واستعادة عبر Drive" else "Auto backups & 1-tap Drive restore"
                     }
                     Text(
                         text = subtitle,
                         color = colors.textMuted,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Real Google Drive OAuth Permission Status Pill
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(permTint.copy(alpha = 0.11f).solidOver(colors.glassCard))
+                    .border(1.dp, permTint.copy(alpha = 0.38f).solidOver(colors.glassCard), RoundedCornerShape(12.dp))
+                    .clickable(enabled = !isDriveAuthBusy, onClick = onRequestDrivePermission)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .testTag("drive_permission_status_pill"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = null,
+                        tint = permTint,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = when {
+                            isDriveAuthBusy -> if (isArabic) "جاري التحقق من صلاحية جوجل درايف..." else "Checking Google Drive access..."
+                            permGranted -> if (isArabic) "صلاحية جوجل درايف مفعّلة ✓" else "Google Drive Permission Active ✓"
+                            else -> if (isArabic) "مطلوب منح صلاحية جوجل درايف" else "Google Drive Permission Required"
+                        },
+                        color = permTint,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!permGranted && !isDriveAuthBusy) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isArabic) "تفعيل" else "Grant",
+                        color = permTint,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                } else if (isDriveAuthBusy) {
+                    CircularProgressIndicator(
+                        color = permTint,
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = colors.glassBorderSubtle, thickness = 0.7.dp)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Auto-Backup Toggle Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleAutoBackup(!googleDriveConfig.enabled) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = if (googleDriveConfig.enabled) colors.adaptiveEmerald else colors.textMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isArabic) "نسخ احتياطي تلقائي" else "Auto-Backup Schedule",
+                        color = colors.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (googleDriveConfig.enabled) {
+                            formatDriveScheduleLabel(googleDriveConfig.intervalHours, isArabic) +
+                                (if (googleDriveConfig.wifiOnly) {
+                                    if (isArabic) " • واي فاي فقط" else " • Wi-Fi only"
+                                } else "")
+                        } else {
+                            if (isArabic) "معطّل — فعّل للنسخ التلقائي المجدول" else "Off — Enable scheduled Drive backups"
+                        },
+                        color = colors.textMuted,
+                        fontSize = 11.5.sp
+                    )
+                }
+                Switch(
+                    checked = googleDriveConfig.enabled,
+                    onCheckedChange = onToggleAutoBackup,
+                    modifier = Modifier.testTag("auto_drive_backup_switch"),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                        checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                        uncheckedThumbColor = colors.textMuted,
+                        uncheckedTrackColor = colors.glassSurface
+                    )
+                )
+            }
+
+            // Expandable Auto-Backup Time Interval & Wi-Fi Controls
+            AnimatedVisibility(visible = googleDriveConfig.enabled) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.glassSurface.copy(alpha = 0.65f))
+                        .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(14.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = if (isArabic) "توقيت التكرار التلقائي" else "Backup Frequency",
+                        color = colors.textSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GoogleDriveAutoBackupConfig.SUPPORTED_INTERVAL_HOURS.forEach { hours ->
+                            val selected = googleDriveConfig.intervalHours == hours
+                            val chipBg = if (selected) {
+                                colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(colors.glassSurface)
+                            } else {
+                                colors.glassCard
+                            }
+                            val chipBorder = if (selected) {
+                                colors.adaptiveEmerald.copy(alpha = 0.72f).solidOver(colors.glassSurface)
+                            } else {
+                                colors.glassBorderSubtle
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(chipBg)
+                                    .border(1.dp, chipBorder, RoundedCornerShape(10.dp))
+                                    .clickable { onSelectIntervalHours(hours) }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp)
+                                    .testTag("auto_drive_interval_$hours"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = formatDriveChipLabel(hours, isArabic),
+                                    color = if (selected) colors.adaptiveEmerald else colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleWifiOnly(!googleDriveConfig.wifiOnly) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Wifi,
+                            contentDescription = null,
+                            tint = if (googleDriveConfig.wifiOnly) colors.adaptiveCyan else colors.textMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isArabic) "الرفع عبر Wi-Fi فقط" else "Back up over Wi-Fi only",
+                            color = colors.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = googleDriveConfig.wifiOnly,
+                            onCheckedChange = onToggleWifiOnly,
+                            modifier = Modifier.testTag("auto_drive_wifi_switch"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = if (colors.isDark) colors.adaptiveCyan else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.adaptiveCyan.copy(alpha = 0.35f) else colors.adaptiveCyan,
+                                uncheckedThumbColor = colors.textMuted,
+                                uncheckedTrackColor = colors.glassCard
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (!driveFeedbackMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val msgTint = if (driveFeedbackIsError) colors.adaptiveRose else colors.adaptiveEmerald
+                Text(
+                    text = driveFeedbackMessage,
+                    color = msgTint,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            } else if (googleDriveConfig.lastAutoBackupStatus == GoogleDriveBackupPrefs.STATUS_ERROR &&
+                googleDriveConfig.lastAutoBackupError.isNotBlank()
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = googleDriveConfig.lastAutoBackupError,
+                    color = colors.adaptiveRose,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -936,7 +1298,7 @@ private fun AccountBackupCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Left Button: Save
+                // Left Button: Backup / Save
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -958,7 +1320,7 @@ private fun AccountBackupCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isArabic) "حفظ" else "Save",
+                            text = if (isArabic) "نسخ الآن" else "Back up",
                             color = colors.adaptiveEmerald,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -983,7 +1345,7 @@ private fun AccountBackupCard(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Default.FolderOpen,
+                            imageVector = Icons.Default.CloudDownload,
                             contentDescription = null,
                             tint = colors.adaptiveAmber,
                             modifier = Modifier.size(18.dp)

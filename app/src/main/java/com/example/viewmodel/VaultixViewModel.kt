@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -91,9 +92,15 @@ import com.example.cloud.CloudVaultAssets
 import com.example.cloud.CloudVaultSettings
 import com.example.cloud.CloudVaultSmsSync
 import com.example.cloud.DecryptedCloudVaultSecrets
+import com.example.cloud.DriveAuthResult
+import com.example.cloud.DriveBackupFileEntry
 import com.example.cloud.EmailAuthResult
 import com.example.cloud.GoogleAuthHelper
 import com.example.cloud.GoogleAuthUiState
+import com.example.cloud.GoogleDriveAutoBackupConfig
+import com.example.cloud.GoogleDriveBackupManager
+import com.example.cloud.GoogleDriveBackupPrefs
+import com.example.cloud.GoogleDriveBackupScheduler
 import com.example.cloud.VaultixCloudRepository
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
@@ -759,6 +766,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     private val _googleAuthState = MutableStateFlow<GoogleAuthUiState>(GoogleAuthUiState.SignedOut)
     val googleAuthState: StateFlow<GoogleAuthUiState> = _googleAuthState.asStateFlow()
 
+    val googleDriveConfig: StateFlow<GoogleDriveAutoBackupConfig> = GoogleDriveBackupPrefs.observe(application)
+
     private val _savedQuickAccountActive = MutableStateFlow(
         SessionMetaStore.getQuickAccountActive(application)
     )
@@ -1126,6 +1135,15 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     throw e
                 } catch (_: Exception) {
                 }
+            }
+            try {
+                val appCtx = getApplication<Application>()
+                val driveCfg = GoogleDriveBackupPrefs.readConfig(appCtx)
+                GoogleDriveBackupScheduler.syncSchedule(appCtx, driveCfg)
+                GoogleDriveBackupManager.authorizeDrive(appCtx)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
             delay(900L)
             // Silent background check for newer release on GitHub (skipped in Power Saving Mode)
@@ -5184,6 +5202,114 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
             restoreFromBackupWithOutcome(envelope, passphrase)
         }
+    }
+
+    // Real Google Drive Permissions, Scheduled Auto-Backups & Direct Restore Controls
+    fun setGoogleDriveAutoBackupEnabled(enabled: Boolean) {
+        val appCtx = getApplication<Application>()
+        val updated = GoogleDriveBackupPrefs.updateConfig(appCtx) {
+            it.copy(
+                enabled = enabled,
+                lastAutoBackupError = if (enabled) "" else it.lastAutoBackupError
+            )
+        }
+        GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
+    }
+
+    fun setGoogleDriveAutoBackupIntervalHours(hours: Int) {
+        val appCtx = getApplication<Application>()
+        val updated = GoogleDriveBackupPrefs.updateConfig(appCtx) {
+            it.copy(intervalHours = hours)
+        }
+        GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
+    }
+
+    fun setGoogleDriveAutoBackupWifiOnly(wifiOnly: Boolean) {
+        val appCtx = getApplication<Application>()
+        val updated = GoogleDriveBackupPrefs.updateConfig(appCtx) {
+            it.copy(wifiOnly = wifiOnly)
+        }
+        GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
+    }
+
+    fun configureGoogleDriveAutoBackupEncryption(enabled: Boolean, passphrase: String) {
+        val appCtx = getApplication<Application>()
+        val updated = if (enabled && passphrase.trim().length >= 6) {
+            GoogleDriveBackupPrefs.saveEncryptedPassphrase(appCtx, passphrase)
+        } else {
+            GoogleDriveBackupPrefs.clearSavedPassphrase(appCtx)
+        }
+        GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
+    }
+
+    fun handleGoogleDriveConsentResult(data: Intent?): Result<String> {
+        val appCtx = getApplication<Application>()
+        val result = GoogleDriveBackupManager.extractAccessTokenFromIntent(appCtx, data)
+        if (result.isSuccess) {
+            val cfg = GoogleDriveBackupPrefs.readConfig(appCtx)
+            if (cfg.enabled) {
+                GoogleDriveBackupScheduler.syncSchedule(appCtx, cfg)
+            }
+        }
+        return result
+    }
+
+    suspend fun checkOrAuthorizeGoogleDrive(): DriveAuthResult {
+        return GoogleDriveBackupManager.authorizeDrive(getApplication())
+    }
+
+    suspend fun backupNowToGoogleDrive(
+        accessToken: String,
+        passphrase: String = ""
+    ): Result<DriveBackupFileEntry> {
+        val appCtx = getApplication<Application>()
+        val isAr = settings.value.language == "ar"
+        val cleanPass = passphrase.trim()
+        if (cleanPass.isNotEmpty() && cleanPass.length < 6) {
+            return Result.failure(
+                IllegalArgumentException(
+                    if (isAr) "كلمة مرور التشفير يجب أن تكون 6 أحرف على الأقل"
+                    else "Encryption password must be at least 6 characters"
+                )
+            )
+        }
+        val exportedJson = exportBackupJson(cleanPass)
+        val uploadResult = GoogleDriveBackupManager.uploadBackupToDrive(
+            accessToken = accessToken,
+            backupContent = exportedJson,
+            isAuto = false,
+            isEncrypted = cleanPass.isNotEmpty()
+        )
+        if (uploadResult.isSuccess) {
+            val now = System.currentTimeMillis()
+            GoogleDriveBackupPrefs.updateConfig(appCtx) {
+                it.copy(
+                    drivePermissionGranted = true,
+                    lastAutoBackupStatus = GoogleDriveBackupPrefs.STATUS_SUCCESS,
+                    lastAutoBackupError = ""
+                )
+            }
+            prefsManager.updateSettings(commitSync = true) {
+                it.copy(lastBackupTimestamp = now)
+            }
+            _toastEvent.emit(
+                if (isAr) "تم رفع النسخة الاحتياطية إلى جوجل درايف ☁️"
+                else "Backup uploaded to Google Drive ☁️"
+            )
+        }
+        return uploadResult
+    }
+
+    suspend fun listGoogleDriveBackups(accessToken: String): Result<List<DriveBackupFileEntry>> {
+        return GoogleDriveBackupManager.listDriveBackups(accessToken)
+    }
+
+    suspend fun downloadGoogleDriveBackup(accessToken: String, fileId: String): Result<String> {
+        return GoogleDriveBackupManager.downloadDriveBackupContent(accessToken, fileId)
+    }
+
+    suspend fun deleteGoogleDriveBackup(accessToken: String, fileId: String): Result<Unit> {
+        return GoogleDriveBackupManager.deleteDriveBackupFile(accessToken, fileId)
     }
 
     private suspend fun applyPulledVaultWithOptionalMerge(

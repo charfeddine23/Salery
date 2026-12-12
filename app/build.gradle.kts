@@ -110,6 +110,8 @@ dependencies {
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
+  implementation(libs.play.services.auth)
+  implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   testImplementation(libs.androidx.compose.ui.test.junit4)

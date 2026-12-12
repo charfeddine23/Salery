@@ -506,6 +506,7 @@ private fun AuthenticatedVaultContent(
     val squareMarketError by viewModel.squareMarketError.collectAsState()
     val cloudSyncState by viewModel.cloudSyncState.collectAsState()
     val lastCloudSyncMillis by viewModel.lastCloudSyncMillis.collectAsState()
+    val googleDriveConfig by viewModel.googleDriveConfig.collectAsState()
     val isInitialCloudLaunchSyncPending by viewModel.isInitialCloudLaunchSyncPending.collectAsState()
     val isSigningOutWithCloudSync by viewModel.isSigningOutWithCloudSync.collectAsState()
     val binancePortfolioTotalUsd = remember(binanceHoldings, binancePrices) {
@@ -1419,9 +1420,23 @@ private fun AuthenticatedVaultContent(
                                     lastCloudSyncMillis = lastCloudSyncMillis,
                                     recordsCount = transactions.size + debts.size,
                                     isSigningOutWithCloudSync = isSigningOutWithCloudSync,
+                                    googleDriveConfig = googleDriveConfig,
                                     onGoogleSignIn = { viewModel.signInWithGoogle(context) },
                                     onCloudSyncNow = { viewModel.syncNowWithCloud(showFeedback = true) },
                                     onOpenBackupRestore = { showBackupRestoreDialog = true },
+                                    onToggleAutoDriveBackup = { enabled ->
+                                        viewModel.setGoogleDriveAutoBackupEnabled(enabled)
+                                    },
+                                    onSelectAutoDriveIntervalHours = { hours ->
+                                        viewModel.setGoogleDriveAutoBackupIntervalHours(hours)
+                                    },
+                                    onToggleAutoDriveWifiOnly = { wifiOnly ->
+                                        viewModel.setGoogleDriveAutoBackupWifiOnly(wifiOnly)
+                                    },
+                                    onAuthorizeGoogleDrive = { viewModel.checkOrAuthorizeGoogleDrive() },
+                                    onHandleGoogleDriveConsentResult = { data ->
+                                        viewModel.handleGoogleDriveConsentResult(data)
+                                    },
                                     onSignOutToAuthScreen = { onDone ->
                                         viewModel.signOutToAuthScreen(onComplete = onDone)
                                     },
@@ -1914,10 +1929,39 @@ private fun AuthenticatedVaultContent(
                     lastBackupTimestamp = userSettings.lastBackupTimestamp,
                     requireStepUpAuth = userSettings.biometricEnabled,
                     isGoogleSignedIn = googleAuthState is com.example.cloud.GoogleAuthUiState.SignedIn,
+                    googleDriveConfig = googleDriveConfig,
                     onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() },
                     onDismiss = { showBackupRestoreDialog = false },
                     onExportBackup = { passphrase -> viewModel.exportBackupJson(passphrase) },
                     onRestoreBackup = { raw, passphrase -> viewModel.restoreFromBackupWithOutcome(raw, passphrase) },
+                    onAuthorizeGoogleDrive = { viewModel.checkOrAuthorizeGoogleDrive() },
+                    onHandleGoogleDriveConsentResult = { data ->
+                        viewModel.handleGoogleDriveConsentResult(data)
+                    },
+                    onBackupNowToGoogleDrive = { token, passphrase ->
+                        viewModel.backupNowToGoogleDrive(token, passphrase)
+                    },
+                    onListGoogleDriveBackups = { token ->
+                        viewModel.listGoogleDriveBackups(token)
+                    },
+                    onDownloadGoogleDriveBackup = { token, fileId ->
+                        viewModel.downloadGoogleDriveBackup(token, fileId)
+                    },
+                    onDeleteGoogleDriveBackup = { token, fileId ->
+                        viewModel.deleteGoogleDriveBackup(token, fileId)
+                    },
+                    onToggleAutoDriveBackup = { enabled ->
+                        viewModel.setGoogleDriveAutoBackupEnabled(enabled)
+                    },
+                    onSelectAutoDriveIntervalHours = { hours ->
+                        viewModel.setGoogleDriveAutoBackupIntervalHours(hours)
+                    },
+                    onToggleAutoDriveWifiOnly = { wifiOnly ->
+                        viewModel.setGoogleDriveAutoBackupWifiOnly(wifiOnly)
+                    },
+                    onConfigureAutoDriveEncryption = { enabled, passphrase ->
+                        viewModel.configureGoogleDriveAutoBackupEncryption(enabled, passphrase)
+                    },
                     onUploadEncryptedCloudBackup = { passphrase -> viewModel.uploadEncryptedBackupToCloud(passphrase) },
                     onRestoreEncryptedCloudBackup = { passphrase -> viewModel.restoreEncryptedBackupFromCloud(passphrase) }
                 )
