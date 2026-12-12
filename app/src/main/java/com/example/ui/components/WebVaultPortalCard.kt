@@ -224,7 +224,7 @@ fun WebVaultPortalCard(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isArabic) "نسخة الويب (HTML)" else "Web Portal (HTML)",
+                        text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
                         color = colors.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,

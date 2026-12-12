@@ -351,25 +351,15 @@ fun SidebarDrawer(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "وضع توفير الطاقة" else "Power Saving",
-                            color = colors.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isArabic) {
-                                if (powerSavingOn) "مفعل • إيقاف الحركة والتمويه والحساس" else "إلغاء الحركة والبلور والحساس والتحديث التلقائي"
-                            } else {
-                                if (powerSavingOn) "Active • Animations, blur & sensors off" else "Disable animations, blur, sensors & polling"
-                            },
-                            color = if (powerSavingOn) powerAccent else colors.textMuted,
-                            fontSize = 11.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = if (isArabic) "وضع توفير الطاقة" else "Power Saving",
+                        color = colors.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
                     Switch(
                         checked = powerSavingOn,
@@ -387,16 +377,10 @@ fun SidebarDrawer(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 4. Check for Updates (kept as-is below settings buttons)
+            // 4. Check for Updates
             val hasPendingUpdate = updateUiState is AppUpdateUiState.Available ||
                 updateUiState is AppUpdateUiState.Downloading ||
                 updateUiState is AppUpdateUiState.ReadyToInstall
-            val updateSubtitle = when (updateUiState) {
-                is AppUpdateUiState.Available -> "${strings.updateBadgeLabel} • ${isolateLtr(updateUiState.release.tagName)}"
-                is AppUpdateUiState.Downloading -> strings.downloadingUpdate
-                is AppUpdateUiState.ReadyToInstall -> strings.installUpdateButton
-                else -> if (isArabic) "${isolateLtr("v$APP_VERSION")} • إصدارات جيت هب" else "v$APP_VERSION • GitHub Releases"
-            }
 
             GlassCard(
                 modifier = Modifier
@@ -410,6 +394,7 @@ fun SidebarDrawer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -431,20 +416,17 @@ fun SidebarDrawer(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.checkForUpdates,
-                            color = colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = updateSubtitle,
-                            color = if (hasPendingUpdate) colors.adaptiveRose else colors.textMuted,
-                            fontSize = 11.sp
-                        )
-                    }
+                    Text(
+                        text = strings.checkForUpdates,
+                        color = colors.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                     if (hasPendingUpdate) {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
                                 .size(9.dp)
@@ -457,7 +439,7 @@ fun SidebarDrawer(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 4b. Quick Open Web Portal (HTML) in any browser
+            // 4b. Quick Open Web Version (HTML) in any browser
             val webPortalUrl = WebVaultPortalHelper.getUrl(context)
             GlassCard(
                 modifier = Modifier
@@ -493,21 +475,16 @@ fun SidebarDrawer(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
-                            color = colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = isolateLtr(webPortalUrl),
-                            color = colors.adaptiveCyan,
-                            fontSize = 10.8.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
+                        color = colors.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = if (isArabic) "فتح في المتصفح" else "Open in browser",
