@@ -109,6 +109,7 @@ class GoogleDriveAutoBackupWorker(
             },
             onFailure = { err ->
                 val isAuthErr = err is DriveUnauthorizedException
+                val isApiDisabled = err is DriveApiDisabledException
                 GoogleDriveBackupPrefs.updateConfig(applicationContext) {
                     it.copy(
                         drivePermissionGranted = if (isAuthErr) false else it.drivePermissionGranted,
@@ -117,10 +118,14 @@ class GoogleDriveAutoBackupWorker(
                         } else {
                             GoogleDriveBackupPrefs.STATUS_ERROR
                         },
-                        lastAutoBackupError = (err.localizedMessage ?: "Upload failed").take(200)
+                        lastAutoBackupError = if (err is DriveApiDisabledException) {
+                            "Google Drive API disabled in project ${err.projectId}. Enable drive.googleapis.com and retry."
+                        } else {
+                            (err.localizedMessage ?: "Upload failed").take(200)
+                        }
                     )
                 }
-                if (!isAuthErr && runAttemptCount < 2) Result.retry() else Result.success()
+                if (!isAuthErr && !isApiDisabled && runAttemptCount < 2) Result.retry() else Result.success()
             }
         )
     }

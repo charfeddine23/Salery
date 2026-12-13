@@ -27,23 +27,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.EnhancedEncryption
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wifi
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.FileProvider
+import com.example.cloud.DriveApiDisabledException
 import com.example.cloud.DriveAuthResult
 import com.example.cloud.DriveBackupFileEntry
 import com.example.cloud.DriveUnauthorizedException
@@ -166,6 +169,22 @@ fun BackupRestoreDialog(
     var pendingDriveAction by remember { mutableStateOf<PendingDriveAction?>(null) }
     var pendingDriveFileId by remember { mutableStateOf<String?>(null) }
     var pendingDriveUploadPass by remember { mutableStateOf("") }
+    var driveDisabledHelpUrl by remember { mutableStateOf<String?>(null) }
+
+    fun applyDriveError(err: Throwable, fallbackMsg: String) {
+        if (err is DriveApiDisabledException) {
+            driveDisabledHelpUrl = err.enableUrl
+            statusMessage = if (isArabic) {
+                "خدمة Google Drive API غير مفعّلة في مشروع Google Cloud (${err.projectId}). اضغط زر التفعيل أدناه ثم انتظر دقيقة وأعد المحاولة."
+            } else {
+                "Google Drive API is disabled for Google Cloud project ${err.projectId}. Tap below to enable it, wait a minute, and retry."
+            }
+        } else {
+            driveDisabledHelpUrl = null
+            statusMessage = err.localizedMessage ?: fallbackMsg
+        }
+        isErrorMessage = true
+    }
 
     fun handleRestoreInput(rawContent: String, passphrase: String = "") {
         val trimmed = rawContent.trim()
@@ -224,18 +243,19 @@ fun BackupRestoreDialog(
     suspend fun refreshDriveFilesWithToken(token: String) {
         val res = onListGoogleDriveBackups(token)
         res.onSuccess { list ->
+            driveDisabledHelpUrl = null
             driveFiles = list
             driveListLoaded = true
         }.onFailure { err ->
             if (err is DriveUnauthorizedException) throw err
-            statusMessage = err.localizedMessage ?: (if (isArabic) "تعذر جلب ملفات جوجل درايف" else "Could not load Google Drive backups")
-            isErrorMessage = true
+            applyDriveError(err, if (isArabic) "تعذر جلب ملفات جوجل درايف" else "Could not load Google Drive backups")
         }
     }
 
     suspend fun performUploadWithToken(token: String, pass: String) {
         val uploadRes = onBackupNowToGoogleDrive(token, pass)
         uploadRes.onSuccess { entry ->
+            driveDisabledHelpUrl = null
             if (savePassphraseForAuto && pass.length >= 6) {
                 onConfigureAutoDriveEncryption(true, pass)
             }
@@ -248,32 +268,31 @@ fun BackupRestoreDialog(
             runCatching { refreshDriveFilesWithToken(token) }
         }.onFailure { err ->
             if (err is DriveUnauthorizedException) throw err
-            statusMessage = err.localizedMessage ?: (if (isArabic) "فشل الرفع إلى جوجل درايف" else "Google Drive upload failed")
-            isErrorMessage = true
+            applyDriveError(err, if (isArabic) "فشل الرفع إلى جوجل درايف" else "Google Drive upload failed")
         }
     }
 
     suspend fun performDownloadRestoreWithToken(token: String, fileId: String) {
         val dlRes = onDownloadGoogleDriveBackup(token, fileId)
         dlRes.onSuccess { content ->
+            driveDisabledHelpUrl = null
             handleRestoreInput(content)
         }.onFailure { err ->
             if (err is DriveUnauthorizedException) throw err
-            statusMessage = err.localizedMessage ?: strings.restoreError
-            isErrorMessage = true
+            applyDriveError(err, strings.restoreError)
         }
     }
 
     suspend fun performDeleteWithToken(token: String, fileId: String) {
         val delRes = onDeleteGoogleDriveBackup(token, fileId)
         delRes.onSuccess {
+            driveDisabledHelpUrl = null
             driveFiles = driveFiles.filterNot { it.id == fileId }
             statusMessage = if (isArabic) "تم حذف النسخة من جوجل درايف" else "Deleted backup from Google Drive"
             isErrorMessage = false
         }.onFailure { err ->
             if (err is DriveUnauthorizedException) throw err
-            statusMessage = err.localizedMessage ?: (if (isArabic) "تعذر حذف الملف" else "Failed to delete Drive backup")
-            isErrorMessage = true
+            applyDriveError(err, if (isArabic) "تعذر حذف الملف" else "Failed to delete Drive backup")
         }
     }
 
@@ -340,6 +359,7 @@ fun BackupRestoreDialog(
         if (isDriveBusy || isLoading) return
         isDriveBusy = true
         statusMessage = null
+        driveDisabledHelpUrl = null
         scope.launch {
             suspend fun resolveFreshToken(): String? {
                 val existing = cachedDriveToken
@@ -401,8 +421,7 @@ fun BackupRestoreDialog(
                     }
                 }
             } catch (e: Exception) {
-                statusMessage = e.localizedMessage ?: "Google Drive error"
-                isErrorMessage = true
+                applyDriveError(e, "Google Drive error")
             } finally {
                 if (pendingDriveAction == null) {
                     isDriveBusy = false
@@ -639,120 +658,107 @@ fun BackupRestoreDialog(
     val permGranted = googleDriveConfig.drivePermissionGranted || cachedDriveToken != null
     val permTint = if (permGranted) colors.adaptiveEmerald else colors.adaptiveAmber
 
+    var selectedTab by remember { mutableStateOf(0) } // 0 = Back up, 1 = Restore
+    var showAdvancedOptions by remember { mutableStateOf(false) }
+
     AuraBottomSheetDialog(
         onDismiss = onDismiss,
         title = strings.backupDriveTitle,
-        subtitle = if (isArabic) "صلاحيات جوجل درايف، النسخ التلقائي، والاستعادة" else "Real Google Drive Sync, Schedule & Restore"
+        subtitle = null
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // 1. Last Backup & Real Google Drive Permission Card
+            // 1. Compact Cloud Sync & Schedule Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(colors.glassCard)
-                    .border(1.dp, permTint.copy(alpha = 0.35f).solidOver(colors.glassCard), RoundedCornerShape(16.dp))
+                    .border(
+                        width = 1.dp,
+                        color = permTint.copy(alpha = 0.34f).solidOver(colors.glassCard),
+                        shape = RoundedCornerShape(20.dp)
+                    )
                     .padding(14.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(if (effectiveLastTs > 0L) colors.adaptiveEmerald else colors.textMuted)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        val lastSyncStr = if (effectiveLastTs > 0L) {
-                            String.format(strings.lastBackupLabel, isolateLtr(formatDate(effectiveLastTs, isArabic)))
-                        } else {
-                            strings.neverBackedUp
-                        }
-                        Text(
-                            text = lastSyncStr,
-                            color = colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
-                        )
-                        Text(
-                            text = strings.backupInfo,
-                            color = colors.textSecondary,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(permTint.copy(alpha = 0.12f).solidOver(colors.glassCard))
-                        .border(1.dp, permTint.copy(alpha = 0.38f).solidOver(colors.glassCard), RoundedCornerShape(11.dp))
-                        .clickable(enabled = !isDriveBusy && !isLoading) {
-                            launchWithDriveToken(PendingDriveAction.GRANT_ONLY)
-                        }
-                        .padding(horizontal = 11.dp, vertical = 8.dp)
-                        .testTag("dialog_drive_permission_pill"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(permTint.copy(alpha = 0.14f).solidOver(colors.glassCard)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.VerifiedUser,
+                            imageVector = if (permGranted) Icons.Default.CloudDone else Icons.Default.CloudOff,
                             contentDescription = null,
                             tint = permTint,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (permGranted) {
-                                if (isArabic) "صلاحية جوجل درايف مفعّلة ✓" else "Google Drive Permission Active ✓"
+                                if (isArabic) "Google Drive متصل" else "Google Drive Connected"
                             } else {
-                                if (isArabic) "اضغط لمنح صلاحية جوجل درايف" else "Tap to Grant Google Drive Permission"
+                                if (isArabic) "ربط Google Drive" else "Connect Google Drive"
                             },
-                            color = permTint,
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        val lastSyncLabel = if (effectiveLastTs > 0L) {
+                            val formatted = isolateLtr(formatDate(effectiveLastTs, isArabic))
+                            if (isArabic) "آخر نسخة: $formatted" else "Last: $formatted"
+                        } else {
+                            if (isArabic) "لا توجد نسخ بعد" else "No backups yet"
+                        }
+                        Text(
+                            text = lastSyncLabel,
+                            color = colors.textMuted,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (!permGranted) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(permTint.copy(alpha = if (permGranted) 0.14f else 0.22f).solidOver(colors.glassCard))
+                            .border(1.dp, permTint.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(12.dp))
+                            .clickable(enabled = !isDriveBusy && !isLoading) {
+                                launchWithDriveToken(PendingDriveAction.GRANT_ONLY)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .testTag("dialog_drive_permission_pill"),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = if (isArabic) "منح" else "Grant",
+                            text = if (permGranted) {
+                                if (isArabic) "متصل ✓" else "Active ✓"
+                            } else {
+                                if (isArabic) "ربط" else "Connect"
+                            },
                             color = permTint,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = colors.glassBorderSubtle, thickness = 0.7.dp)
+                Spacer(modifier = Modifier.height(8.dp))
 
-            // 2. Auto-Backup Schedule Controls Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (googleDriveConfig.enabled) colors.adaptiveEmerald.copy(alpha = 0.08f).solidOver(innerBase)
-                        else colors.glassCard
-                    )
-                    .border(
-                        1.dp,
-                        if (googleDriveConfig.enabled) colors.adaptiveEmerald.copy(alpha = 0.42f).solidOver(innerBase)
-                        else colors.glassBorderSubtle,
-                        RoundedCornerShape(16.dp)
-                    )
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
+                // Compact Auto-Backup Schedule Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -770,30 +776,31 @@ fun BackupRestoreDialog(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
                         tint = if (googleDriveConfig.enabled) colors.adaptiveEmerald else colors.textMuted,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "نسخ احتياطي تلقائي إلى جوجل درايف" else "Auto-Backup to Google Drive",
-                            color = colors.textPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (googleDriveConfig.enabled) {
-                                val intervalText = formatDialogIntervalName(googleDriveConfig.intervalHours, isArabic)
-                                if (googleDriveConfig.wifiOnly) {
-                                    if (isArabic) "$intervalText • واي فاي فقط" else "$intervalText • Wi-Fi only"
-                                } else {
-                                    intervalText
-                                }
-                            } else {
-                                if (isArabic) "معطّل — فعّل للنسخ التلقائي بالخلفية" else "Off — Schedule automatic Drive uploads"
-                            },
-                            color = colors.textMuted,
-                            fontSize = 10.5.sp
-                        )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isArabic) "النسخ التلقائي" else "Auto-Backup",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (googleDriveConfig.enabled) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.adaptiveEmerald.copy(alpha = 0.14f).solidOver(colors.glassCard))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = formatDialogIntervalChip(googleDriveConfig.intervalHours, isArabic),
+                                color = colors.adaptiveEmerald,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
                     Switch(
                         checked = googleDriveConfig.enabled,
@@ -815,187 +822,68 @@ fun BackupRestoreDialog(
                 }
 
                 AnimatedVisibility(visible = googleDriveConfig.enabled) {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            GoogleDriveAutoBackupConfig.SUPPORTED_INTERVAL_HOURS.forEach { hours ->
-                                val selected = googleDriveConfig.intervalHours == hours
-                                val chipBg = if (selected) {
-                                    colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(innerBase)
-                                } else {
-                                    colors.glassSurface
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(chipBg)
-                                        .border(
-                                            1.dp,
-                                            if (selected) colors.adaptiveEmerald else colors.glassBorderSubtle,
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .clickable { onSelectAutoDriveIntervalHours(hours) }
-                                        .padding(vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = formatDialogIntervalChip(hours, isArabic),
-                                        color = if (selected) colors.adaptiveEmerald else colors.textSecondary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GoogleDriveAutoBackupConfig.SUPPORTED_INTERVAL_HOURS.forEach { hours ->
+                            val selected = googleDriveConfig.intervalHours == hours
+                            val chipBg = if (selected) {
+                                colors.adaptiveEmerald.copy(alpha = 0.22f).solidOver(innerBase)
+                            } else {
+                                colors.glassSurface
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(chipBg)
+                                    .border(
+                                        1.dp,
+                                        if (selected) colors.adaptiveEmerald else colors.glassBorderSubtle,
+                                        RoundedCornerShape(10.dp)
                                     )
-                                }
+                                    .clickable { onSelectAutoDriveIntervalHours(hours) }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = formatDialogIntervalChip(hours, isArabic),
+                                    color = if (selected) colors.adaptiveEmerald else colors.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1
+                                )
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
+
+                        val wifiOn = googleDriveConfig.wifiOnly
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleAutoDriveWifiOnly(!googleDriveConfig.wifiOnly) },
-                            verticalAlignment = Alignment.CenterVertically
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (wifiOn) colors.adaptiveCyan.copy(alpha = 0.2f).solidOver(innerBase)
+                                    else colors.glassSurface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (wifiOn) colors.adaptiveCyan else colors.glassBorderSubtle,
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { onToggleAutoDriveWifiOnly(!wifiOn) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Wifi,
-                                contentDescription = null,
-                                tint = if (googleDriveConfig.wifiOnly) colors.adaptiveCyan else colors.textMuted,
+                                contentDescription = if (isArabic) "واي فاي فقط" else "Wi-Fi only",
+                                tint = if (wifiOn) colors.adaptiveCyan else colors.textMuted,
                                 modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isArabic) "الرفع عبر شبكة Wi-Fi فقط" else "Wi-Fi only",
-                                color = colors.textSecondary,
-                                fontSize = 11.5.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = googleDriveConfig.wifiOnly,
-                                onCheckedChange = onToggleAutoDriveWifiOnly,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = if (colors.isDark) colors.adaptiveCyan else Color.White,
-                                    checkedTrackColor = if (colors.isDark) colors.adaptiveCyan.copy(alpha = 0.35f) else colors.adaptiveCyan,
-                                    uncheckedThumbColor = colors.textMuted,
-                                    uncheckedTrackColor = colors.glassCard
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 3. Optional AES-256 Password Encryption Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.08f).solidOver(innerBase) else colors.glassCard
-                    )
-                    .border(
-                        1.dp,
-                        if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(innerBase) else colors.glassBorderSubtle,
-                        RoundedCornerShape(16.dp)
-                    )
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { encryptBackupWithPassword = !encryptBackupWithPassword },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.EnhancedEncryption,
-                        contentDescription = null,
-                        tint = if (encryptBackupWithPassword) colors.adaptiveEmerald else colors.textMuted,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabic) "تشفير النسخة الاحتياطية بكلمة مرور" else "Encrypt backup with password",
-                            color = colors.textPrimary,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (isArabic) {
-                                "يحفظ جميع البيانات وتفاصيل البطاقة مشفرة بالكامل"
-                            } else {
-                                "Protects full records & card details via PBKDF2 + AES-256"
-                            },
-                            color = colors.textMuted,
-                            fontSize = 10.5.sp
-                        )
-                    }
-                    Switch(
-                        checked = encryptBackupWithPassword,
-                        onCheckedChange = { encryptBackupWithPassword = it },
-                        modifier = Modifier.testTag("encrypt_backup_switch"),
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
-                            checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
-                            uncheckedThumbColor = colors.textMuted,
-                            uncheckedTrackColor = colors.glassSurface
-                        )
-                    )
-                }
-
-                AnimatedVisibility(visible = encryptBackupWithPassword) {
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                        AuraPillTextField(
-                            value = exportPassphrase,
-                            onValueChange = { exportPassphrase = it },
-                            singleLine = true,
-                            label = if (isArabic) "كلمة مرور التشفير" else "Encryption password",
-                            visualTransformation = if (showExportPassphrase) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingContent = {
-                                IconButton(onClick = { showExportPassphrase = !showExportPassphrase }) {
-                                    Icon(
-                                        imageVector = if (showExportPassphrase) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = null,
-                                        tint = colors.textSecondary
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("export_passphrase_input")
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { savePassphraseForAuto = !savePassphraseForAuto },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isArabic) "استخدام نفس كلمة المرور للنسخ التلقائي" else "Also encrypt scheduled Auto-Backups",
-                                color = colors.textSecondary,
-                                fontSize = 11.5.sp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = savePassphraseForAuto,
-                                onCheckedChange = { next ->
-                                    savePassphraseForAuto = next
-                                    if (!next) {
-                                        onConfigureAutoDriveEncryption(false, "")
-                                    } else if (exportPassphrase.length >= 6) {
-                                        onConfigureAutoDriveEncryption(true, exportPassphrase)
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
-                                    checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
-                                    uncheckedThumbColor = colors.textMuted,
-                                    uncheckedTrackColor = colors.glassCard
-                                )
                             )
                         }
                     }
@@ -1004,266 +892,298 @@ fun BackupRestoreDialog(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // 4. Primary Google Drive Upload Action
-            AuraVioletActionButton(
-                text = strings.backupToDrive,
-                icon = Icons.Default.CloudUpload,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("backup_to_drive_now_button"),
-                enabled = !isLoading && !isDriveBusy,
-                onClick = { executeVerifiedDriveUpload() }
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 5. Real Google Drive Backups List & 1-Tap Restore
-            Column(
+            // 2. Segmented 2-Tab Switcher: Back up | Restore
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.glassCard)
+                    .background(colors.glassSurface)
                     .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(16.dp))
-                    .padding(13.dp)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(
-                            imageVector = Icons.Default.CloudDownload,
-                            contentDescription = null,
-                            tint = colors.adaptiveCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = strings.restoreFromDrive,
-                            color = colors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = { launchWithDriveToken(PendingDriveAction.LIST_FILES) },
-                        enabled = !isDriveBusy && !isLoading,
-                        modifier = Modifier.testTag("refresh_drive_backups_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = if (isArabic) "تحديث القائمة" else "Refresh Drive Backups",
-                            tint = colors.adaptiveCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                if (!driveListLoaded) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    AuraSecondaryPillButton(
-                        text = if (isArabic) "عرض النسخ المحفوظة على جوجل درايف" else "Load Google Drive Backups",
-                        icon = Icons.Default.CloudDownload,
+                val tabs = listOf(
+                    0 to (if (isArabic) "نسخ احتياطي" else "Back up"),
+                    1 to (if (isArabic) "استعادة" else "Restore")
+                )
+                tabs.forEach { (idx, label) ->
+                    val isSelected = selectedTab == idx
+                    val activeAccent = if (idx == 0) colors.primaryNeon else colors.adaptiveCyan
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("load_drive_backups_button"),
-                        enabled = !isDriveBusy && !isLoading,
-                        onClick = { launchWithDriveToken(PendingDriveAction.LIST_FILES) }
-                    )
-                } else if (driveFiles.isEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (isArabic) {
-                            "لا توجد نسخ محفوظة في مجلد Vaultix Backups على جوجل درايف بعد."
-                        } else {
-                            "No backups found in Vaultix Backups folder on Google Drive yet."
-                        },
-                        color = colors.textMuted,
-                        fontSize = 11.5.sp
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    driveFiles.take(6).forEachIndexed { idx, entry ->
-                        if (idx > 0) {
-                            HorizontalDivider(
-                                color = colors.glassBorderSubtle,
-                                thickness = 0.6.dp,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isSelected) activeAccent.copy(alpha = 0.2f).solidOver(colors.glassCard)
+                                else Color.Transparent
+                            )
+                            .border(
+                                width = if (isSelected) 1.dp else 0.dp,
+                                color = if (isSelected) activeAccent.copy(alpha = 0.45f).solidOver(colors.glassCard) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                selectedTab = idx
+                                if (idx == 1 && permGranted && !driveListLoaded && !isDriveBusy) {
+                                    launchWithDriveToken(PendingDriveAction.LIST_FILES)
+                                }
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (idx == 0) Icons.Default.CloudUpload else Icons.Default.CloudDownload,
+                                contentDescription = null,
+                                tint = if (isSelected) activeAccent else colors.textMuted,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = label,
+                                color = if (isSelected) colors.textPrimary else colors.textMuted,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
                             )
                         }
-                        DriveBackupEntryRow(
-                            entry = entry,
-                            isArabic = isArabic,
-                            enabled = !isDriveBusy && !isLoading,
-                            onRestoreClick = {
-                                launchWithDriveToken(
-                                    action = PendingDriveAction.RESTORE_FILE,
-                                    targetFileId = entry.id
-                                )
-                            },
-                            onDeleteClick = {
-                                launchWithDriveToken(
-                                    action = PendingDriveAction.DELETE_FILE,
-                                    targetFileId = entry.id
-                                )
-                            }
-                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // 6. Local Device Storage (.json) Export / Import
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AuraSecondaryPillButton(
-                    text = if (isArabic) "حفظ ملف محلي" else "Save Local File",
-                    icon = Icons.Default.Save,
-                    modifier = Modifier.weight(1f),
+            // 3. Focused Tab Content
+            if (selectedTab == 0) {
+                // BACK UP TAB
+                AuraVioletActionButton(
+                    text = if (isArabic) "رفع نسخة إلى Google Drive" else "Back up to Google Drive",
+                    icon = Icons.Default.CloudUpload,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("backup_to_drive_now_button"),
                     enabled = !isLoading && !isDriveBusy,
-                    onClick = { executeVerifiedLocalExport(shareMode = false) }
+                    onClick = { executeVerifiedDriveUpload() }
                 )
-                AuraSecondaryPillButton(
-                    text = if (isArabic) "استيراد ملف" else "Import File",
-                    icon = Icons.Default.FolderOpen,
-                    modifier = Modifier.weight(1f),
-                    enabled = !isLoading && !isDriveBusy,
-                    onClick = {
-                        onBeforeExternalFlow()
-                        openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    }
-                )
-            }
 
-            if (isGoogleSignedIn && onUploadEncryptedCloudBackup != null && onRestoreEncryptedCloudBackup != null) {
-                Spacer(modifier = Modifier.height(14.dp))
-                var cloudPassphrase by remember { mutableStateOf("") }
-                var showCloudPass by remember { mutableStateOf(false) }
+                Spacer(modifier = Modifier.height(10.dp))
 
+                // Compact Password Lock Option
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(colors.primaryNeon.copy(alpha = 0.08f).solidOver(innerBase))
-                        .border(1.dp, colors.primaryNeon.copy(alpha = 0.35f).solidOver(innerBase), RoundedCornerShape(16.dp))
-                        .padding(14.dp)
-                        .testTag("encrypted_cloud_vault_section")
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.EnhancedEncryption,
-                            contentDescription = null,
-                            tint = colors.primaryNeon,
-                            modifier = Modifier.size(18.dp)
+                        .background(
+                            if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.08f).solidOver(innerBase)
+                            else colors.glassCard
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        .border(
+                            1.dp,
+                            if (encryptBackupWithPassword) colors.adaptiveEmerald.copy(alpha = 0.42f).solidOver(innerBase)
+                            else colors.glassBorderSubtle,
+                            RoundedCornerShape(16.dp)
+                        )
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { encryptBackupWithPassword = !encryptBackupWithPassword },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = if (encryptBackupWithPassword) colors.adaptiveEmerald else colors.textMuted,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(9.dp))
                         Text(
-                            text = if (isArabic) "خزنة السحابة المشفرة (Firebase)" else "Encrypted Cloud Vault (Firebase)",
+                            text = if (isArabic) "تشفير النسخة بكلمة مرور" else "Password protection",
+                            color = colors.textPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = encryptBackupWithPassword,
+                            onCheckedChange = { encryptBackupWithPassword = it },
+                            modifier = Modifier.testTag("encrypt_backup_switch"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                                checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                                uncheckedThumbColor = colors.textMuted,
+                                uncheckedTrackColor = colors.glassSurface
+                            )
+                        )
+                    }
+
+                    AnimatedVisibility(visible = encryptBackupWithPassword) {
+                        Column(modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)) {
+                            AuraPillTextField(
+                                value = exportPassphrase,
+                                onValueChange = { exportPassphrase = it },
+                                singleLine = true,
+                                label = if (isArabic) "كلمة المرور (6+ أحرف)" else "Password (6+ chars)",
+                                visualTransformation = if (showExportPassphrase) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingContent = {
+                                    IconButton(onClick = { showExportPassphrase = !showExportPassphrase }) {
+                                        Icon(
+                                            imageVector = if (showExportPassphrase) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("export_passphrase_input")
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val next = !savePassphraseForAuto
+                                        savePassphraseForAuto = next
+                                        if (!next) {
+                                            onConfigureAutoDriveEncryption(false, "")
+                                        } else if (exportPassphrase.length >= 6) {
+                                            onConfigureAutoDriveEncryption(true, exportPassphrase)
+                                        }
+                                    },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isArabic) "تطبيق على النسخ التلقائي" else "Use for Auto-Backup",
+                                    color = colors.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = savePassphraseForAuto,
+                                    onCheckedChange = { next ->
+                                        savePassphraseForAuto = next
+                                        if (!next) {
+                                            onConfigureAutoDriveEncryption(false, "")
+                                        } else if (exportPassphrase.length >= 6) {
+                                            onConfigureAutoDriveEncryption(true, exportPassphrase)
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = if (colors.isDark) colors.adaptiveEmerald else Color.White,
+                                        checkedTrackColor = if (colors.isDark) colors.adaptiveEmerald.copy(alpha = 0.35f) else colors.adaptiveEmerald,
+                                        uncheckedThumbColor = colors.textMuted,
+                                        uncheckedTrackColor = colors.glassCard
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // RESTORE TAB
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.glassCard)
+                        .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(18.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (isArabic) "النسخ على Google Drive" else "Google Drive Backups",
                             color = colors.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
+                        IconButton(
+                            onClick = { launchWithDriveToken(PendingDriveAction.LIST_FILES) },
+                            enabled = !isDriveBusy && !isLoading,
+                            modifier = Modifier.testTag("refresh_drive_backups_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = if (isArabic) "تحديث" else "Refresh",
+                                tint = colors.adaptiveCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isArabic) {
-                            "يتم تشفير النسخة الكاملة بـ AES-256 قبل رفعها إلى users/{uid}"
-                        } else {
-                            "AES-256 encrypted before upload so even raw keys & card details stay private."
-                        },
-                        color = colors.textMuted,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    AuraPillTextField(
-                        value = cloudPassphrase,
-                        onValueChange = { cloudPassphrase = it },
-                        singleLine = true,
-                        label = if (isArabic) "كلمة مرور الخزنة السحابية (6+ أحرف)" else "Cloud Vault Passphrase (6+ chars)",
-                        visualTransformation = if (showCloudPass) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingContent = {
-                            IconButton(onClick = { showCloudPass = !showCloudPass }) {
-                                Icon(
-                                    imageVector = if (showCloudPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary
+
+                    if (!driveListLoaded) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AuraSecondaryPillButton(
+                            text = if (isArabic) "جلب النسخ المحفوظة" else "Load Drive Backups",
+                            icon = Icons.Default.CloudDownload,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("load_drive_backups_button"),
+                            enabled = !isDriveBusy && !isLoading,
+                            onClick = { launchWithDriveToken(PendingDriveAction.LIST_FILES) }
+                        )
+                    } else if (driveFiles.isEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = null,
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (isArabic) "لا توجد نسخ محفوظة بعد" else "No backups found yet",
+                                color = colors.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        driveFiles.take(6).forEachIndexed { idx, entry ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = colors.glassBorderSubtle,
+                                    thickness = 0.6.dp,
+                                    modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("cloud_vault_passphrase_input")
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AuraVioletActionButton(
-                            text = if (isArabic) "رفع مشفّر" else "Upload E2EE",
-                            icon = Icons.Default.CloudUpload,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isLoading && !isDriveBusy && cloudPassphrase.length >= 6,
-                            onClick = {
-                                isLoading = true
-                                scope.launch {
-                                    val res = onUploadEncryptedCloudBackup(cloudPassphrase)
-                                    isLoading = false
-                                    res.onSuccess {
-                                        statusMessage = if (isArabic) "تم رفع النسخة المشفرة إلى السحابة ✓" else "Encrypted backup uploaded to Firestore ✓"
-                                        isErrorMessage = false
-                                    }.onFailure { err ->
-                                        statusMessage = err.localizedMessage ?: strings.restoreError
-                                        isErrorMessage = true
-                                    }
+                            DriveBackupEntryRow(
+                                entry = entry,
+                                isArabic = isArabic,
+                                enabled = !isDriveBusy && !isLoading,
+                                onRestoreClick = {
+                                    launchWithDriveToken(
+                                        action = PendingDriveAction.RESTORE_FILE,
+                                        targetFileId = entry.id
+                                    )
+                                },
+                                onDeleteClick = {
+                                    launchWithDriveToken(
+                                        action = PendingDriveAction.DELETE_FILE,
+                                        targetFileId = entry.id
+                                    )
                                 }
-                            }
-                        )
-                        AuraSecondaryPillButton(
-                            text = if (isArabic) "استعادة" else "Restore E2EE",
-                            icon = Icons.Default.CloudDownload,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isLoading && !isDriveBusy && cloudPassphrase.length >= 6,
-                            onClick = {
-                                isLoading = true
-                                scope.launch {
-                                    val res = onRestoreEncryptedCloudBackup(cloudPassphrase)
-                                    isLoading = false
-                                    res.onSuccess { outcome ->
-                                        when (outcome) {
-                                            BackupRestoreOutcome.SUCCESS -> {
-                                                statusMessage = strings.restoreSuccess
-                                                isErrorMessage = false
-                                                cloudPassphrase = ""
-                                            }
-                                            BackupRestoreOutcome.WRONG_PASSWORD_OR_TAMPERED -> {
-                                                statusMessage = if (isArabic) "كلمة مرور السحابة غير صحيحة." else "Incorrect cloud passphrase."
-                                                isErrorMessage = true
-                                            }
-                                            BackupRestoreOutcome.INVALID_FORMAT -> {
-                                                statusMessage = strings.restoreError
-                                                isErrorMessage = true
-                                            }
-                                        }
-                                    }.onFailure { err ->
-                                        statusMessage = err.localizedMessage ?: strings.restoreError
-                                        isErrorMessage = true
-                                    }
-                                }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
 
-            // Encrypted Restore Passphrase Prompt (works for Drive downloads & local files)
+            // Encrypted Restore Passphrase Prompt (when user selects an encrypted backup)
             AnimatedVisibility(visible = pendingEncryptedRestoreContent != null) {
                 Column(
                     modifier = Modifier
@@ -1279,13 +1199,13 @@ fun BackupRestoreDialog(
                             imageVector = Icons.Default.Lock,
                             contentDescription = null,
                             tint = colors.adaptiveAmber,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isArabic) "مطلوب كلمة مرور فك التشفير" else "Decryption Password Required",
+                            text = if (isArabic) "أدخل كلمة مرور فك التشفير" else "Enter Decryption Password",
                             color = colors.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1294,7 +1214,7 @@ fun BackupRestoreDialog(
                         value = restorePassphrase,
                         onValueChange = { restorePassphrase = it },
                         singleLine = true,
-                        label = if (isArabic) "أدخل كلمة مرور النسخة المشفرة..." else "Enter backup password...",
+                        label = if (isArabic) "كلمة المرور..." else "Password...",
                         visualTransformation = if (showRestorePassphrase) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingContent = {
                             IconButton(onClick = { showRestorePassphrase = !showRestorePassphrase }) {
@@ -1311,7 +1231,7 @@ fun BackupRestoreDialog(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     AuraVioletActionButton(
-                        text = if (isArabic) "فك التشفير والاستعادة" else "Decrypt & Restore",
+                        text = if (isArabic) "استعادة" else "Decrypt & Restore",
                         icon = Icons.Default.LockOpen,
                         accentOverride = colors.adaptiveAmber,
                         enabled = restorePassphrase.isNotBlank() && !isLoading,
@@ -1325,62 +1245,36 @@ fun BackupRestoreDialog(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Quick Share Intent Action
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = !isLoading && !isDriveBusy) { executeVerifiedLocalExport(shareMode = true) }
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isArabic) "أو مشاركة النسخة مع التطبيقات الأخرى"
-                    else "Or share backup via another app",
-                    color = colors.textSecondary,
-                    fontSize = 11.5.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
+            // Loading Indicator
             if (isLoading || isDriveBusy) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(top = 12.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(
                         color = colors.primaryNeon,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isArabic) "جاري الاتصال بجوجل درايف والمعالجة..." else "Syncing with Google Drive...",
+                        text = if (isArabic) "جاري المزامنة..." else "Syncing...",
                         color = colors.textSecondary,
                         fontSize = 12.sp
                     )
                 }
             }
 
+            // Status / Error Banner
             statusMessage?.let { currentStatusMessage ->
-                Row(
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(
                             if (isErrorMessage) colors.adaptiveRose.copy(alpha = 0.12f).solidOver(innerBase)
                             else colors.adaptiveEmerald.copy(alpha = 0.12f).solidOver(innerBase)
@@ -1389,55 +1283,94 @@ fun BackupRestoreDialog(
                             1.dp,
                             if (isErrorMessage) colors.adaptiveRose.copy(alpha = 0.35f).solidOver(innerBase)
                             else colors.adaptiveEmerald.copy(alpha = 0.35f).solidOver(innerBase),
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(14.dp)
                         )
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(12.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isErrorMessage) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = currentStatusMessage,
-                        color = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isErrorMessage) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = currentStatusMessage,
+                            color = if (isErrorMessage) colors.adaptiveRose else colors.adaptiveEmerald,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    val helpUrl = driveDisabledHelpUrl
+                    if (isErrorMessage && !helpUrl.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.adaptiveRose.copy(alpha = 0.18f).solidOver(innerBase))
+                                .border(1.dp, colors.adaptiveRose.copy(alpha = 0.45f).solidOver(innerBase), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onBeforeExternalFlow()
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(helpUrl)))
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("enable_drive_api_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                tint = colors.adaptiveRose,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isArabic) "تفعيل Google Drive API الآن" else "Enable Google Drive API Now",
+                                color = colors.adaptiveRose,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            // Collapsible Manual JSON Paste Fallback
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4. Collapsed Secondary Options Drawer (Local file, Share, Firebase Vault, Paste JSON)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { showManualPaste = !showManualPaste }
-                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { showAdvancedOptions = !showAdvancedOptions }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.ContentPaste,
+                        imageVector = Icons.Default.Tune,
                         contentDescription = null,
                         tint = colors.textMuted,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = strings.pasteJsonFallback,
+                        text = if (isArabic) "خيارات محلية ومتقدمة" else "Local & advanced options",
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
                 Icon(
-                    imageVector = if (showManualPaste) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    imageVector = if (showAdvancedOptions) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
                     tint = colors.textMuted,
                     modifier = Modifier.size(18.dp)
@@ -1445,31 +1378,199 @@ fun BackupRestoreDialog(
             }
 
             AnimatedVisibility(
-                visible = showManualPaste,
+                visible = showAdvancedOptions,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                Column(modifier = Modifier.padding(top = 8.dp)) {
-                    AuraPillTextField(
-                        value = manualJsonText,
-                        onValueChange = { manualJsonText = it },
-                        label = "{\"exportTimestamp\": ...}",
-                        singleLine = false,
-                        maxLines = 4,
+                Column(modifier = Modifier.padding(top = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AuraSecondaryPillButton(
+                            text = if (isArabic) "حفظ ملف" else "Save File",
+                            icon = Icons.Default.Save,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading && !isDriveBusy,
+                            onClick = { executeVerifiedLocalExport(shareMode = false) }
+                        )
+                        AuraSecondaryPillButton(
+                            text = if (isArabic) "استيراد" else "Import",
+                            icon = Icons.Default.FolderOpen,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading && !isDriveBusy,
+                            onClick = {
+                                onBeforeExternalFlow()
+                                openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            }
+                        )
+                        AuraSecondaryPillButton(
+                            text = if (isArabic) "مشاركة" else "Share",
+                            icon = Icons.Default.Share,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isLoading && !isDriveBusy,
+                            onClick = { executeVerifiedLocalExport(shareMode = true) }
+                        )
+                    }
+
+                    if (isGoogleSignedIn && onUploadEncryptedCloudBackup != null && onRestoreEncryptedCloudBackup != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        var cloudPassphrase by remember { mutableStateOf("") }
+                        var showCloudPass by remember { mutableStateOf(false) }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(colors.primaryNeon.copy(alpha = 0.08f).solidOver(innerBase))
+                                .border(1.dp, colors.primaryNeon.copy(alpha = 0.35f).solidOver(innerBase), RoundedCornerShape(16.dp))
+                                .padding(12.dp)
+                                .testTag("encrypted_cloud_vault_section")
+                        ) {
+                            Text(
+                                text = if (isArabic) "خزنة السحابة المشفرة (Firebase)" else "Encrypted Cloud Vault",
+                                color = colors.textPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraPillTextField(
+                                value = cloudPassphrase,
+                                onValueChange = { cloudPassphrase = it },
+                                singleLine = true,
+                                label = if (isArabic) "كلمة المرور (6+ أحرف)" else "Passphrase (6+ chars)",
+                                visualTransformation = if (showCloudPass) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingContent = {
+                                    IconButton(onClick = { showCloudPass = !showCloudPass }) {
+                                        Icon(
+                                            imageVector = if (showCloudPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("cloud_vault_passphrase_input")
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AuraVioletActionButton(
+                                    text = if (isArabic) "رفع" else "Upload",
+                                    icon = Icons.Default.CloudUpload,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isLoading && !isDriveBusy && cloudPassphrase.length >= 6,
+                                    onClick = {
+                                        isLoading = true
+                                        scope.launch {
+                                            val res = onUploadEncryptedCloudBackup(cloudPassphrase)
+                                            isLoading = false
+                                            res.onSuccess {
+                                                statusMessage = if (isArabic) "تم الرفع المشفر بنجاح ✓" else "Encrypted backup uploaded ✓"
+                                                isErrorMessage = false
+                                            }.onFailure { err ->
+                                                statusMessage = err.localizedMessage ?: strings.restoreError
+                                                isErrorMessage = true
+                                            }
+                                        }
+                                    }
+                                )
+                                AuraSecondaryPillButton(
+                                    text = if (isArabic) "استعادة" else "Restore",
+                                    icon = Icons.Default.CloudDownload,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !isLoading && !isDriveBusy && cloudPassphrase.length >= 6,
+                                    onClick = {
+                                        isLoading = true
+                                        scope.launch {
+                                            val res = onRestoreEncryptedCloudBackup(cloudPassphrase)
+                                            isLoading = false
+                                            res.onSuccess { outcome ->
+                                                when (outcome) {
+                                                    BackupRestoreOutcome.SUCCESS -> {
+                                                        statusMessage = strings.restoreSuccess
+                                                        isErrorMessage = false
+                                                        cloudPassphrase = ""
+                                                    }
+                                                    BackupRestoreOutcome.WRONG_PASSWORD_OR_TAMPERED -> {
+                                                        statusMessage = if (isArabic) "كلمة المرور غير صحيحة." else "Incorrect passphrase."
+                                                        isErrorMessage = true
+                                                    }
+                                                    BackupRestoreOutcome.INVALID_FORMAT -> {
+                                                        statusMessage = strings.restoreError
+                                                        isErrorMessage = true
+                                                    }
+                                                }
+                                            }.onFailure { err ->
+                                                statusMessage = err.localizedMessage ?: strings.restoreError
+                                                isErrorMessage = true
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(110.dp)
-                    )
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showManualPaste = !showManualPaste }
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = null,
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = strings.pasteJsonFallback,
+                                color = colors.textSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showManualPaste) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    AuraVioletActionButton(
-                        text = strings.restoreBackup,
-                        icon = Icons.Default.FileDownload,
-                        enabled = manualJsonText.isNotBlank() && !isLoading,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { handleRestoreInput(manualJsonText) }
-                    )
+                    AnimatedVisibility(visible = showManualPaste) {
+                        Column(modifier = Modifier.padding(top = 6.dp)) {
+                            AuraPillTextField(
+                                value = manualJsonText,
+                                onValueChange = { manualJsonText = it },
+                                label = "{\"exportTimestamp\": ...}",
+                                singleLine = false,
+                                maxLines = 4,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(100.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AuraVioletActionButton(
+                                text = strings.restoreBackup,
+                                icon = Icons.Default.FileDownload,
+                                enabled = manualJsonText.isNotBlank() && !isLoading,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { handleRestoreInput(manualJsonText) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1501,6 +1602,11 @@ private fun DriveBackupEntryRow(
             ""
         }
     }
+    val displayTitle = if (entry.isAutoBackup) {
+        if (isArabic) "نسخة تلقائية" else "Auto Backup"
+    } else {
+        if (isArabic) "نسخة يدوية" else "Manual Backup"
+    }
 
     Row(
         modifier = Modifier
@@ -1511,16 +1617,15 @@ private fun DriveBackupEntryRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = entry.name,
+                    text = displayTitle,
                     color = colors.textPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (entry.isEncrypted) {
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = Icons.Default.Lock,
                         contentDescription = null,
@@ -1530,25 +1635,19 @@ private fun DriveBackupEntryRow(
                 }
             }
             Spacer(modifier = Modifier.height(2.dp))
-            val modeTag = if (entry.isAutoBackup) {
-                if (isArabic) "تلقائي" else "Auto"
-            } else {
-                if (isArabic) "يدوي" else "Manual"
-            }
             val meta = listOfNotNull(
-                modeTag,
                 timeLabel.takeIf { it.isNotBlank() }?.let { isolateLtr(it) },
                 sizeKb.takeIf { it.isNotBlank() }?.let { isolateLtr(it) }
             ).joinToString(" • ")
             Text(
-                text = meta,
+                text = meta.ifBlank { entry.name },
                 color = colors.textMuted,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Box(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
@@ -1556,7 +1655,7 @@ private fun DriveBackupEntryRow(
                 .background(colors.adaptiveEmerald.copy(alpha = 0.16f).solidOver(colors.glassCard))
                 .border(1.dp, colors.adaptiveEmerald.copy(alpha = 0.45f).solidOver(colors.glassCard), RoundedCornerShape(10.dp))
                 .clickable(enabled = enabled, onClick = onRestoreClick)
-                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .padding(horizontal = 11.dp, vertical = 7.dp)
                 .testTag("restore_drive_file_${entry.id}"),
             contentAlignment = Alignment.Center
         ) {
@@ -1580,15 +1679,6 @@ private fun DriveBackupEntryRow(
             )
         }
     }
-}
-
-private fun formatDialogIntervalName(hours: Int, isArabic: Boolean): String = when (hours) {
-    6 -> if (isArabic) "كل 6 ساعات" else "Every 6h"
-    12 -> if (isArabic) "كل 12 ساعة" else "Every 12h"
-    24 -> if (isArabic) "كل 24 ساعة" else "Every 24h"
-    72 -> if (isArabic) "كل 3 أيام" else "Every 3d"
-    168 -> if (isArabic) "كل 7 أيام" else "Every 7d"
-    else -> if (isArabic) "كل $hours ساعة" else "Every ${hours}h"
 }
 
 private fun formatDialogIntervalChip(hours: Int, isArabic: Boolean): String = when (hours) {

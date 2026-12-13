@@ -59,6 +59,12 @@ sealed interface DriveAuthResult {
 
 class DriveUnauthorizedException(message: String) : Exception(message)
 
+class DriveApiDisabledException(
+    val projectId: String,
+    val enableUrl: String,
+    message: String
+) : Exception(message)
+
 object GoogleDriveBackupManager {
     private const val TAG = "GDriveBackupMgr"
     const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -170,9 +176,8 @@ object GoogleDriveBackupManager {
 
         httpClient.newCall(listReq).execute().use { resp ->
             val bodyStr = resp.body?.string().orEmpty()
-            if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
             if (!resp.isSuccessful) {
-                throw IllegalStateException("Drive folder lookup failed (${resp.code}): ${extractDriveErrorMessage(bodyStr)}")
+                throwForDriveHttpError("Drive folder lookup failed", resp.code, bodyStr)
             }
             val files = JSONObject(bodyStr).optJSONArray("files")
             if (files != null && files.length() > 0) {
@@ -196,9 +201,8 @@ object GoogleDriveBackupManager {
 
         httpClient.newCall(createReq).execute().use { resp ->
             val bodyStr = resp.body?.string().orEmpty()
-            if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
             if (!resp.isSuccessful) {
-                throw IllegalStateException("Drive folder creation failed (${resp.code}): ${extractDriveErrorMessage(bodyStr)}")
+                throwForDriveHttpError("Drive folder creation failed", resp.code, bodyStr)
             }
             val id = JSONObject(bodyStr).optString("id")
             if (id.isBlank()) throw IllegalStateException("Created Google Drive folder returned empty ID")
@@ -247,7 +251,7 @@ object GoogleDriveBackupManager {
                 append("--").append(boundary).append("\r\n")
                 append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
                 append(backupContent).append("\r\n")
-                append("--").append(boundary).append("--")
+                append("--").append(boundary).append("--\r\n")
             }
 
             val req = Request.Builder()
@@ -258,9 +262,8 @@ object GoogleDriveBackupManager {
 
             val uploaded = httpClient.newCall(req).execute().use { resp ->
                 val bodyStr = resp.body?.string().orEmpty()
-                if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
                 if (!resp.isSuccessful) {
-                    throw IllegalStateException("Google Drive upload failed (${resp.code}): ${extractDriveErrorMessage(bodyStr)}")
+                    throwForDriveHttpError("Google Drive upload failed", resp.code, bodyStr)
                 }
                 parseDriveFileEntry(JSONObject(bodyStr))
                     ?: DriveBackupFileEntry(
@@ -309,9 +312,8 @@ object GoogleDriveBackupManager {
 
             httpClient.newCall(req).execute().use { resp ->
                 val bodyStr = resp.body?.string().orEmpty()
-                if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
                 if (!resp.isSuccessful) {
-                    throw IllegalStateException("Google Drive list failed (${resp.code}): ${extractDriveErrorMessage(bodyStr)}")
+                    throwForDriveHttpError("Google Drive list failed", resp.code, bodyStr)
                 }
                 val arr = JSONObject(bodyStr).optJSONArray("files") ?: JSONArray()
                 val entries = ArrayList<DriveBackupFileEntry>(arr.length())
@@ -345,10 +347,9 @@ object GoogleDriveBackupManager {
                 .build()
 
             httpClient.newCall(req).execute().use { resp ->
-                if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
                 if (!resp.isSuccessful) {
                     val errText = resp.body?.string().orEmpty()
-                    throw IllegalStateException("Google Drive download failed (${resp.code}): ${extractDriveErrorMessage(errText)}")
+                    throwForDriveHttpError("Google Drive download failed", resp.code, errText)
                 }
                 val stream = resp.body?.byteStream() ?: throw IllegalStateException("Empty Google Drive response")
                 val bytes = stream.readNBytesCompat(MAX_DOWNLOAD_BYTES)
@@ -374,10 +375,9 @@ object GoogleDriveBackupManager {
                 .delete()
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (resp.code == 401) throw DriveUnauthorizedException("Drive token expired (401)")
                 if (!resp.isSuccessful && resp.code != 404) {
                     val errText = resp.body?.string().orEmpty()
-                    throw IllegalStateException("Failed to delete Drive backup (${resp.code}): ${extractDriveErrorMessage(errText)}")
+                    throwForDriveHttpError("Failed to delete Drive backup", resp.code, errText)
                 }
                 Result.success(Unit)
             }
@@ -593,6 +593,44 @@ object GoogleDriveBackupManager {
             }
         }
         return 0L
+    }
+
+    private fun throwForDriveHttpError(
+        operationLabel: String,
+        statusCode: Int,
+        bodyStr: String
+    ): Nothing {
+        if (statusCode == 401) {
+            throw DriveUnauthorizedException("Drive token expired (401)")
+        }
+        val msg = extractDriveErrorMessage(bodyStr)
+        if (statusCode == 403 && isDriveApiDisabledError(bodyStr, msg)) {
+            val projectId = extractProjectIdFromDriveError(bodyStr, msg) ?: "214222358174"
+            val enableUrl = "https://console.cloud.google.com/apis/library/drive.googleapis.com?project=$projectId"
+            throw DriveApiDisabledException(
+                projectId = projectId,
+                enableUrl = enableUrl,
+                message = "$operationLabel (403): Google Drive API is disabled for project $projectId"
+            )
+        }
+        throw IllegalStateException("$operationLabel ($statusCode): $msg")
+    }
+
+    private fun isDriveApiDisabledError(bodyStr: String, parsedMsg: String): Boolean {
+        val combined = "$bodyStr\n$parsedMsg"
+        return combined.contains("accessNotConfigured", ignoreCase = true) ||
+            combined.contains("SERVICE_DISABLED", ignoreCase = true) ||
+            combined.contains("has not been used in project", ignoreCase = true) ||
+            (combined.contains("drive.googleapis.com", ignoreCase = true) &&
+                combined.contains("disabled", ignoreCase = true))
+    }
+
+    private fun extractProjectIdFromDriveError(bodyStr: String, parsedMsg: String): String? {
+        val combined = "$parsedMsg\n$bodyStr"
+        val urlMatch = Regex("""[?&]project=([a-zA-Z0-9_-]+)""").find(combined)
+        if (urlMatch != null) return urlMatch.groupValues[1]
+        val textMatch = Regex("""in project\s+([a-zA-Z0-9_-]+)""", RegexOption.IGNORE_CASE).find(combined)
+        return textMatch?.groupValues?.getOrNull(1)
     }
 
     private fun extractDriveErrorMessage(bodyStr: String): String {
