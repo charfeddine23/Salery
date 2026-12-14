@@ -30,10 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -83,8 +81,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.i18n.APP_VERSION
@@ -181,15 +177,10 @@ fun AppUpdateDialog(
     }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = !isDownloading,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+    VaultixEdgeToEdgeDialog(
+        onDismissRequest = { if (!isDownloading) onDismiss() },
+        dismissOnBackPress = true,
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
@@ -197,35 +188,22 @@ fun AppUpdateDialog(
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        enabled = !isDownloading,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 370.dp)
-                        .scale(cardScale)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
-                        .testTag("app_update_dialog"),
-                    shape = RoundedCornerShape(30.dp),
-                    backgroundColor = dialogBg,
-                    borderColor = colors.glassBorder
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    dismissEnabled = !isDownloading,
+                    horizontalPadding = 20.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 370.dp
+                ) { _ ->
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .scale(cardScale)
+                            .testTag("app_update_dialog"),
+                        shape = RoundedCornerShape(30.dp),
+                        backgroundColor = dialogBg,
+                        borderColor = colors.glassBorder
+                    ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -706,8 +684,8 @@ fun AppUpdateDialog(
                         } // End AnimatedContent
                     }
                 }
+                }
             }
-        }
         }
         }
     }

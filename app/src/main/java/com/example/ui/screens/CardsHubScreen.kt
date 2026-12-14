@@ -33,12 +33,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -95,8 +93,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.zIndex
 import com.example.data.AlgerianBankCardCatalog
@@ -117,9 +113,11 @@ import com.example.ui.components.OfficialAddThirdCardFace
 import com.example.ui.components.OfficialClassicCardFace
 import com.example.ui.components.OfficialVisaCardFace
 import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.SafeCenteredDialogBackdrop
 import com.example.ui.components.StackedAuraHeroCardDeck
 import com.example.ui.components.StackedCardDisplayModel
 import com.example.ui.components.SwipeableHubTransactionRow
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.formatCardDigitsDisplay
 import com.example.ui.components.hubDisplayFont
 import com.example.ui.components.officialClassicBorderAccent
@@ -1249,41 +1247,23 @@ private fun ManageAndReorderCardsDialog(
     val isStealth = LocalStealthMode.current
     val bankSpec = AlgerianBankCardCatalog.findById(userSettings.classicCardBankStyle)
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            SafeCenteredDialogBackdrop(
+                onDismiss = onDismiss,
+                horizontalPadding = 20.dp,
+                verticalPadding = 16.dp,
+                maxWidth = 460.dp
+            ) { _ ->
                 Surface(
                     shape = RoundedCornerShape(26.dp),
                     color = colors.dialogBackground,
                     border = BorderStroke(1.dp, colors.glassBorder),
                     shadowElevation = 24.dp,
-                    modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier

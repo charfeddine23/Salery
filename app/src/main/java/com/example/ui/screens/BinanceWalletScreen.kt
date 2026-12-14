@@ -18,12 +18,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -79,8 +76,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.crypto.BinanceCryptoCatalog
 import com.example.crypto.CRYPTO_PRICE_REFRESH_INTERVAL_MILLIS
@@ -91,6 +86,8 @@ import com.example.data.UserSettings
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.SafeCenteredDialogBackdrop
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -1501,44 +1498,24 @@ private fun AddOrEditCryptoDialog(
         }
     }
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 500.dp
+                ) { _ ->
                     GlassCard(
-                        modifier = Modifier
-                            .widthIn(max = 500.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         backgroundColor = colors.dialogBackground
                     ) {
@@ -2190,44 +2167,24 @@ private fun ConvertCryptoToUsdtDialog(
     val targetReceived = (clampedConvertQty * unitPrice) / targetUnitPrice
     val canConvert = isValidQty && unitPrice > 0.0
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 500.dp
+                ) { _ ->
                     GlassCard(
-                        modifier = Modifier
-                            .widthIn(max = 500.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         backgroundColor = colors.dialogBackground
                     ) {

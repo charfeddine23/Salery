@@ -8,7 +8,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -118,14 +124,43 @@ class MainActivity : FragmentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = Color.Transparent
                 ) {
-                    MainAppScreen(
-                        viewModel = viewModel,
-                        launchIntent = pendingLaunchIntent,
-                        onConsumeLaunchIntent = { pendingLaunchIntent = null },
-                        onSystemStatusBarDarkIconsChanged = { darkIcons ->
-                            useDarkStatusBarIcons = darkIcons
-                        }
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+                    val statusTopPx = WindowInsets.statusBars.getTop(density)
+                    val cutoutTopPx = WindowInsets.displayCutout.getTop(density)
+                    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+                    val cutoutBottomPx = WindowInsets.displayCutout.getBottom(density)
+                    val gestureBottomPx = WindowInsets.systemGestures.getBottom(density)
+                    val safeLeftPx = maxOf(
+                        WindowInsets.safeDrawing.getLeft(density, layoutDir),
+                        WindowInsets.displayCutout.getLeft(density, layoutDir)
                     )
+                    val safeRightPx = maxOf(
+                        WindowInsets.safeDrawing.getRight(density, layoutDir),
+                        WindowInsets.displayCutout.getRight(density, layoutDir)
+                    )
+                    val rootSafeInsets = with(density) {
+                        com.example.ui.theme.RootSafeAreaInsets(
+                            top = maxOf(statusTopPx, cutoutTopPx).toDp(),
+                            bottom = maxOf(navBottomPx, cutoutBottomPx, gestureBottomPx).toDp(),
+                            left = safeLeftPx.toDp(),
+                            right = safeRightPx.toDp()
+                        )
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.example.ui.theme.LocalRootSafeAreaInsets provides rootSafeInsets,
+                        com.example.ui.theme.LocalUseDarkStatusBarIcons provides useDarkStatusBarIcons,
+                        com.example.ui.theme.LocalUseDarkNavBarIcons provides useLightNavBarIcons
+                    ) {
+                        MainAppScreen(
+                            viewModel = viewModel,
+                            launchIntent = pendingLaunchIntent,
+                            onConsumeLaunchIntent = { pendingLaunchIntent = null },
+                            onSystemStatusBarDarkIconsChanged = { darkIcons ->
+                                useDarkStatusBarIcons = darkIcons
+                            }
+                        )
+                    }
                 }
             }
         }

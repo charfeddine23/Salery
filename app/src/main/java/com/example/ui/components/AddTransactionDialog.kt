@@ -190,7 +190,7 @@ fun AddTransactionDialog(
         AuraPillTextField(
             value = amountText,
             onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-            label = "${strings.amount} (${strings.currencyCode})",
+            label = strings.amount,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = TextStyle(
                 textDirection = TextDirection.Ltr,

@@ -17,19 +17,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -67,8 +63,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -239,43 +233,26 @@ fun InAppContactsPickerDialog(
     }
 
     val effectiveSecure = secureScreenshots || com.example.ui.theme.LocalScreenshotProtection.current
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (effectiveSecure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (effectiveSecure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val dialogHeight = maxHeight.coerceAtMost(500.dp)
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 480.dp
+                ) { maxCardHeight ->
+                    val dialogHeight = maxCardHeight.coerceAtMost(500.dp)
                     GlassCard(
                         modifier = Modifier
-                            .widthIn(max = 480.dp)
                             .fillMaxWidth()
                             .height(dialogHeight)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
                             .testTag("in_app_contacts_picker_dialog"),
                         shape = RoundedCornerShape(24.dp),
                         backgroundColor = colors.dialogBackground

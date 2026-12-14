@@ -395,6 +395,14 @@ class ModalBlurController {
     }
 }
 
+@Immutable
+data class RootSafeAreaInsets(
+    val top: Dp = 0.dp,
+    val bottom: Dp = 0.dp,
+    val left: Dp = 0.dp,
+    val right: Dp = 0.dp
+)
+
 val LocalLiquidGlass = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalBaseThemeColors = staticCompositionLocalOf { DarkLiquidGlassColors }
 val LocalForceOpaqueSettings = compositionLocalOf { false }
@@ -405,6 +413,9 @@ val LocalScreenshotProtection = compositionLocalOf { false }
 val LocalReduceMotionEnabled = compositionLocalOf { false }
 val LocalPowerSavingMode = compositionLocalOf { false }
 val LocalAppearanceVisualConfig = compositionLocalOf { AppearanceVisualConfig() }
+val LocalRootSafeAreaInsets = staticCompositionLocalOf { RootSafeAreaInsets() }
+val LocalUseDarkStatusBarIcons = compositionLocalOf { false }
+val LocalUseDarkNavBarIcons = compositionLocalOf { false }
 
 @Composable
 fun ProvideOpaqueSettingsSurface(
@@ -422,6 +433,13 @@ fun ProvideOpaqueSettingsSurface(
             glassIntensity = "SOLID",
             liquidGlassOptics = visualConfig.liquidGlassOptics.copy(enabled = false)
         )
+    }
+
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) {
+        androidx.compose.runtime.SideEffect {
+            com.example.ui.components.configureEdgeToEdgeDialogWindow(view)
+        }
     }
 
     CompositionLocalProvider(

@@ -135,8 +135,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.CcpAccountEntry
 import com.example.data.DebtType
@@ -156,8 +154,10 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LocalEdgeFadeOuterPadding
 import com.example.ui.components.LocalLiquidGlassBackdrop
+import com.example.ui.components.SafeCenteredDialogBackdrop
 import com.example.ui.components.SalarySchedulerDialog
 import com.example.ui.components.ScreenshotProtectionDialog
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.SidebarDrawer
 import com.example.ui.components.VaultAppEmblemBadge
 import com.example.ui.components.VaultixLogoContainer
@@ -2532,39 +2532,22 @@ private fun ContextualVaultItemDeleteDialog(
     val primary = preset.primaryColor()
     val isScreenshotProtected = LocalScreenshotProtection.current
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            SafeCenteredDialogBackdrop(
+                onDismiss = onDismiss,
+                horizontalPadding = 20.dp,
+                verticalPadding = 16.dp,
+                maxWidth = 400.dp
+            ) { _ ->
                 GlassCard(
                     modifier = Modifier
-                        .widthIn(max = 400.dp)
                         .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
                         .testTag("contextual_vault_delete_dialog"),
                     shape = RoundedCornerShape(24.dp),
                     backgroundColor = colors.dialogBackground,

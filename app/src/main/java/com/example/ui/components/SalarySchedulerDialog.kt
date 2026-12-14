@@ -97,7 +97,7 @@ fun SalarySchedulerDialog(
         AuraPillTextField(
             value = amountText,
             onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-            label = "${strings.salaryAmount} (${strings.currencyCode})",
+            label = strings.salaryAmount,
             leadingIcon = Icons.Default.Paid,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = TextStyle(

@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,8 +71,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -131,13 +127,9 @@ fun ScreenshotProtectionDialog(
         label = "shield_accent_tint"
     )
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideOpaqueSettingsSurface {
             val colors = LiquidGlassTheme.colors
@@ -145,28 +137,16 @@ fun ScreenshotProtectionDialog(
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 20.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 376.dp
+                ) { _ ->
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 376.dp)
                             .scale(cardScale)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
                             .testTag("screenshot_protection_dialog"),
                         shape = RoundedCornerShape(30.dp),
                         backgroundColor = dialogBg,
@@ -423,8 +403,8 @@ fun ScreenshotProtectionDialog(
                         }
                     }
                 }
+                }
             }
-        }
         }
         }
     }

@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -131,12 +130,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.cloud.GoogleAuthUiState
 import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.SafeCenteredDialogBackdrop
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.i18n.APP_NAME
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalPowerSavingMode
@@ -1696,46 +1695,26 @@ private fun ForgotPasswordDialog(
     var isSuccess by remember { mutableStateOf(false) }
     val isScreenshotProtected = LocalScreenshotProtection.current
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = { if (!isSending) onDismiss() },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = !isSending,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        dismissOnBackPress = !isSending,
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val modalColors = LiquidGlassTheme.colors
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        enabled = !isSending,
-                        interactionSource = backdropInteraction,
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            SafeCenteredDialogBackdrop(
+                onDismiss = onDismiss,
+                dismissEnabled = !isSending,
+                horizontalPadding = 16.dp,
+                verticalPadding = 16.dp,
+                maxWidth = 440.dp
+            ) { _ ->
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = palette.sheetBg,
                     border = BorderStroke(1.dp, modalColors.glassBorderSubtle),
                     shadowElevation = 24.dp,
-                    modifier = Modifier
-                        .widthIn(max = 440.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {}
-                        )
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier

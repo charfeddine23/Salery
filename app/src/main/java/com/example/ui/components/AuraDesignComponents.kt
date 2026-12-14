@@ -11,25 +11,22 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -79,8 +77,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -258,31 +254,39 @@ fun AuraBottomSheetDialog(
     val palette = rememberAuraPalette()
     val font = hubDisplayFont(isArabic)
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
+                val safe = rememberEffectiveSafeInsets()
+                val topSafePadding = maxOf(safe.top, 26.dp) + 14.dp
+                val sheetBottomInsetDp = if (safe.imeBottom > 0.dp) {
+                    12.dp
+                } else {
+                    maxOf(safe.bottom + 14.dp, 32.dp)
+                }
+
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(top = 12.dp)
-                        .imePadding()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = onDismiss
+                        )
+                        .padding(
+                            top = topSafePadding,
+                            start = safe.start,
+                            end = safe.end,
+                            bottom = safe.imeBottom
                         ),
                     contentAlignment = Alignment.BottomCenter
                 ) {
+                    val maxSheetHeight = maxHeight.coerceAtLeast(240.dp)
                     Surface(
                         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
                         color = palette.sheetBackground,
@@ -294,113 +298,129 @@ fun AuraBottomSheetDialog(
                         modifier = Modifier
                             .widthIn(max = 580.dp)
                             .fillMaxWidth()
+                            .heightIn(max = maxSheetHeight)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {}
                             )
                     ) {
-                        val density = LocalDensity.current
-                        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-                        val imeBottomPx = WindowInsets.ime.getBottom(density)
-                        val sheetBottomInsetDp = with(density) {
-                            (navBottomPx - imeBottomPx).coerceAtLeast(0).toDp()
-                        }
                         val scrollModifier = if (scrollable) {
                             Modifier.verticalScroll(rememberScrollState())
                         } else {
                             Modifier
                         }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = sheetBottomInsetDp)
-                                .then(scrollModifier)
-                                .padding(horizontal = 22.dp, vertical = 14.dp)
-                        ) {
-                            // Centered top drag pill
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Pinned Sheet Header (always stays below status bar / notch, never scrolls off)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        start = 22.dp,
+                                        end = 22.dp,
+                                        top = 14.dp,
+                                        bottom = 12.dp
+                                    )
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .width(42.dp)
-                                        .height(4.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (palette.isDark) Color(0xFF32395C) else Color(0xFFD5DAE5)
-                                        )
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Sheet Header
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = title,
-                                        color = palette.textPrimary,
-                                        fontFamily = font,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(42.dp)
+                                            .height(4.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (palette.isDark) Color(0xFF32395C) else Color(0xFFD5DAE5)
+                                            )
                                     )
-                                    if (!subtitle.isNullOrBlank()) {
-                                        Spacer(modifier = Modifier.height(3.dp))
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = subtitle,
-                                            color = palette.textMuted,
+                                            text = title,
+                                            color = palette.textPrimary,
                                             fontFamily = font,
-                                            fontSize = 13.sp,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        if (!subtitle.isNullOrBlank()) {
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Text(
+                                                text = subtitle,
+                                                color = palette.textMuted,
+                                                fontFamily = font,
+                                                fontSize = 13.sp,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (headerActions != null) {
-                                        headerActions()
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .minimumInteractiveComponentSize()
-                                            .clip(CircleShape)
-                                            .background(palette.pillNeutralBg)
-                                            .then(if (closeButtonTag != null) Modifier.testTag(closeButtonTag) else Modifier)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = ripple(bounded = false, radius = 20.dp),
-                                                onClick = onDismiss
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = strings.cancel,
-                                            tint = palette.textSecondary,
-                                            modifier = Modifier.size(19.dp)
-                                        )
+                                        if (headerActions != null) {
+                                            headerActions()
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .minimumInteractiveComponentSize()
+                                                .clip(CircleShape)
+                                                .background(palette.pillNeutralBg)
+                                                .then(if (closeButtonTag != null) Modifier.testTag(closeButtonTag) else Modifier)
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = ripple(bounded = false, radius = 20.dp),
+                                                    onClick = onDismiss
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = strings.cancel,
+                                                tint = palette.textSecondary,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            HorizontalDivider(
+                                color = palette.dividerColor.copy(alpha = 0.55f),
+                                thickness = 0.6.dp
+                            )
 
-                            content()
+                            // Scrollable Form Body bounded strictly within safe viewport
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .then(scrollModifier)
+                                    .padding(
+                                        start = 22.dp,
+                                        end = 22.dp,
+                                        top = 14.dp,
+                                        bottom = 14.dp + sheetBottomInsetDp
+                                    )
+                            ) {
+                                content()
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
                         }
                     }
                 }

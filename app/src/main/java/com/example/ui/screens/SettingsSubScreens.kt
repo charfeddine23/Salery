@@ -3,8 +3,6 @@ package com.example.ui.screens
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.view.Gravity
-import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,10 +21,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,7 +76,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -97,7 +92,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -107,9 +101,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.SecureFlagPolicy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,6 +117,8 @@ import com.example.ui.components.AppearanceToggleItemRow
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.ProvideFullBlurDialogSurface
+import com.example.ui.components.SafeCenteredDialogBackdrop
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.LiquidLanguageSegmentedControl
 import com.example.ui.components.LiquidThemeSegmentedControl
 import com.example.ui.components.VaultixLogoContainer
@@ -1017,43 +1010,23 @@ private fun EditAccountProfileDialog(
         }
     }
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
         val colors = LiquidGlassTheme.colors
-        val backdropInteraction = remember { MutableInteractionSource() }
-        val cardInteraction = remember { MutableInteractionSource() }
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        interactionSource = backdropInteraction,
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            SafeCenteredDialogBackdrop(
+                onDismiss = onDismiss,
+                horizontalPadding = 16.dp,
+                verticalPadding = 16.dp,
+                maxWidth = 480.dp
+            ) { _ ->
                 GlassCard(
-                    modifier = Modifier
-                        .widthIn(max = 480.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {}
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(26.dp),
                     backgroundColor = colors.dialogBackground
                 ) {
@@ -1251,58 +1224,27 @@ private fun SignOutAccountDialog(
     val colors = LiquidGlassTheme.colors
     val isScreenshotProtected = LocalScreenshotProtection.current
 
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = {
             if (!isSigningOut) onDismiss()
         },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = !isSigningOut,
-            dismissOnClickOutside = !isSigningOut,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        dismissOnBackPress = !isSigningOut,
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
-        val dialogView = LocalView.current
-        SideEffect {
-            (dialogView.parent as? DialogWindowProvider)?.window?.let { window ->
-                window.setGravity(Gravity.CENTER)
-                window.setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            }
-        }
-        val backdropInteraction = remember { MutableInteractionSource() }
-        val cardInteraction = remember { MutableInteractionSource() }
         ProvideOpaqueSettingsSurface {
         val opaqueColors = LiquidGlassTheme.colors
         CompositionLocalProvider(
             LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .clickable(
-                        enabled = !isSigningOut,
-                        interactionSource = backdropInteraction,
-                        indication = null,
-                        onClick = onDismiss
-                    )
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            SafeCenteredDialogBackdrop(
+                onDismiss = onDismiss,
+                dismissEnabled = !isSigningOut,
+                horizontalPadding = 20.dp,
+                verticalPadding = 16.dp,
+                maxWidth = 460.dp
+            ) { _ ->
                 GlassCard(
-                    modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {}
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     backgroundColor = opaqueColors.dialogBackground
                 ) {

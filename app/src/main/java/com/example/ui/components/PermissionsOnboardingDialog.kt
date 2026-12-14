@@ -28,12 +28,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -82,8 +79,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -204,15 +199,10 @@ fun PermissionsOnboardingDialog(
     }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onSkip,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        dismissOnBackPress = true,
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideOpaqueSettingsSurface {
             val colors = LiquidGlassTheme.colors
@@ -220,24 +210,22 @@ fun PermissionsOnboardingDialog(
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 410.dp)
-                        .scale(cardScale)
-                        .testTag("permissions_onboarding_dialog"),
-                    shape = RoundedCornerShape(30.dp),
-                    backgroundColor = dialogBg,
-                    borderColor = colors.adaptiveCyan.copy(alpha = 0.55f).solidOver(dialogBg)
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onSkip,
+                    dismissEnabled = false,
+                    horizontalPadding = 18.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 410.dp
+                ) { _ ->
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .scale(cardScale)
+                            .testTag("permissions_onboarding_dialog"),
+                        shape = RoundedCornerShape(30.dp),
+                        backgroundColor = dialogBg,
+                        borderColor = colors.adaptiveCyan.copy(alpha = 0.55f).solidOver(dialogBg)
+                    ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -465,8 +453,8 @@ fun PermissionsOnboardingDialog(
                         }
                     }
                 }
+                }
             }
-        }
         }
         }
     }

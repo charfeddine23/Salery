@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,8 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.DebtEntity
 import com.example.data.DebtType
@@ -64,6 +60,8 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
 import com.example.ui.components.ModernDebtCard
 import com.example.ui.components.PartialPaymentDialog
+import com.example.ui.components.SafeCenteredDialogBackdrop
+import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.ArabicStrings
@@ -488,41 +486,21 @@ fun DebtScreen(
     // Dialog 3: Delete Single Debt Confirmation
     val isScreenshotProtected = LocalScreenshotProtection.current
     debtToDelete?.let { targetDebt ->
-        Dialog(
+        VaultixEdgeToEdgeDialog(
             onDismissRequest = { debtToDelete = null },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-                securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-            )
+            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         ) {
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = { debtToDelete = null }
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = { debtToDelete = null },
+                    horizontalPadding = 20.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 420.dp
+                ) { _ ->
                     GlassCard(
-                        modifier = Modifier
-                            .widthIn(max = 420.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
                         backgroundColor = colors.dialogBackground
                     ) {
@@ -596,41 +574,21 @@ fun DebtScreen(
 
     // Dialog 4: Clear All Settled Debts Confirmation
     if (showClearSettledConfirm) {
-        Dialog(
+        VaultixEdgeToEdgeDialog(
             onDismissRequest = { showClearSettledConfirm = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-                securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-            )
+            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         ) {
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = { showClearSettledConfirm = false }
-                        )
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = { showClearSettledConfirm = false },
+                    horizontalPadding = 20.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 420.dp
+                ) { _ ->
                     GlassCard(
-                        modifier = Modifier
-                            .widthIn(max = 420.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
                         backgroundColor = colors.dialogBackground
                     ) {

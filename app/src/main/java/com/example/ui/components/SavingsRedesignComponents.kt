@@ -30,12 +30,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -88,8 +85,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.ExpenseCategories
 import com.example.ui.i18n.AppStrings
@@ -649,44 +644,25 @@ fun SavingsTransferDialog(
     onSpend: (amount: Double, title: String, category: String, note: String) -> Unit
 ) {
     val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val modalColors = LiquidGlassTheme.colors
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 480.dp
+                ) { _ ->
                     Box(
                         modifier = Modifier
-                            .widthIn(max = 480.dp)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            )
                     ) {
                         InstantSavingsTransferStudio(
                             availableBalance = availableBalance,
@@ -1452,43 +1428,23 @@ fun SavingsGoalDialog(
     }
 
     val isScreenshotProtected = LocalScreenshotProtection.current
-    Dialog(
+    VaultixEdgeToEdgeDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
-        )
+        securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
-            val backdropInteraction = remember { MutableInteractionSource() }
-            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .imePadding()
-                        .clickable(
-                            interactionSource = backdropInteraction,
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                SafeCenteredDialogBackdrop(
+                    onDismiss = onDismiss,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
+                    maxWidth = 440.dp
+                ) { _ ->
                     GlassCard(
-                        modifier = Modifier
-                            .widthIn(max = 440.dp)
-                            .fillMaxWidth()
-                            .clickable(
-                                interactionSource = cardInteraction,
-                                indication = null,
-                                onClick = {}
-                            ),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(dimens.cornerRadiusXl),
                         backgroundColor = colors.dialogBackground,
                         cornerRadius = dimens.cornerRadiusXl
