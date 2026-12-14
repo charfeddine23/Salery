@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,8 +32,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -678,6 +681,7 @@ fun SquareSyncIntervalSettingsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -685,21 +689,36 @@ fun SquareSyncIntervalSettingsDialog(
             val colors = LiquidGlassTheme.colors
             val isDark = colors.isDark
             val goldAccent = if (isDark) SquareGoldAccent else colors.adaptiveAmber
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val isCompactHeight = maxHeight < 500.dp
                     GlassCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 450.dp)
-                            .heightIn(max = 720.dp)
+                            .heightIn(max = maxHeight.coerceAtMost(720.dp))
                             .scale(cardScale)
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            )
                             .testTag("square_sync_settings_dialog"),
                         shape = RoundedCornerShape(28.dp),
                         backgroundColor = colors.dialogBackground,
@@ -708,6 +727,10 @@ fun SquareSyncIntervalSettingsDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (isCompactHeight) Modifier.verticalScroll(rememberScrollState())
+                            else Modifier
+                        )
                         .drawBehind {
                             drawCircle(
                                 brush = Brush.radialGradient(
@@ -901,8 +924,12 @@ fun SquareSyncIntervalSettingsDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
+                            .then(
+                                if (isCompactHeight) Modifier
+                                else Modifier
+                                    .weight(1f, fill = false)
+                                    .verticalScroll(rememberScrollState())
+                            ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (activeSection == 0) {

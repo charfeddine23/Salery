@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -809,6 +812,8 @@ fun AppPresetPickerDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -817,16 +822,34 @@ fun AppPresetPickerDialog(
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                GlassCard(
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .fillMaxWidth()
-                        .testTag("app_preset_picker_dialog"),
-                    shape = RoundedCornerShape(26.dp),
-                    backgroundColor = colors.dialogBackground,
-                    borderColor = colors.primaryNeon.copy(alpha = 0.45f)
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-            Column(modifier = Modifier.padding(18.dp)) {
+                    GlassCard(
+                        modifier = Modifier
+                            .widthIn(max = 460.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
+                            .testTag("app_preset_picker_dialog"),
+                        shape = RoundedCornerShape(26.dp),
+                        backgroundColor = colors.dialogBackground,
+                        borderColor = colors.primaryNeon.copy(alpha = 0.45f)
+                    ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -903,6 +926,7 @@ fun AppPresetPickerDialog(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .heightIn(max = 390.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -975,6 +999,7 @@ fun AppPresetPickerDialog(
         }
         }
         }
+    }
     }
 }
 

@@ -413,8 +413,10 @@ fun LiquidGlassDemoScreen(
             val outerPadding = edgeFadeVerticalContentPadding(extraTop = 8.dp, extraBottom = 14.dp)
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val maxControlsHeight = ((maxHeight - outerPadding.calculateTopPadding() - outerPadding.calculateBottomPadding()) * 0.44f)
-                    .coerceIn(200.dp, 360.dp)
+                val availableHeight = (maxHeight - outerPadding.calculateTopPadding() - outerPadding.calculateBottomPadding())
+                    .coerceAtLeast(0.dp)
+                val maxHeroHeight = (availableHeight * 0.46f).coerceAtLeast(120.dp)
+                val maxControlsHeight = (availableHeight * 0.46f).coerceAtMost(360.dp)
 
                 // 1. Floating Liquid Glass Hero Card near top (scrolls vibrant tiles right beneath it!)
                 LiquidGlassSurface(
@@ -426,6 +428,7 @@ fun LiquidGlassDemoScreen(
                             end = 16.dp
                         )
                         .fillMaxWidth()
+                        .heightIn(max = maxHeroHeight)
                         .testTag("liquid_glass_demo_hero"),
                     cornerRadius = cornerRadiusDp.dp,
                     blurRadius = blurRadiusDp.dp,
@@ -443,6 +446,7 @@ fun LiquidGlassDemoScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 18.dp, vertical = 14.dp)
                     ) {
                         Row(

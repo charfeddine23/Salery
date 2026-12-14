@@ -28,12 +28,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -351,6 +356,7 @@ fun CardsHubScreen(
         modifier = modifier.fillMaxSize()
     ) {
         val screenHeightDp = maxHeight
+        val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
         // Measure top bar + balance block height dynamically so the stacked deck & curved sheet anchor cleanly at mid-screen
         var measuredHeaderTopPx by remember { mutableStateOf(0) }
@@ -390,19 +396,21 @@ fun CardsHubScreen(
             }
         }
 
+        val collapsedSheetTopDp = statusBarTopDp + 108.dp
+        val minVisibleSheetDp = if (screenHeightDp < 540.dp) 128.dp else 180.dp
+        val maxBaseExpandedSheetTopDp = (screenHeightDp - minVisibleSheetDp).coerceAtLeast(collapsedSheetTopDp + 16.dp)
         val targetMidSheetTopDp = screenHeightDp * 0.435f
-        val baseExpandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
-        val baseDeckTopOffsetDp = baseExpandedSheetTopDp - 78.dp
+        val baseExpandedSheetTopDp = minOf(maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp), maxBaseExpandedSheetTopDp)
+        val baseDeckTopOffsetDp = (baseExpandedSheetTopDp - 78.dp).coerceAtLeast(statusBarTopDp + 52.dp)
 
-        val maxAllowedRevealedSheetTop = (screenHeightDp - 148.dp).coerceAtLeast(baseExpandedSheetTopDp + 110.dp)
+        val maxAllowedRevealedSheetTop = (screenHeightDp - 148.dp).coerceAtLeast(baseExpandedSheetTopDp)
         val desiredRevealedSheetTop = minOf(baseExpandedSheetTopDp + 194.dp, maxAllowedRevealedSheetTop)
         val revealedDeckTop = minOf(baseDeckTopOffsetDp + 4.dp, desiredRevealedSheetTop - 258.dp)
-            .coerceAtLeast(expandedHeaderTopDp - 6.dp)
+            .coerceAtLeast(statusBarTopDp + 52.dp)
 
         val expandedSheetTopDp = androidx.compose.ui.unit.lerp(baseExpandedSheetTopDp, desiredRevealedSheetTop, revealEased) + overshootDp
         val deckTopOffsetDp = androidx.compose.ui.unit.lerp(baseDeckTopOffsetDp, revealedDeckTop, revealEased) + (overshootDp * 0.35f)
-        val collapsedSheetTopDp = 152.dp
-        val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx() }
+        val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx() }
         val collapseAnim = remember { Animatable(0f) }
 
         fun handleUnifiedVerticalDrag(dy: Float, allowRevealOpen: Boolean = true): Float {
@@ -979,7 +987,7 @@ fun CardsHubScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(112.dp))
+                    .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(statusBarTopDp + 52.dp))
                     .zIndex(1f)
                     .graphicsLayer { alpha = peekAlpha },
                 contentAlignment = Alignment.TopCenter
@@ -1101,12 +1109,13 @@ fun CardsHubScreen(
 
         // 3. 3-Layer Stacked Frosted Card Deck overlapping cleanly onto the curved sheet border
         if (cardAlpha > 0.02f) {
-            val resolvedDeckTopDp = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f)).coerceAtLeast(110.dp)
+            val resolvedDeckTopDp = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f))
+                .coerceAtLeast(statusBarTopDp + 52.dp)
             if (revealEased > 0.02f && !isCloudSyncPending) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = (resolvedDeckTopDp - 14.dp).coerceAtLeast(88.dp))
+                        .padding(top = (resolvedDeckTopDp - 14.dp).coerceAtLeast(statusBarTopDp + 40.dp))
                         .height(258.dp)
                         .zIndex(1.5f)
                         .graphicsLayer { alpha = revealEased * 0.42f }
@@ -1244,6 +1253,7 @@ private fun ManageAndReorderCardsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -1251,12 +1261,14 @@ private fun ManageAndReorderCardsDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .systemBarsPadding()
+                    .imePadding()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onDismiss
                     )
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Surface(

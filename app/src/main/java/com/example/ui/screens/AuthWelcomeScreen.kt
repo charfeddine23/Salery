@@ -27,6 +27,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -660,14 +662,26 @@ private fun WelcomeHeroStage(
             )
         }
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+        val heroAvailableHeight = maxHeight
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = heroAvailableHeight)
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             // Top Utility Bar (Theme toggle + Centered Brand + Language toggle)
             Row(
                 modifier = Modifier
@@ -730,7 +744,7 @@ private fun WelcomeHeroStage(
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(if (heroAvailableHeight < 520.dp) 18.dp else 28.dp))
 
             Text(
                 text = if (isArabic) {
@@ -749,8 +763,14 @@ private fun WelcomeHeroStage(
                     .widthIn(max = 460.dp)
                     .padding(horizontal = 8.dp)
             )
+            }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
 
             if (savedAccount != null) {
                 SignedInQuickBannerHero(
@@ -828,6 +848,8 @@ private fun WelcomeHeroStage(
                     )
                 }
             }
+            }
+        }
         }
     }
 }
@@ -1677,22 +1699,50 @@ private fun ForgotPasswordDialog(
     Dialog(
         onDismissRequest = { if (!isSending) onDismiss() },
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = !isSending,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val modalColors = LiquidGlassTheme.colors
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = palette.sheetBg,
-                border = BorderStroke(1.dp, modalColors.glassBorderSubtle),
-                shadowElevation = 24.dp
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .imePadding()
+                    .clickable(
+                        enabled = !isSending,
+                        interactionSource = backdropInteraction,
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = palette.sheetBg,
+                    border = BorderStroke(1.dp, modalColors.glassBorderSubtle),
+                    shadowElevation = 24.dp,
                     modifier = Modifier
+                        .widthIn(max = 440.dp)
                         .fillMaxWidth()
-                        .padding(22.dp)
+                        .clickable(
+                            interactionSource = cardInteraction,
+                            indication = null,
+                            onClick = {}
+                        )
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(22.dp)
+                    ) {
                     Text(
                         text = if (isArabic) "استرجاع كلمة السر" else "Reset Password",
                         color = palette.textPrimary,
@@ -1790,6 +1840,7 @@ private fun ForgotPasswordDialog(
                         )
                     }
                 }
+            }
             }
         }
     }

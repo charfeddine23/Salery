@@ -26,10 +26,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
@@ -132,6 +135,7 @@ fun ScreenshotProtectionDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -143,8 +147,14 @@ fun ScreenshotProtectionDialog(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp),
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     GlassCard(
@@ -152,6 +162,11 @@ fun ScreenshotProtectionDialog(
                             .fillMaxWidth()
                             .widthIn(max = 376.dp)
                             .scale(cardScale)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {}
+                            )
                             .testTag("screenshot_protection_dialog"),
                         shape = RoundedCornerShape(30.dp),
                         backgroundColor = dialogBg,
@@ -177,6 +192,7 @@ fun ScreenshotProtectionDialog(
                                 )
                             }
                         }
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 18.dp)
                 ) {
                     Column(

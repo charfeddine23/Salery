@@ -82,19 +82,36 @@ object GoogleDriveBackupManager {
             .build()
     }
 
-    private fun buildAuthorizationRequest(): AuthorizationRequest {
-        return AuthorizationRequest.builder()
+    private fun buildAuthorizationRequest(accountEmail: String?): AuthorizationRequest {
+        val builder = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope(DRIVE_FILE_SCOPE)))
-            .build()
+        val cleanEmail = accountEmail?.trim().orEmpty()
+        if (cleanEmail.isNotEmpty()) {
+            builder.setAccount(android.accounts.Account(cleanEmail, "com.google"))
+        }
+        return builder.build()
     }
 
     /**
      * Checks or silently retrieves a Google Drive OAuth2 access token using Google Identity AuthorizationClient.
      * If user consent is required, returns [DriveAuthResult.NeedsUserConsent] containing the PendingIntent.
      */
-    suspend fun authorizeDrive(context: Context): DriveAuthResult {
+    suspend fun authorizeDrive(
+        context: Context,
+        accountEmailOverride: String? = null
+    ): DriveAuthResult {
         val appCtx = context.applicationContext
-        val request = buildAuthorizationRequest()
+        val savedEmail = GoogleDriveBackupPrefs.readConfig(appCtx).driveAccountEmail.trim()
+        val firebaseEmail = runCatching {
+            if (FirebaseApp.getApps(appCtx).isEmpty()) {
+                FirebaseApp.initializeApp(appCtx)
+            }
+            Firebase.auth.currentUser?.email?.trim().orEmpty()
+        }.getOrDefault("")
+        val resolvedEmail = accountEmailOverride?.trim()?.takeIf { it.isNotEmpty() }
+            ?: savedEmail.takeIf { it.isNotEmpty() }
+            ?: firebaseEmail.takeIf { it.isNotEmpty() }
+        val request = buildAuthorizationRequest(resolvedEmail)
         return try {
             val result = Identity.getAuthorizationClient(appCtx)
                 .authorize(request)
@@ -102,7 +119,10 @@ object GoogleDriveBackupManager {
             if (result.hasResolution()) {
                 val pendingIntent = result.pendingIntent
                 GoogleDriveBackupPrefs.updateConfig(appCtx) {
-                    it.copy(drivePermissionGranted = false)
+                    it.copy(
+                        drivePermissionGranted = false,
+                        driveAccountEmail = resolvedEmail ?: it.driveAccountEmail
+                    )
                 }
                 if (pendingIntent != null) {
                     DriveAuthResult.NeedsUserConsent(pendingIntent)
@@ -113,7 +133,10 @@ object GoogleDriveBackupManager {
                 val token = result.accessToken
                 if (!token.isNullOrBlank()) {
                     GoogleDriveBackupPrefs.updateConfig(appCtx) {
-                        it.copy(drivePermissionGranted = true)
+                        it.copy(
+                            drivePermissionGranted = true,
+                            driveAccountEmail = resolvedEmail ?: it.driveAccountEmail
+                        )
                     }
                     DriveAuthResult.Authorized(token)
                 } else {

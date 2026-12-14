@@ -2469,8 +2469,8 @@ class ExampleUnitTest {
 
   @Test
   fun googleDriveBackupAndRestore_titlesAndScheduleConfig_areValid() {
-    assertEquals("Google Drive Backups & Restore", EnglishStrings.backupDriveTitle)
-    assertEquals("النسخ والاستعادة عبر جوجل درايف", ArabicStrings.backupDriveTitle)
+    assertEquals("Backups & Restore", EnglishStrings.backupDriveTitle)
+    assertEquals("النسخ الاحتياطي والاستعادة", ArabicStrings.backupDriveTitle)
     assertEquals(
       "https://www.googleapis.com/auth/drive.file",
       com.example.cloud.GoogleDriveBackupManager.DRIVE_FILE_SCOPE

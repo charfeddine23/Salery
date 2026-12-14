@@ -17,16 +17,19 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -270,6 +273,8 @@ fun AuraBottomSheetDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 12.dp)
                         .imePadding()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -295,6 +300,12 @@ fun AuraBottomSheetDialog(
                                 onClick = {}
                             )
                     ) {
+                        val density = LocalDensity.current
+                        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+                        val imeBottomPx = WindowInsets.ime.getBottom(density)
+                        val sheetBottomInsetDp = with(density) {
+                            (navBottomPx - imeBottomPx).coerceAtLeast(0).toDp()
+                        }
                         val scrollModifier = if (scrollable) {
                             Modifier.verticalScroll(rememberScrollState())
                         } else {
@@ -303,7 +314,7 @@ fun AuraBottomSheetDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
+                                .padding(bottom = sheetBottomInsetDp)
                                 .then(scrollModifier)
                                 .padding(horizontal = 22.dp, vertical = 14.dp)
                         ) {

@@ -28,12 +28,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -806,6 +809,7 @@ internal fun AuraUnifiedHubScaffold(
         modifier = modifier.fillMaxSize()
     ) {
         val screenHeightDp = maxHeight
+        val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         var measuredHeaderTopPx by remember { mutableStateOf(0) }
         val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
             with(density) { measuredHeaderTopPx.toDp() }
@@ -813,12 +817,18 @@ internal fun AuraUnifiedHubScaffold(
             258.dp
         }
 
+        val collapsedSheetTopDp = statusBarTopDp + 108.dp
+        val minVisibleSheetDp = if (screenHeightDp < 540.dp) 128.dp else 180.dp
+        val maxExpandedSheetTopDp = (screenHeightDp - minVisibleSheetDp).coerceAtLeast(collapsedSheetTopDp + 16.dp)
         val targetMidSheetTopDp = screenHeightDp * 0.435f
-        val expandedSheetTopDp = maxOf(expandedHeaderTopDp + 86.dp, targetMidSheetTopDp)
-        val deckTopOffsetDp = expandedSheetTopDp - 78.dp
-        val collapsedSheetTopDp = 152.dp
+        val rawExpandedSheetTopDp = maxOf(
+            expandedHeaderTopDp + if (hasDeck) 86.dp else 32.dp,
+            targetMidSheetTopDp
+        )
+        val expandedSheetTopDp = minOf(rawExpandedSheetTopDp, maxExpandedSheetTopDp)
+        val deckTopOffsetDp = (expandedSheetTopDp - 78.dp).coerceAtLeast(statusBarTopDp + 52.dp)
         val maxCollapsePx = with(density) {
-            (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(120.dp).toPx()
+            (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx()
         }
         val collapseAnim = remember { Animatable(0f) }
 
@@ -918,7 +928,7 @@ internal fun AuraUnifiedHubScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(112.dp))
+                        .padding(top = (currentSheetTopDp - 34.dp).coerceAtLeast(statusBarTopDp + 52.dp))
                         .zIndex(1f)
                         .graphicsLayer { alpha = peekAlpha },
                     contentAlignment = Alignment.TopCenter
@@ -952,7 +962,7 @@ internal fun AuraUnifiedHubScaffold(
                         .fillMaxWidth()
                         .padding(
                             top = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f))
-                                .coerceAtLeast(110.dp)
+                                .coerceAtLeast(statusBarTopDp + 52.dp)
                         )
                         .zIndex(2f)
                         .graphicsLayer {

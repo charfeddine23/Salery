@@ -292,7 +292,7 @@ object EnglishStrings : StringsBundle {
     override val screenshotProtectionActive = "Enabled • Blocked across app & Recents"
     override val screenshotProtectionDisabled = "Disabled • Screenshots allowed"
 
-    override val backupDriveTitle = "Google Drive Backups & Restore"
+    override val backupDriveTitle = "Backups & Restore"
     override val backupToDrive = "Backup to Google Drive"
     override val restoreFromDrive = "Restore from Google Drive"
     override val restoreBackup = "Restore Data"
@@ -481,7 +481,7 @@ object ArabicStrings : StringsBundle {
     override val screenshotProtectionActive = "مفعل • التصوير محظور في كل التطبيق"
     override val screenshotProtectionDisabled = "معطل • مسموح بتصوير الشاشة"
 
-    override val backupDriveTitle = "النسخ والاستعادة عبر جوجل درايف"
+    override val backupDriveTitle = "النسخ الاحتياطي والاستعادة"
     override val backupToDrive = "نسخ احتياطي إلى جوجل درايف"
     override val restoreFromDrive = "استعادة من جوجل درايف"
     override val restoreBackup = "استعادة البيانات"

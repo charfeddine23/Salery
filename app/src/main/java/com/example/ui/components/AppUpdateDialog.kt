@@ -30,8 +30,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -183,6 +185,7 @@ fun AppUpdateDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             dismissOnBackPress = true,
             dismissOnClickOutside = !isDownloading,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
@@ -196,8 +199,16 @@ fun AppUpdateDialog(
             ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .imePadding()
+                    .clickable(
+                        enabled = !isDownloading,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 GlassCard(
@@ -205,6 +216,11 @@ fun AppUpdateDialog(
                         .fillMaxWidth()
                         .widthIn(max = 370.dp)
                         .scale(cardScale)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
                         .testTag("app_update_dialog"),
                     shape = RoundedCornerShape(30.dp),
                     backgroundColor = dialogBg,
@@ -228,6 +244,7 @@ fun AppUpdateDialog(
                                 )
                             )
                         }
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 18.dp)
                 ) {
                     Column(

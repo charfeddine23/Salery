@@ -156,8 +156,8 @@ fun rememberAdaptiveLayoutInfo(): AdaptiveLayoutInfo {
     val screenHeight = configuration.screenHeightDp
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isCompactPhone = screenWidth < 360
-    val isTablet = configuration.smallestScreenWidthDp >= 600 || screenWidth >= 600
-    val isLargeTablet = configuration.smallestScreenWidthDp >= 720 || screenWidth >= 840
+    val isTablet = screenWidth >= 600
+    val isLargeTablet = screenWidth >= 840
 
     val columns = when {
         isLargeTablet -> 2

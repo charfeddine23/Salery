@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1501,28 +1504,49 @@ private fun AddOrEditCryptoDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                GlassCard(
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 500.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    backgroundColor = colors.dialogBackground
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .widthIn(max = 500.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            ),
+                        shape = RoundedCornerShape(24.dp),
+                        backgroundColor = colors.dialogBackground
+                    ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2100,6 +2124,7 @@ private fun AddOrEditCryptoDialog(
         }
         }
         }
+        }
     }
 }
 
@@ -2168,28 +2193,49 @@ private fun ConvertCryptoToUsdtDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val goldAccent = if (colors.isDark) binanceGold else colors.adaptiveAmber
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                GlassCard(
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 500.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    backgroundColor = colors.dialogBackground
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                Column(
-                    modifier = Modifier
-                        .padding(20.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .widthIn(max = 500.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            ),
+                        shape = RoundedCornerShape(24.dp),
+                        backgroundColor = colors.dialogBackground
+                    ) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp)
+                    ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2600,6 +2646,7 @@ private fun ConvertCryptoToUsdtDialog(
                     }
                 }
             }
+        }
         }
         }
     }

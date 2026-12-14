@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +27,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -648,42 +653,63 @@ fun SavingsTransferDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val modalColors = LiquidGlassTheme.colors
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    InstantSavingsTransferStudio(
-                        availableBalance = availableBalance,
-                        savingsBalance = savingsBalance,
-                        isArabic = isArabic,
-                        isStealth = isStealth,
-                        initialMode = initialMode,
-                        containerBackgroundColor = modalColors.dialogBackground,
-                        onDismiss = onDismiss,
-                        onDeposit = {
-                            onDeposit(it)
-                            onDismiss()
-                        },
-                        onWithdraw = {
-                            onWithdraw(it)
-                            onDismiss()
-                        },
-                        onSpend = { amt, title, cat, note ->
-                            onSpend(amt, title, cat, note)
-                            onDismiss()
-                        }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            )
+                    ) {
+                        InstantSavingsTransferStudio(
+                            availableBalance = availableBalance,
+                            savingsBalance = savingsBalance,
+                            isArabic = isArabic,
+                            isStealth = isStealth,
+                            initialMode = initialMode,
+                            containerBackgroundColor = modalColors.dialogBackground,
+                            onDismiss = onDismiss,
+                            onDeposit = {
+                                onDeposit(it)
+                                onDismiss()
+                            },
+                            onWithdraw = {
+                                onWithdraw(it)
+                                onDismiss()
+                            },
+                            onSpend = { amt, title, cat, note ->
+                                onSpend(amt, title, cat, note)
+                                onDismiss()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -1429,21 +1455,49 @@ fun SavingsGoalDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(dimens.cornerRadiusXl),
-                    backgroundColor = colors.dialogBackground,
-                    cornerRadius = dimens.cornerRadiusXl
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(modifier = Modifier.padding(dimens.cardPaddingLarge)) {
+                    GlassCard(
+                        modifier = Modifier
+                            .widthIn(max = 440.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            ),
+                        shape = RoundedCornerShape(dimens.cornerRadiusXl),
+                        backgroundColor = colors.dialogBackground,
+                        cornerRadius = dimens.cornerRadiusXl
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(dimens.cardPaddingLarge)
+                        ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
@@ -1559,6 +1613,7 @@ fun SavingsGoalDialog(
                     )
                 }
             }
+        }
         }
         }
         }

@@ -5242,6 +5242,21 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
     }
 
+    fun setGoogleDriveSyncAccountEmail(email: String) {
+        val appCtx = getApplication<Application>()
+        val clean = email.trim()
+        if (clean.isEmpty()) return
+        val updated = GoogleDriveBackupPrefs.updateConfig(appCtx) { current ->
+            val changed = !current.driveAccountEmail.equals(clean, ignoreCase = true)
+            current.copy(
+                driveAccountEmail = clean,
+                drivePermissionGranted = if (changed) false else current.drivePermissionGranted,
+                lastAutoBackupError = if (changed) "" else current.lastAutoBackupError
+            )
+        }
+        GoogleDriveBackupScheduler.syncSchedule(appCtx, updated)
+    }
+
     fun handleGoogleDriveConsentResult(data: Intent?): Result<String> {
         val appCtx = getApplication<Application>()
         val result = GoogleDriveBackupManager.extractAccessTokenFromIntent(appCtx, data)
@@ -5254,8 +5269,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         return result
     }
 
-    suspend fun checkOrAuthorizeGoogleDrive(): DriveAuthResult {
-        return GoogleDriveBackupManager.authorizeDrive(getApplication())
+    suspend fun checkOrAuthorizeGoogleDrive(accountEmailOverride: String? = null): DriveAuthResult {
+        return GoogleDriveBackupManager.authorizeDrive(getApplication(), accountEmailOverride)
     }
 
     suspend fun backupNowToGoogleDrive(

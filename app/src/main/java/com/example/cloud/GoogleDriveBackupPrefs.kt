@@ -14,6 +14,7 @@ data class GoogleDriveAutoBackupConfig(
     val encryptAutoBackup: Boolean = false,
     val hasSavedPassphrase: Boolean = false,
     val drivePermissionGranted: Boolean = false,
+    val driveAccountEmail: String = "",
     val lastAutoBackupTimestamp: Long = 0L,
     val lastAutoBackupStatus: String = "", // "", "SUCCESS", "NEEDS_AUTH", "ERROR"
     val lastAutoBackupError: String = ""
@@ -31,6 +32,7 @@ object GoogleDriveBackupPrefs {
     private const val KEY_ENCRYPT_AUTO = "auto_backup_encrypt"
     private const val KEY_PASSPHRASE_ENC = "auto_backup_passphrase_enc"
     private const val KEY_DRIVE_GRANTED = "drive_permission_granted"
+    private const val KEY_DRIVE_ACCOUNT_EMAIL = "drive_account_email"
     private const val KEY_LAST_AUTO_TS = "last_auto_backup_ts"
     private const val KEY_LAST_AUTO_STATUS = "last_auto_backup_status"
     private const val KEY_LAST_AUTO_ERROR = "last_auto_backup_error"
@@ -78,6 +80,7 @@ object GoogleDriveBackupPrefs {
             encryptAutoBackup = encryptFlag,
             hasSavedPassphrase = hasPassphrase,
             drivePermissionGranted = p.getBoolean(KEY_DRIVE_GRANTED, false),
+            driveAccountEmail = p.getString(KEY_DRIVE_ACCOUNT_EMAIL, "").orEmpty().trim(),
             lastAutoBackupTimestamp = p.getLong(KEY_LAST_AUTO_TS, 0L).coerceAtLeast(0L),
             lastAutoBackupStatus = p.getString(KEY_LAST_AUTO_STATUS, "").orEmpty(),
             lastAutoBackupError = p.getString(KEY_LAST_AUTO_ERROR, "").orEmpty()
@@ -106,6 +109,7 @@ object GoogleDriveBackupPrefs {
             .putBoolean(KEY_WIFI_ONLY, next.wifiOnly)
             .putBoolean(KEY_ENCRYPT_AUTO, next.encryptAutoBackup && next.hasSavedPassphrase)
             .putBoolean(KEY_DRIVE_GRANTED, next.drivePermissionGranted)
+            .putString(KEY_DRIVE_ACCOUNT_EMAIL, next.driveAccountEmail.trim().take(160))
             .putLong(KEY_LAST_AUTO_TS, next.lastAutoBackupTimestamp.coerceAtLeast(0L))
             .putString(KEY_LAST_AUTO_STATUS, next.lastAutoBackupStatus.take(32))
             .putString(KEY_LAST_AUTO_ERROR, next.lastAutoBackupError.take(240))

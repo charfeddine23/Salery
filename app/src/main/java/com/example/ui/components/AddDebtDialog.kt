@@ -744,7 +744,9 @@ fun AddDebtDialog(
                     // Quick Day Shortcuts
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(7, 14, 30, 60).forEach { days ->
@@ -822,7 +824,9 @@ fun AddDebtDialog(
                     // Quick Installment Day Shortcuts
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(1, 5, 10, 15, 20, 25, 28).forEach { day ->

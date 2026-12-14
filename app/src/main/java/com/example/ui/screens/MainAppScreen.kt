@@ -48,10 +48,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -145,7 +147,6 @@ import com.example.data.VaultAppPresets
 import com.example.data.VaultKeyEntry
 import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddTransactionDialog
-import com.example.ui.components.BackupRestoreDialog
 import com.example.ui.components.DynamicMoneyBag
 import com.example.ui.components.GlassBackground
 import com.example.ui.components.LiquidGlassBackdropRecorder
@@ -656,7 +657,8 @@ private fun AuthenticatedVaultContent(
     )
     val allSettingsRoutes = settingsCategoryRoutes + setOf(
         "theme_engine",
-        "access_permissions"
+        "access_permissions",
+        "settings_backups_restore"
     )
     val isInOpaqueSettingsRoute = currentRoute in allSettingsRoutes
 
@@ -668,6 +670,7 @@ private fun AuthenticatedVaultContent(
             }
             "assets_vault" -> currentRoute = "insights"
             "income", "expenses", "debts", "baridimob_sync", "insights" -> currentRoute = "dashboard_details"
+            "settings_backups_restore" -> currentRoute = "settings_account"
             "theme_engine" -> currentRoute = "settings_appearance"
             "liquid_glass_demo" -> currentRoute = "settings_appearance"
             "access_permissions" -> currentRoute = "settings_authorisation"
@@ -748,7 +751,6 @@ private fun AuthenticatedVaultContent(
     var addDebtType by remember { mutableStateOf(DebtType.OWED_BY_ME) }
 
     var showSalarySchedulerDialog by remember { mutableStateOf(false) }
-    var showBackupRestoreDialog by remember { mutableStateOf(false) }
     var showScreenshotShieldDialog by remember { mutableStateOf(false) }
 
     // Respect the active language's layout direction for the entire interface and drawer
@@ -894,6 +896,7 @@ private fun AuthenticatedVaultContent(
                                                     "square" -> if (isArabic) "السكوار" else "Square"
                                                     "baridimob_sync" -> if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync"
                                                     "settings_account" -> if (isArabic) "الحساب والسحابة" else "Account & Cloud"
+                                                    "settings_backups_restore" -> activeStrings.backupDriveTitle
                                                     "settings_authorisation" -> if (isArabic) "التراخيص (Authorisation)" else "Authorisation"
                                                     "settings_appearance" -> if (isArabic) "المظهر (Appearance)" else "Appearance"
                                                     "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
@@ -1423,20 +1426,7 @@ private fun AuthenticatedVaultContent(
                                     googleDriveConfig = googleDriveConfig,
                                     onGoogleSignIn = { viewModel.signInWithGoogle(context) },
                                     onCloudSyncNow = { viewModel.syncNowWithCloud(showFeedback = true) },
-                                    onOpenBackupRestore = { showBackupRestoreDialog = true },
-                                    onToggleAutoDriveBackup = { enabled ->
-                                        viewModel.setGoogleDriveAutoBackupEnabled(enabled)
-                                    },
-                                    onSelectAutoDriveIntervalHours = { hours ->
-                                        viewModel.setGoogleDriveAutoBackupIntervalHours(hours)
-                                    },
-                                    onToggleAutoDriveWifiOnly = { wifiOnly ->
-                                        viewModel.setGoogleDriveAutoBackupWifiOnly(wifiOnly)
-                                    },
-                                    onAuthorizeGoogleDrive = { viewModel.checkOrAuthorizeGoogleDrive() },
-                                    onHandleGoogleDriveConsentResult = { data ->
-                                        viewModel.handleGoogleDriveConsentResult(data)
-                                    },
+                                    onOpenBackupRestore = { currentRoute = "settings_backups_restore" },
                                     onSignOutToAuthScreen = { onDone ->
                                         viewModel.signOutToAuthScreen(onComplete = onDone)
                                     },
@@ -1448,6 +1438,43 @@ private fun AuthenticatedVaultContent(
                                             pickedPhotoUri = pickedPhotoUri,
                                             removeCustomPhoto = removeCustomPhoto
                                         )
+                                    },
+                                    onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() }
+                                )
+                                "settings_backups_restore" -> BackupRestoreScreen(
+                                    lastBackupTimestamp = userSettings.lastBackupTimestamp,
+                                    requireStepUpAuth = userSettings.biometricEnabled,
+                                    googleAuthState = googleAuthState,
+                                    googleDriveConfig = googleDriveConfig,
+                                    onSelectSyncAccountEmail = { email ->
+                                        viewModel.setGoogleDriveSyncAccountEmail(email)
+                                    },
+                                    onAuthorizeGoogleDrive = { emailOverride ->
+                                        viewModel.checkOrAuthorizeGoogleDrive(emailOverride)
+                                    },
+                                    onHandleGoogleDriveConsentResult = { data ->
+                                        viewModel.handleGoogleDriveConsentResult(data)
+                                    },
+                                    onToggleAutoDriveBackup = { enabled ->
+                                        viewModel.setGoogleDriveAutoBackupEnabled(enabled)
+                                    },
+                                    onSelectAutoDriveIntervalHours = { hours ->
+                                        viewModel.setGoogleDriveAutoBackupIntervalHours(hours)
+                                    },
+                                    onToggleAutoDriveWifiOnly = { wifiOnly ->
+                                        viewModel.setGoogleDriveAutoBackupWifiOnly(wifiOnly)
+                                    },
+                                    onBackupNowToGoogleDrive = { token, passphrase ->
+                                        viewModel.backupNowToGoogleDrive(token, passphrase)
+                                    },
+                                    onListGoogleDriveBackups = { token ->
+                                        viewModel.listGoogleDriveBackups(token)
+                                    },
+                                    onDownloadGoogleDriveBackup = { token, fileId ->
+                                        viewModel.downloadGoogleDriveBackup(token, fileId)
+                                    },
+                                    onRestoreBackup = { raw, passphrase ->
+                                        viewModel.restoreFromBackupWithOutcome(raw, passphrase)
                                     },
                                     onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() }
                                 )
@@ -1921,49 +1948,6 @@ private fun AuthenticatedVaultContent(
                     onDepositNow = {
                         viewModel.depositSalaryNowManually()
                     }
-                )
-            }
-
-            if (showBackupRestoreDialog) {
-                BackupRestoreDialog(
-                    lastBackupTimestamp = userSettings.lastBackupTimestamp,
-                    requireStepUpAuth = userSettings.biometricEnabled,
-                    isGoogleSignedIn = googleAuthState is com.example.cloud.GoogleAuthUiState.SignedIn,
-                    googleDriveConfig = googleDriveConfig,
-                    onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() },
-                    onDismiss = { showBackupRestoreDialog = false },
-                    onExportBackup = { passphrase -> viewModel.exportBackupJson(passphrase) },
-                    onRestoreBackup = { raw, passphrase -> viewModel.restoreFromBackupWithOutcome(raw, passphrase) },
-                    onAuthorizeGoogleDrive = { viewModel.checkOrAuthorizeGoogleDrive() },
-                    onHandleGoogleDriveConsentResult = { data ->
-                        viewModel.handleGoogleDriveConsentResult(data)
-                    },
-                    onBackupNowToGoogleDrive = { token, passphrase ->
-                        viewModel.backupNowToGoogleDrive(token, passphrase)
-                    },
-                    onListGoogleDriveBackups = { token ->
-                        viewModel.listGoogleDriveBackups(token)
-                    },
-                    onDownloadGoogleDriveBackup = { token, fileId ->
-                        viewModel.downloadGoogleDriveBackup(token, fileId)
-                    },
-                    onDeleteGoogleDriveBackup = { token, fileId ->
-                        viewModel.deleteGoogleDriveBackup(token, fileId)
-                    },
-                    onToggleAutoDriveBackup = { enabled ->
-                        viewModel.setGoogleDriveAutoBackupEnabled(enabled)
-                    },
-                    onSelectAutoDriveIntervalHours = { hours ->
-                        viewModel.setGoogleDriveAutoBackupIntervalHours(hours)
-                    },
-                    onToggleAutoDriveWifiOnly = { wifiOnly ->
-                        viewModel.setGoogleDriveAutoBackupWifiOnly(wifiOnly)
-                    },
-                    onConfigureAutoDriveEncryption = { enabled, passphrase ->
-                        viewModel.configureGoogleDriveAutoBackupEncryption(enabled, passphrase)
-                    },
-                    onUploadEncryptedCloudBackup = { passphrase -> viewModel.uploadEncryptedBackupToCloud(passphrase) },
-                    onRestoreEncryptedCloudBackup = { passphrase -> viewModel.restoreEncryptedBackupFromCloud(passphrase) }
                 )
             }
 
@@ -2552,6 +2536,7 @@ private fun ContextualVaultItemDeleteDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (isScreenshotProtected) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
@@ -2561,12 +2546,14 @@ private fun ContextualVaultItemDeleteDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .systemBarsPadding()
+                    .imePadding()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = onDismiss
                     )
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 GlassCard(
@@ -2583,7 +2570,11 @@ private fun ContextualVaultItemDeleteDialog(
                     backgroundColor = colors.dialogBackground,
                     borderColor = colors.adaptiveRose.copy(alpha = 0.55f)
                 ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(18.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically

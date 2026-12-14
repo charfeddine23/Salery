@@ -39,8 +39,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1715,28 +1717,50 @@ private fun AddOrEditCcpAccountDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
             securePolicy = if (secureScreenshots) SecureFlagPolicy.SecureOn else SecureFlagPolicy.SecureOff
         )
     ) {
         ProvideFullBlurDialogSurface {
             val colors = LiquidGlassTheme.colors
             val presetAccent = activePreset.adaptivePrimary(colors.isDark)
+            val backdropInteraction = remember { MutableInteractionSource() }
+            val cardInteraction = remember { MutableInteractionSource() }
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             ) {
-                GlassCard(
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 480.dp)
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(26.dp),
-                    backgroundColor = colors.dialogBackground,
-                    borderColor = presetAccent.copy(alpha = 0.50f)
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .imePadding()
+                        .clickable(
+                            interactionSource = backdropInteraction,
+                            indication = null,
+                            onClick = onDismiss
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                Column(
-                    modifier = Modifier
-                        .padding(18.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
+                    GlassCard(
+                        modifier = Modifier
+                            .widthIn(max = 480.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {}
+                            ),
+                        shape = RoundedCornerShape(26.dp),
+                        backgroundColor = colors.dialogBackground,
+                        borderColor = presetAccent.copy(alpha = 0.50f)
+                    ) {
+                    Column(
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(18.dp)
+                    ) {
                 // Live Brand Transformation Preview Banner matching KeysScreen Dialog
                 Box(
                     modifier = Modifier
@@ -2138,6 +2162,7 @@ private fun AddOrEditCcpAccountDialog(
                     )
                 }
             }
+        }
         }
         }
         }
