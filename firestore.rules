@@ -270,7 +270,7 @@ service cloud.firestore {
       return c is map &&
              c.keys().hasAll(['provider', 'holder', 'last4', 'expiry', 'currency']) &&
              c.keys().hasOnly(['provider', 'holder', 'last4', 'expiry', 'currency']) &&
-             c.provider in ['VISA', 'BYBIT', 'BINANCE'] &&
+             c.provider in ['VISA', 'REDOTPAY', 'BYBIT', 'BINANCE'] &&
              c.holder is string && c.holder.size() <= 80 &&
              c.last4 is string && c.last4.size() <= 4 &&
              c.expiry is string && c.expiry.size() <= 16 &&

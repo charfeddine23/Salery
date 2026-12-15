@@ -636,6 +636,7 @@ test("vaultix/state web vault: owner-only CRUD, strict AES-GCM envelope, and sec
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("vaultix").doc("state").update({
       baseBalance: 145000,
+      "card2.provider": "REDOTPAY",
       themeMode: "LIGHT",
       uiLang: "ar",
       updatedAt: new Date(Date.now() - 1000),

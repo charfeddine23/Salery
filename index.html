@@ -5,9 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta id="metaThemeColor" name="theme-color" content="#0A0D1A" />
   <title>Vaultix — Sovereign Finance &amp; Encrypted Vault</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon-vaultix.svg" />
+  <link rel="apple-touch-icon" href="/icon-vaultix.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg-start: #070914;
@@ -15,6 +18,7 @@
       --bg-end: #050711;
       --glass-surface: #151A30;
       --glass-card: #101528;
+      --glass-elevated: rgba(255, 255, 255, 0.045);
       --dialog-bg: #0E1324;
       --border-main: rgba(158, 130, 255, 0.42);
       --border-subtle: rgba(148, 163, 184, 0.14);
@@ -24,7 +28,7 @@
       --accent-gradient: linear-gradient(135deg, #9E82FF, #5D34FF);
       --text-primary: #F8FAFC;
       --text-secondary: #CBD5E1;
-      --text-muted: #8E9CB2;
+      --text-muted: #94A3B8;
       --success: #10B981;
       --warning: #F59E0B;
       --error: #F43F5E;
@@ -35,10 +39,13 @@
       --lg-tint-alpha: 0.82;
       --lg-zoom: 1.02;
       --lg-glow-alpha: 0.22;
+      --lg-specular: 0.85;
+      --lg-dispersion: 0.08;
+      --lg-refraction: 16;
       --density-pad: 18px;
       --density-gap: 16px;
-      --font-main: "Inter", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-display: "Plus Jakarta Sans", "Cairo", sans-serif;
+      --font-main: "Plus Jakarta Sans", "Inter", "IBM Plex Sans Arabic", "Cairo", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: "Plus Jakarta Sans", "Cairo", "IBM Plex Sans Arabic", sans-serif;
       --font-num: "JetBrains Mono", "Inter", monospace;
       --shadow-card: 0 20px 50px rgba(2, 6, 23, 0.45);
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -50,14 +57,28 @@
       margin: 0;
       padding: 0;
       min-height: 100%;
-      direction: ltr !important;
       font-family: var(--font-main);
       color: var(--text-primary);
       background: linear-gradient(150deg, var(--bg-start) 0%, var(--bg-center) 52%, var(--bg-end) 100%) fixed;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
-      line-height: 1.45;
+      line-height: 1.48;
+      text-rendering: optimizeLegibility;
+    }
+    [dir="rtl"] body {
+      line-height: 1.62;
+    }
+    [dir="rtl"] .brand-title,
+    [dir="rtl"] .kpi-label,
+    [dir="rtl"] .drawer-section-label,
+    [dir="rtl"] .badge,
+    [dir="rtl"] .hero-bal-int,
+    [dir="rtl"] .hero-card,
+    [dir="rtl"] .pill,
+    [dir="rtl"] .field label {
+      letter-spacing: 0 !important;
+      text-transform: none;
     }
 
     /* Ambient Mesh Aurora Canvas */
@@ -123,8 +144,10 @@
 
     /* Typography & Utility Primitives */
     .tabular, .tabular-nums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-    .mono { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+    body.no-tnum .tabular, body.no-tnum .tabular-nums { font-variant-numeric: normal; font-feature-settings: normal; }
+    .mono { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; direction: ltr; unicode-bidi: isolate; }
     .ltr-iso { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    [dir="rtl"] .rtl-flip svg { transform: scaleX(-1); }
     .hidden { display: none !important; }
     .stealth-blur { filter: blur(10px); user-select: none; transition: filter 0.22s ease; }
     .shield-active .shield-target { filter: blur(12px); opacity: 0.5; transition: all 0.22s ease; }
@@ -169,6 +192,7 @@
       z-index: 1;
       display: flex;
       min-height: 100vh;
+      min-height: 100dvh;
       width: 100%;
     }
 
@@ -191,14 +215,15 @@
       background: color-mix(in srgb, var(--glass-surface) 86%, transparent);
       backdrop-filter: blur(calc(var(--blur-px) + 6px));
       -webkit-backdrop-filter: blur(calc(var(--blur-px) + 6px));
-      border-right: 1px solid var(--border-subtle);
+      border-inline-end: 1px solid var(--border-subtle);
       display: flex;
       flex-direction: column;
-      padding: 18px 14px 28px;
+      padding: calc(18px + env(safe-area-inset-top, 0px)) 14px calc(28px + env(safe-area-inset-bottom, 0px));
       gap: 8px;
       position: sticky;
       top: 0;
       height: 100vh;
+      height: 100dvh;
       overflow-y: auto;
       z-index: 100;
       transition: transform 0.28s var(--ease-spring);
@@ -206,13 +231,19 @@
     @media (max-width: 1023px) {
       .sidebar {
         position: fixed;
-        left: 0;
+        inset-inline-start: 0;
+        inset-inline-end: auto;
         top: 0;
         bottom: 0;
         transform: translateX(-106%);
         box-shadow: 24px 0 64px rgba(0, 0, 0, 0.6);
       }
-      .sidebar.open { transform: translateX(0); }
+      [dir="rtl"] .sidebar {
+        transform: translateX(106%);
+        box-shadow: -24px 0 64px rgba(0, 0, 0, 0.6);
+      }
+      .sidebar.open,
+      [dir="rtl"] .sidebar.open { transform: translateX(0); }
     }
 
     .drawer-profile-card {
@@ -254,7 +285,7 @@
       font-weight: 600;
       color: var(--text-secondary);
       border: 1px solid transparent;
-      text-align: left;
+      text-align: start;
       position: relative;
       transition: background 0.16s ease, color 0.16s ease, transform 0.16s var(--ease-spring), border-color 0.16s ease;
     }
@@ -263,12 +294,20 @@
       color: var(--text-primary);
       transform: translateX(2px);
     }
+    [dir="rtl"] .drawer-item:hover,
+    [dir="rtl"] .tx-row:hover {
+      transform: translateX(-2px);
+    }
     .drawer-item.active {
       background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 22%, transparent), color-mix(in srgb, var(--secondary) 10%, transparent));
       border-color: color-mix(in srgb, var(--primary) 42%, transparent);
       color: var(--text-primary);
       font-weight: 700;
       box-shadow: inset 3px 0 0 var(--primary);
+    }
+    [dir="rtl"] .drawer-item.active {
+      background: linear-gradient(270deg, color-mix(in srgb, var(--primary) 22%, transparent), color-mix(in srgb, var(--secondary) 10%, transparent));
+      box-shadow: inset -3px 0 0 var(--primary);
     }
     .drawer-item .drawer-ic {
       width: 28px;
@@ -295,15 +334,15 @@
       display: flex;
       flex-direction: column;
       position: relative;
-      padding-bottom: 112px;
+      padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
     }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 60;
-      min-height: 66px;
-      padding: 10px 20px;
+      min-height: calc(64px + env(safe-area-inset-top, 0px));
+      padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
       background: color-mix(in srgb, var(--bg-start) 72%, transparent);
       backdrop-filter: blur(calc(var(--blur-px) + 4px)) saturate(140%);
       -webkit-backdrop-filter: blur(calc(var(--blur-px) + 4px)) saturate(140%);
@@ -311,13 +350,23 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
     .topbar-left, .topbar-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
+    }
+    .topbar-right { flex-shrink: 0; }
+    @media (max-width: 480px) {
+      .topbar { gap: 6px; padding-inline: max(10px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-right, 0px)); }
+      .topbar-left, .topbar-right { gap: 5px; }
+      .topbar .icon-btn { width: 34px; height: 34px; min-width: 34px; border-radius: 10px; }
+      .topbar .pill { padding: 5px 8px; font-size: 11px; gap: 5px; }
+      .topbar .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+      .topbar .brand-title { font-size: 14.5px; }
+      .topbar .brand-sub { display: none; }
     }
     .brand-mark {
       width: 36px;
@@ -495,6 +544,7 @@
 
     /* Custom Animated Toggle Switch */
     .switch {
+      direction: ltr;
       position: relative;
       display: inline-block;
       width: 48px;
@@ -540,21 +590,28 @@
     /* Glass Cards & Hero Surfaces */
     .glass-card {
       background:
-        linear-gradient(165deg, rgba(255, 255, 255, 0.045) 0%, transparent 45%),
+        linear-gradient(165deg, rgba(255, 255, 255, calc(0.045 * var(--lg-specular, 0.85))) 0%, transparent 45%),
         color-mix(in srgb, var(--glass-card) calc(var(--lg-tint-alpha, 0.82) * 100%), transparent);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-card);
       padding: var(--density-pad);
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, calc(0.08 * var(--lg-specular, 0.85))),
         var(--shadow-card);
       backdrop-filter: blur(var(--blur-px)) saturate(135%);
       -webkit-backdrop-filter: blur(var(--blur-px)) saturate(135%);
       transition: transform 0.24s var(--ease-spring), border-color 0.22s ease, box-shadow 0.24s ease;
     }
+    body.lg-lab-active .glass-card {
+      border-color: color-mix(in srgb, var(--primary) calc(28% + var(--lg-dispersion, 0.08) * 100%), var(--border-subtle));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, calc(0.22 * var(--lg-specular, 0.85))),
+        0 20px 50px color-mix(in srgb, var(--primary) calc(var(--lg-glow-alpha, 0.22) * 85%), rgba(2, 6, 23, 0.45));
+    }
     body.light-mode .glass-card {
       background:
-        linear-gradient(165deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.78) 100%);
+        linear-gradient(165deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.28) 100%),
+        color-mix(in srgb, var(--glass-card) calc(var(--lg-tint-alpha, 0.88) * 100%), transparent);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.9),
         0 14px 36px rgba(15, 23, 42, 0.07);
@@ -953,7 +1010,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 11px;
-      text-align: left;
+      text-align: start;
       transition: transform 0.2s var(--ease-spring), border-color 0.18s ease, background 0.18s ease, box-shadow 0.2s ease;
     }
     .shortcut-tile:hover {
@@ -966,17 +1023,17 @@
     /* Floating Bottom Capsule Dock */
     .bottom-dock-wrap {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 16px;
+      inset-inline-start: 0;
+      inset-inline-end: 0;
+      bottom: calc(14px + env(safe-area-inset-bottom, 0px));
       z-index: 70;
       display: flex;
       justify-content: center;
       pointer-events: none;
-      padding: 0 14px;
+      padding: 0 max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
     }
     @media (min-width: 1024px) {
-      .bottom-dock-wrap { left: 288px; }
+      .bottom-dock-wrap { inset-inline-start: 288px; }
     }
     .bottom-dock {
       pointer-events: auto;
@@ -1031,18 +1088,18 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
       animation: fadeIn 0.18s ease both;
     }
     .modal-sheet {
       width: 100%;
       max-width: 520px;
-      max-height: 90vh;
+      max-height: calc(100dvh - 36px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
       overflow-y: auto;
       background: var(--dialog-bg);
       border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border-subtle));
       border-radius: 26px;
-      padding: 22px;
+      padding: 22px 22px calc(24px + env(safe-area-inset-bottom, 0px) * 0.35);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.1),
         0 32px 80px rgba(0, 0, 0, 0.72);
@@ -1068,7 +1125,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
       overflow-y: auto;
     }
     .gate-card {
@@ -1092,8 +1149,8 @@
     /* Toast */
     .toast-banner {
       position: fixed;
-      top: 76px;
-      right: 20px;
+      top: calc(74px + env(safe-area-inset-top, 0px));
+      inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
       z-index: 220;
       padding: 12px 18px;
       border-radius: 15px;
@@ -1104,7 +1161,7 @@
       font-size: 13px;
       font-weight: 700;
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
-      max-width: 360px;
+      max-width: min(360px, calc(100vw - 32px));
       animation: modalPop 0.22s var(--ease-spring) both;
     }
 
@@ -1189,10 +1246,6 @@
       <div class="field">
         <label id="lockPinLabel">Vault PIN</label>
         <input id="lockPinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" style="letter-spacing:0.25em;font-size:16px;text-align:center;" />
-      </div>
-      <div id="lockPinConfirmWrap" class="field hidden">
-        <label id="lockPinConfirmLabel">Confirm New PIN</label>
-        <input id="lockPinConfirmInput" type="password" inputmode="numeric" autocomplete="off" placeholder="••••" />
       </div>
       <div id="lockGateError" class="hidden" style="font-size:12px;color:var(--error);"></div>
       <button id="lockSubmitBtn" class="btn btn-primary" style="width:100%;min-height:48px;">Unlock Vault</button>
@@ -1322,12 +1375,12 @@
 
     function mkPalette(isDark, id, cfg) {
       const defaultsDark = {
-        tp: "#F8FAFC", ts: "#94A3B8", tm: "#64748B",
+        tp: "#F8FAFC", ts: "#CBD5E1", tm: "#94A3B8",
         ok: "#10B981", warn: "#F59E0B", err: "#F43F5E"
       };
       const defaultsLight = {
         gs: "#EEF3FA", gc: "#FFFFFF", db: "#FFFFFF",
-        tp: "#0F172A", ts: "#334155", tm: "#64748B",
+        tp: "#0B1220", ts: "#334155", tm: "#526075",
         ok: "#047857", warn: "#B45309", err: "#BE123C"
       };
       const d = isDark ? defaultsDark : defaultsLight;
@@ -1407,15 +1460,15 @@
         taglineEn: "Pure grayscale balance with crisp typographic poise",
         taglineAr: "توازن أحادي نقي بتدرجات الرمادي والأبيض",
         category: "MINIMAL_WARM", effect: "MINIMAL_FLAT",
-        dark: mkPalette(true, "MINIMALIST_MONOCHROME", { bs: "#0D0D0D", bc: "#141414", be: "#0A0A0A", gs: "#1A1A1A", gc: "#222222", db: "#181818", b: "rgba(255,255,255,0.33)", bsu: "rgba(255,255,255,0.15)", p: "#F5F5F5", s: "#A3A3A3", tp: "#FAFAFA", ts: "#B5B5B5", tm: "#7A7A7A" }),
-        light: mkPalette(false, "MINIMALIST_MONOCHROME", { bs: "#F6F6F7", bc: "#EFEFF1", be: "#E8E8EC", gs: "#F0F0F2", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(23,23,23,0.27)", bsu: "rgba(82,82,82,0.15)", p: "#171717", s: "#404040", tp: "#111111", ts: "#3F3F46", tm: "#6B7280" })
+        dark: mkPalette(true, "MINIMALIST_MONOCHROME", { bs: "#0D0D0D", bc: "#141414", be: "#0A0A0A", gs: "#1A1A1A", gc: "#222222", db: "#181818", b: "rgba(255,255,255,0.33)", bsu: "rgba(255,255,255,0.15)", p: "#F5F5F5", s: "#A3A3A3", tp: "#FAFAFA", ts: "#D4D4D8", tm: "#9CA3AF" }),
+        light: mkPalette(false, "MINIMALIST_MONOCHROME", { bs: "#F6F6F7", bc: "#EFEFF1", be: "#E8E8EC", gs: "#F0F0F2", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(23,23,23,0.27)", bsu: "rgba(82,82,82,0.15)", p: "#171717", s: "#404040", tp: "#111111", ts: "#3F3F46", tm: "#52525B" })
       },
       {
         id: "EMERALD_OPULENCE", nameEn: "Emerald Opulence", nameAr: "الزمرد الفاخر",
         taglineEn: "Deep imperial malachite velvet & gilded mint sheen",
         taglineAr: "زمرد ملكي عميق مع بريق ذهبي وأخضر فخم",
         category: "LUXURY", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "EMERALD_OPULENCE", { bs: "#041410", bc: "#07231C", be: "#03100D", gs: "#0A2920", gc: "#0E362B", db: "#08211A", b: "rgba(52,211,153,0.40)", bsu: "rgba(212,175,55,0.20)", p: "#34D399", s: "#EAB308", tp: "#ECFDF5", ts: "#A7F3D0", tm: "#6EE7B7" }),
+        dark: mkPalette(true, "EMERALD_OPULENCE", { bs: "#041410", bc: "#07231C", be: "#03100D", gs: "#0A2920", gc: "#0E362B", db: "#08211A", b: "rgba(52,211,153,0.40)", bsu: "rgba(212,175,55,0.20)", p: "#34D399", s: "#EAB308", tp: "#ECFDF5", ts: "#D1FAE5", tm: "#86EFAC" }),
         light: mkPalette(false, "EMERALD_OPULENCE", { bs: "#F4FBF8", bc: "#E8F6EF", be: "#DDF0E7", gs: "#EAF4EF", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(4,120,87,0.40)", bsu: "rgba(5,150,105,0.22)", p: "#047857", s: "#B45309", tp: "#062C22", ts: "#1E4D3F", tm: "#477265" })
       },
       {
@@ -1431,7 +1484,7 @@
         taglineEn: "True #000000 AMOLED void with laser cobalt rim",
         taglineAr: "أسود أموليد حقيقي موفر للطاقة بإضاءة زرقاء",
         category: "LUXURY", effect: "MINIMAL_FLAT",
-        dark: mkPalette(true, "OLED_MIDNIGHT", { bs: "#000000", bc: "#000000", be: "#020409", gs: "#0B0E14", gc: "#111622", db: "#0D111A", b: "rgba(56,189,248,0.38)", bsu: "rgba(56,189,248,0.18)", p: "#38BDF8", s: "#818CF8", tp: "#FFFFFF", ts: "#A5B4CE" }),
+        dark: mkPalette(true, "OLED_MIDNIGHT", { bs: "#000000", bc: "#000000", be: "#020409", gs: "#0B0E14", gc: "#111622", db: "#0D111A", b: "rgba(56,189,248,0.38)", bsu: "rgba(56,189,248,0.18)", p: "#38BDF8", s: "#818CF8", tp: "#FFFFFF", ts: "#CBD5E1", tm: "#94A3B8" }),
         light: mkPalette(false, "OLED_MIDNIGHT", { bs: "#F4F7FC", bc: "#EAF0FA", be: "#E1EAF7", gs: "#EDF2FA", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(3,105,161,0.40)", bsu: "rgba(100,116,139,0.22)", p: "#0369A1", s: "#4338CA" })
       },
       {
@@ -1439,7 +1492,7 @@
         taglineEn: "Imperial indigo-violet plush with gold accents",
         taglineAr: "أزرق ملكي مخملي مع أرجواني فاخر ولمعان ذهبي",
         category: "LUXURY", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "ROYAL_VELVET", { bs: "#0F0A24", bc: "#1B1240", be: "#120A2A", gs: "#1E1542", gc: "#281B57", db: "#191138", b: "rgba(192,132,252,0.41)", bsu: "rgba(251,191,36,0.20)", p: "#C084FC", s: "#FBBF24", tp: "#FAF5FF", ts: "#D8B4FE", tm: "#9F7AEA" }),
+        dark: mkPalette(true, "ROYAL_VELVET", { bs: "#0F0A24", bc: "#1B1240", be: "#120A2A", gs: "#1E1542", gc: "#281B57", db: "#191138", b: "rgba(192,132,252,0.41)", bsu: "rgba(251,191,36,0.20)", p: "#C084FC", s: "#FBBF24", tp: "#FAF5FF", ts: "#E9D5FF", tm: "#B794F4" }),
         light: mkPalette(false, "ROYAL_VELVET", { bs: "#F7F5FD", bc: "#EEEBFA", be: "#E6E0F7", gs: "#EFEBF9", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(109,40,217,0.40)", bsu: "rgba(139,92,246,0.24)", p: "#5B21B6", s: "#B45309", tp: "#1E103C", ts: "#442F6E", tm: "#6A5291" })
       },
       {
@@ -1447,7 +1500,7 @@
         taglineEn: "Precision aerospace grade 5 brushed alloy finish",
         taglineAr: "مظهر معدن التيتانيوم المصقول بدقة عالية",
         category: "GLASS_METAL", effect: "METALLIC_SHEEN",
-        dark: mkPalette(true, "TITANIUM_METAL", { bs: "#16191E", bc: "#21262D", be: "#13161B", gs: "#242931", gc: "#2B313B", db: "#1E232A", b: "rgba(176,186,201,0.40)", bsu: "rgba(139,148,158,0.20)", p: "#D0D7DE", s: "#79C0FF", tp: "#F0F6FC", ts: "#B1BAC4", tm: "#7D8590" }),
+        dark: mkPalette(true, "TITANIUM_METAL", { bs: "#16191E", bc: "#21262D", be: "#13161B", gs: "#242931", gc: "#2B313B", db: "#1E232A", b: "rgba(176,186,201,0.40)", bsu: "rgba(139,148,158,0.20)", p: "#D0D7DE", s: "#79C0FF", tp: "#F0F6FC", ts: "#CBD5E1", tm: "#94A3B8" }),
         light: mkPalette(false, "TITANIUM_METAL", { bs: "#EDF0F4", bc: "#E3E7ED", be: "#D8DFE7", gs: "#EAEFF5", gc: "#FCFDFF", db: "#FFFFFF", b: "rgba(87,96,106,0.33)", bsu: "rgba(139,148,158,0.21)", p: "#1F2328", s: "#0969DA", tp: "#1F2328", ts: "#374151", tm: "#57606A" })
       },
       {
@@ -1455,7 +1508,7 @@
         taglineEn: "Blush mineral rose softened against cool slate",
         taglineAr: "تناغم الكوارتز الوردي الرقيق مع الرمادي الهادئ",
         category: "MINIMAL_WARM", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "ROSE_QUARTZ_SLATE", { bs: "#161822", bc: "#21202E", be: "#151620", gs: "#242333", gc: "#2D2B3E", db: "#1F1E2C", b: "rgba(249,168,212,0.40)", bsu: "rgba(148,163,184,0.20)", p: "#F9A8D4", s: "#94A3B8", tp: "#FDF2F8", ts: "#E2D4DE", tm: "#9CA3AF" }),
+        dark: mkPalette(true, "ROSE_QUARTZ_SLATE", { bs: "#161822", bc: "#21202E", be: "#151620", gs: "#242333", gc: "#2D2B3E", db: "#1F1E2C", b: "rgba(249,168,212,0.40)", bsu: "rgba(148,163,184,0.20)", p: "#F9A8D4", s: "#94A3B8", tp: "#FDF2F8", ts: "#F3E4EE", tm: "#B3B9C5" }),
         light: mkPalette(false, "ROSE_QUARTZ_SLATE", { bs: "#FDF5F8", bc: "#F5EEF2", be: "#ECEEF3", gs: "#F4EDF1", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(190,24,93,0.36)", bsu: "rgba(148,163,184,0.22)", p: "#9D174D", s: "#334155", tp: "#1E293B" })
       },
       {
@@ -1463,7 +1516,7 @@
         taglineEn: "Botanical forest moss infused with acid lime synth",
         taglineAr: "مزيج حيوي بين الطبيعة الخضراء والنبض السيبراني",
         category: "NEON_CYBER", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "CYBER_ORGANIC", { bs: "#07150F", bc: "#0E2419", be: "#09140E", gs: "#10281C", gc: "#163625", db: "#0E2217", b: "rgba(132,204,22,0.44)", bsu: "rgba(45,212,191,0.21)", p: "#A3E635", s: "#2DD4BF", tp: "#F7FEE7", ts: "#BEF264", tm: "#65A30D" }),
+        dark: mkPalette(true, "CYBER_ORGANIC", { bs: "#07150F", bc: "#0E2419", be: "#09140E", gs: "#10281C", gc: "#163625", db: "#0E2217", b: "rgba(132,204,22,0.44)", bsu: "rgba(45,212,191,0.21)", p: "#A3E635", s: "#2DD4BF", tp: "#F7FEE7", ts: "#D9F99D", tm: "#84CC16" }),
         light: mkPalette(false, "CYBER_ORGANIC", { bs: "#F5FAF0", bc: "#EBF5E3", be: "#E2EFE7", gs: "#ECF3E8", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(77,124,15,0.36)", bsu: "rgba(15,118,110,0.22)", p: "#3F6212", s: "#0F766E", tp: "#13260C", ts: "#365314", tm: "#536F32" })
       },
       {
@@ -1527,7 +1580,7 @@
         taglineEn: "1950s cinema grain with warm amber spotlight",
         taglineAr: "كلاسيكية أفلام النوير بإضاءة عنبرية دافئة",
         category: "LUXURY", effect: "RETRO_NOIR",
-        dark: mkPalette(true, "RETRO_NOIR", { bs: "#0C0B09", bc: "#171410", be: "#0A0908", gs: "#1A1713", gc: "#221E18", db: "#171410", b: "rgba(217,119,6,0.38)", bsu: "rgba(168,162,158,0.19)", p: "#F59E0B", s: "#D6D3D1", tp: "#F5F0E6", ts: "#D6CFC2", tm: "#8C8477" }),
+        dark: mkPalette(true, "RETRO_NOIR", { bs: "#0C0B09", bc: "#171410", be: "#0A0908", gs: "#1A1713", gc: "#221E18", db: "#171410", b: "rgba(217,119,6,0.38)", bsu: "rgba(168,162,158,0.19)", p: "#F59E0B", s: "#D6D3D1", tp: "#F5F0E6", ts: "#E5DEC9", tm: "#ADA392" }),
         light: mkPalette(false, "RETRO_NOIR", { bs: "#F4F1E8", bc: "#EAE3D5", be: "#E0D7C5", gs: "#EFEAE0", gc: "#FCF9F2", db: "#FFFDF8", b: "rgba(120,53,15,0.36)", bsu: "rgba(120,113,108,0.22)", p: "#92400E", s: "#44403C", tp: "#1C1917", ts: "#44403C", tm: "#6B6560" })
       },
       {
@@ -1535,7 +1588,7 @@
         taglineEn: "Terracotta clay, roasted cedar & olive sage",
         taglineAr: "درجات الطين الدافئ والخشب والزيتون الطبيعي",
         category: "MINIMAL_WARM", effect: "MINIMAL_FLAT",
-        dark: mkPalette(true, "WARM_EARTHY_TONES", { bs: "#18110D", bc: "#261A14", be: "#16100C", gs: "#291D16", gc: "#33241C", db: "#221712", b: "rgba(224,122,95,0.41)", bsu: "rgba(129,178,154,0.21)", p: "#E07A5F", s: "#81B29A", tp: "#FAF3EB", ts: "#E5D2C1", tm: "#A68F7E" }),
+        dark: mkPalette(true, "WARM_EARTHY_TONES", { bs: "#18110D", bc: "#261A14", be: "#16100C", gs: "#291D16", gc: "#33241C", db: "#221712", b: "rgba(224,122,95,0.41)", bsu: "rgba(129,178,154,0.21)", p: "#E07A5F", s: "#81B29A", tp: "#FAF3EB", ts: "#E5D2C1", tm: "#B69F8E" }),
         light: mkPalette(false, "WARM_EARTHY_TONES", { bs: "#FAF5EE", bc: "#F3E9DE", be: "#EBE0D4", gs: "#F3EAE1", gc: "#FFFCF8", db: "#FFFFFF", b: "rgba(180,76,50,0.36)", bsu: "rgba(46,92,78,0.22)", p: "#B44C32", s: "#2E5C4E", tp: "#2A1C15", ts: "#543D31", tm: "#7A6355" })
       },
       {
@@ -1551,7 +1604,7 @@
         taglineEn: "Rich Bordeaux crimson blended with antique brass",
         taglineAr: "عنابي فاخر عميق متناغم مع لمسات النحاس الدافئة",
         category: "LUXURY", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "DEEP_BURGUNDY", { bs: "#18070C", bc: "#2B0C16", be: "#14050A", gs: "#2B0E18", gc: "#381320", db: "#230B13", b: "rgba(251,113,133,0.44)", bsu: "rgba(245,158,11,0.22)", p: "#FB7185", s: "#FBBF24", tp: "#FFF1F2", ts: "#FECDD3", tm: "#B87E8B" }),
+        dark: mkPalette(true, "DEEP_BURGUNDY", { bs: "#18070C", bc: "#2B0C16", be: "#14050A", gs: "#2B0E18", gc: "#381320", db: "#230B13", b: "rgba(251,113,133,0.44)", bsu: "rgba(245,158,11,0.22)", p: "#FB7185", s: "#FBBF24", tp: "#FFF1F2", ts: "#FECDD3", tm: "#CE93A0" }),
         light: mkPalette(false, "DEEP_BURGUNDY", { bs: "#FDF5F6", bc: "#F6EAEC", be: "#F0DFE3", gs: "#F5EAEB", gc: "#FFFAFB", db: "#FFFFFF", b: "rgba(136,19,55,0.36)", bsu: "rgba(190,18,60,0.24)", p: "#881337", s: "#B45309", tp: "#2F0814", ts: "#5C1C2E", tm: "#844658" })
       },
       {
@@ -1559,7 +1612,7 @@
         taglineEn: "CAD architectural draft grid glowing in cobalt cyan",
         taglineAr: "مخطط هندسي تقني يتوهج بخطوط أزرق نيوني",
         category: "NEON_CYBER", effect: "BLUEPRINT_GRID",
-        dark: mkPalette(true, "NEON_BLUEPRINT", { bs: "#04142E", bc: "#07214A", be: "#031126", gs: "#09244D", gc: "#0C2D5E", db: "#071D3D", b: "rgba(0,229,255,0.50)", bsu: "rgba(56,189,248,0.27)", p: "#00E5FF", s: "#60A5FA", tp: "#ECF8FF", ts: "#BAE6FD", tm: "#6796C4" }),
+        dark: mkPalette(true, "NEON_BLUEPRINT", { bs: "#04142E", bc: "#07214A", be: "#031126", gs: "#09244D", gc: "#0C2D5E", db: "#071D3D", b: "rgba(0,229,255,0.50)", bsu: "rgba(56,189,248,0.27)", p: "#00E5FF", s: "#60A5FA", tp: "#ECF8FF", ts: "#CFEAFE", tm: "#8AB6E0" }),
         light: mkPalette(false, "NEON_BLUEPRINT", { bs: "#F2F7FE", bc: "#E7F0FC", be: "#DDE9FA", gs: "#ECF2FA", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(3,105,161,0.40)", bsu: "rgba(29,78,216,0.24)", p: "#0369A1", s: "#1D4ED8" })
       },
       {
@@ -1567,7 +1620,7 @@
         taglineEn: "Dreamy lavender, mint cloud & peach macaron tones",
         taglineAr: "ألوان باستيل هادئة من اللافندر والنعناع الناعم",
         category: "MINIMAL_WARM", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "SOFT_PASTELS", { bs: "#181726", bc: "#212034", be: "#171A26", gs: "#242338", gc: "#2D2B42", db: "#201F32", b: "rgba(196,181,253,0.40)", bsu: "rgba(153,246,228,0.22)", p: "#C4B5FD", s: "#99F6E4", tp: "#FDFBFF", ts: "#DDD6FE", tm: "#A39DC4" }),
+        dark: mkPalette(true, "SOFT_PASTELS", { bs: "#181726", bc: "#212034", be: "#171A26", gs: "#242338", gc: "#2D2B42", db: "#201F32", b: "rgba(196,181,253,0.40)", bsu: "rgba(153,246,228,0.22)", p: "#C4B5FD", s: "#99F6E4", tp: "#FDFBFF", ts: "#E5DDFE", tm: "#B4AED2" }),
         light: mkPalette(false, "SOFT_PASTELS", { bs: "#FAF7FD", bc: "#F1F9F6", be: "#FBF3F4", gs: "#F2F1F8", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(109,40,217,0.36)", bsu: "rgba(15,118,110,0.22)", p: "#6D28D9", s: "#0F766E", tp: "#1F1D36", ts: "#423E61", tm: "#676385" })
       },
       {
@@ -1575,7 +1628,7 @@
         taglineEn: "Forged iron chassis highlighted with hazard amber",
         taglineAr: "فولاذ صناعي صلب مع لمسات تحذير برتقالية أنيقة",
         category: "GLASS_METAL", effect: "METALLIC_SHEEN",
-        dark: mkPalette(true, "INDUSTRIAL_STEEL", { bs: "#141618", bc: "#1E2226", be: "#121417", gs: "#22262B", gc: "#2B3036", db: "#1C2024", b: "rgba(156,163,175,0.41)", bsu: "rgba(249,115,22,0.22)", p: "#F97316", s: "#9CA3AF", tp: "#F3F4F6", ts: "#D1D5DB", tm: "#9CA3AF" }),
+        dark: mkPalette(true, "INDUSTRIAL_STEEL", { bs: "#141618", bc: "#1E2226", be: "#121417", gs: "#22262B", gc: "#2B3036", db: "#1C2024", b: "rgba(156,163,175,0.41)", bsu: "rgba(249,115,22,0.22)", p: "#F97316", s: "#9CA3AF", tp: "#F3F4F6", ts: "#E5E7EB", tm: "#9CA3AF" }),
         light: mkPalette(false, "INDUSTRIAL_STEEL", { bs: "#EDF0F2", bc: "#E3E6EA", be: "#D9DEE4", gs: "#EAECEF", gc: "#FCFDFF", db: "#FFFFFF", b: "rgba(75,85,99,0.36)", bsu: "rgba(194,65,12,0.22)", p: "#C2410C", s: "#374151" })
       },
       {
@@ -1583,7 +1636,7 @@
         taglineEn: "Iridescent spectral prism shimmer across glass facets",
         taglineAr: "انعكاسات طيفية هولوغرافية مضيئة متعددة الألوان",
         category: "NEON_CYBER", effect: "HOLOGRAPHIC_PRISM",
-        dark: mkPalette(true, "HOLOGRAPHIC_HOLOGRAM", { bs: "#0A1024", bc: "#191338", be: "#091E2A", gs: "#161C3B", gc: "#1E244A", db: "#131833", b: "rgba(103,232,249,0.50)", bsu: "rgba(244,114,182,0.27)", p: "#5EEAD4", s: "#F472B6", ts: "#BAE6FD", tm: "#94A3D8" }),
+        dark: mkPalette(true, "HOLOGRAPHIC_HOLOGRAM", { bs: "#0A1024", bc: "#191338", be: "#091E2A", gs: "#161C3B", gc: "#1E244A", db: "#131833", b: "rgba(103,232,249,0.50)", bsu: "rgba(244,114,182,0.27)", p: "#5EEAD4", s: "#F472B6", ts: "#BAE6FD", tm: "#A2B2E0" }),
         light: mkPalette(false, "HOLOGRAPHIC_HOLOGRAM", { bs: "#F3FAFC", bc: "#F4F1FC", be: "#FCF2F7", gs: "#F0F2FA", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(3,105,161,0.36)", bsu: "rgba(190,24,93,0.22)", p: "#0369A1", s: "#BE185D" })
       },
       {
@@ -1591,7 +1644,7 @@
         taglineEn: "Volcanic glass jet black with molten ember core",
         taglineAr: "أسود بركاني حاد مع توهج الجمر البرتقالي",
         category: "LUXURY", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "OBSIDIAN_BLACK", { bs: "#050506", bc: "#0C0B0D", be: "#040405", gs: "#111013", gc: "#18161A", db: "#0E0D10", b: "rgba(255,87,34,0.41)", bsu: "rgba(82,82,91,0.19)", p: "#FF6D3A", s: "#FFAB40", tp: "#FAFAFA", ts: "#D4D4D8", tm: "#71717A" }),
+        dark: mkPalette(true, "OBSIDIAN_BLACK", { bs: "#050506", bc: "#0C0B0D", be: "#040405", gs: "#111013", gc: "#18161A", db: "#0E0D10", b: "rgba(255,87,34,0.41)", bsu: "rgba(82,82,91,0.19)", p: "#FF6D3A", s: "#FFAB40", tp: "#FAFAFA", ts: "#D4D4D8", tm: "#9CA3AF" }),
         light: mkPalette(false, "OBSIDIAN_BLACK", { bs: "#F4F4F6", bc: "#E8E8EC", be: "#DCDCE2", gs: "#ECECF0", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(194,65,12,0.36)", bsu: "rgba(82,82,91,0.21)", p: "#C2410C", s: "#27272A" })
       },
       {
@@ -1607,7 +1660,7 @@
         taglineEn: "Abyssal ocean trench pulsing with aqua bioluminescence",
         taglineAr: "إضاءة بحرية حيوية بألوان الفيروزي والزمرد المشع",
         category: "NEON_CYBER", effect: "AURORA_GLASS",
-        dark: mkPalette(true, "BIO_LUMINESCENT", { bs: "#020C14", bc: "#031D29", be: "#021118", gs: "#052230", gc: "#072D3E", db: "#041B26", b: "rgba(0,255,204,0.47)", bsu: "rgba(0,180,216,0.24)", p: "#00FFCC", s: "#38BDF8", tp: "#ECFEFF", ts: "#A5F3FC", tm: "#5EA8B8" }),
+        dark: mkPalette(true, "BIO_LUMINESCENT", { bs: "#020C14", bc: "#031D29", be: "#021118", gs: "#052230", gc: "#072D3E", db: "#041B26", b: "rgba(0,255,204,0.47)", bsu: "rgba(0,180,216,0.24)", p: "#00FFCC", s: "#38BDF8", tp: "#ECFEFF", ts: "#CFFAFE", tm: "#80C8D8" }),
         light: mkPalette(false, "BIO_LUMINESCENT", { bs: "#F2FBFC", bc: "#E7F6F5", be: "#DEF1EC", gs: "#EBF5F3", gc: "#FFFFFF", db: "#FFFFFF", b: "rgba(15,118,110,0.36)", bsu: "rgba(3,105,161,0.22)", p: "#0F766E", s: "#0369A1" })
       },
       {
@@ -1931,6 +1984,55 @@
       }
     };
 
+    const idbKeyStore = {
+      async _openDb() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error("IDB unavailable"));
+          const req = indexedDB.open("vaultix_web_keystore", 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains("keys")) req.result.createObjectStore("keys");
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error("IDB error"));
+        });
+      },
+      async getOrCreateKey() {
+        const db = await this._openDb();
+        const existing = await new Promise((resolve) => {
+          const tx = db.transaction("keys", "readonly");
+          const req = tx.objectStore("keys").get("local_guest_aes");
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (existing) return existing;
+        const fresh = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("keys", "readwrite");
+          tx.objectStore("keys").put(fresh, "local_guest_aes");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        return fresh;
+      },
+      async encrypt(obj) {
+        const key = await this.getOrCreateKey();
+        const iv = vaultCrypto.randBytes(12);
+        const aad = new TextEncoder().encode("vaultix:guest:local:v1");
+        const pt = new TextEncoder().encode(JSON.stringify(obj));
+        const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, pt);
+        return { v: 1, ivB64: vaultCrypto.b64Encode(iv), ctB64: vaultCrypto.b64Encode(new Uint8Array(ct)) };
+      },
+      async decrypt(env) {
+        if (!env || !env.ivB64 || !env.ctB64) return null;
+        const key = await this.getOrCreateKey();
+        const iv = vaultCrypto.b64Decode(env.ivB64);
+        const ct = vaultCrypto.b64Decode(env.ctB64);
+        const aad = new TextEncoder().encode("vaultix:guest:local:v1");
+        const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, key, ct);
+        return JSON.parse(new TextDecoder().decode(pt));
+      }
+    };
+
     // ------------------------------------------------------------------
     // 3. HELPER UTILITIES
     // ------------------------------------------------------------------
@@ -2172,6 +2274,8 @@
       ccpAccounts: [],
       // UI filter/tab states
       txTab: "EXPENSE",
+      txSearchIncome: "",
+      txSearchExpense: "",
       debtTab: "OWED_BY_ME",
       debtShowPaid: false,
       smsTab: 0,
@@ -2186,7 +2290,10 @@
       revealedKeyIds: {},
       refreshingMarkets: false,
       lastSmsTestResult: null,
-      smsTestInput: ""
+      smsTestInput: "",
+      pendingCloudSecretsEnvelope: null,
+      pendingImportText: null,
+      confirmAction: null
     };
 
     function rebuildParsedCaches() {
@@ -2212,22 +2319,52 @@
     }
 
     function saveLocalSnapshot() {
+      let existingGuestPinEnv = null;
+      let existingGuestIdbEnv = null;
       try {
-        const snapshot = {
-          baseBalance: S.baseBalance,
-          primary: S.primary,
-          assets: S.assets,
-          smsSync: S.smsSync,
-          secrets: S.isGuest ? S.secrets : null,
-          transactions: S.transactions,
-          debts: S.debts,
-          webPinEnvelope: S.webPinEnvelope
-        };
-        localStorage.setItem(STORAGE_KEYS.LOCAL_STATE, JSON.stringify(snapshot));
+        const prev = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_STATE) || "{}");
+        existingGuestPinEnv = prev.guestPinSecretsEnvelope || null;
+        existingGuestIdbEnv = prev.guestIdbSecrets || null;
       } catch {}
+
+      const writeObj = (guestPinEnv, guestIdbEnv) => {
+        try {
+          const snapshot = {
+            baseBalance: S.baseBalance,
+            primary: S.primary,
+            assets: S.assets,
+            smsSync: S.smsSync,
+            transactions: S.transactions,
+            debts: S.debts,
+            webPinEnvelope: S.webPinEnvelope,
+            guestPinSecretsEnvelope: S.isGuest ? guestPinEnv : null,
+            guestIdbSecrets: (S.isGuest && !S.webPinEnvelope) ? guestIdbEnv : null
+          };
+          localStorage.setItem(STORAGE_KEYS.LOCAL_STATE, JSON.stringify(snapshot));
+        } catch {}
+      };
+
+      writeObj(S.webPinEnvelope ? existingGuestPinEnv : null, S.webPinEnvelope ? null : existingGuestIdbEnv);
+
+      if (!S.user && (S.isGuest || S.webPinEnvelope)) {
+        return (async () => {
+          try {
+            if (S.webPinEnvelope && S.pinUnlocked && S.sessionPin) {
+              const pinEnv = await vaultCrypto.encryptWebSecretsEnvelope(S.sessionPin, "guest", S.secrets);
+              writeObj(pinEnv, null);
+            } else if (!S.webPinEnvelope) {
+              const idbEnv = await idbKeyStore.encrypt(S.secrets);
+              writeObj(null, idbEnv);
+            }
+          } catch (e) {
+            console.warn("Guest secret encryption failed:", e);
+          }
+        })();
+      }
+      return Promise.resolve();
     }
 
-    function loadLocalSnapshot() {
+    async function loadLocalSnapshot() {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_STATE);
         if (!raw) return;
@@ -2235,11 +2372,27 @@
         if (d.primary) S.primary = { ...defaultPrimarySettings(), ...d.primary };
         if (d.assets) S.assets = { ...defaultAssetsSettings(), ...d.assets };
         if (d.smsSync) S.smsSync = { ...defaultSmsSyncSettings(), ...d.smsSync };
-        if (d.secrets) S.secrets = { ...defaultSecrets(), ...d.secrets };
         if (Array.isArray(d.transactions)) S.transactions = d.transactions;
         if (Array.isArray(d.debts)) S.debts = d.debts;
         if (typeof d.baseBalance === "number") S.baseBalance = d.baseBalance;
-        if (d.webPinEnvelope) S.webPinEnvelope = d.webPinEnvelope;
+        if (d.webPinEnvelope) {
+          S.webPinEnvelope = d.webPinEnvelope;
+          S.pinUnlocked = false;
+          S.secrets = defaultSecrets();
+        } else if (d.guestIdbSecrets) {
+          try {
+            const dec = await idbKeyStore.decrypt(d.guestIdbSecrets);
+            if (dec) S.secrets = { ...defaultSecrets(), ...dec };
+          } catch (e) {
+            console.warn("Guest IDB secrets decrypt failed:", e);
+          }
+        } else if (d.secrets) {
+          // One-time migration away from legacy plaintext localStorage secrets
+          S.secrets = { ...defaultSecrets(), ...d.secrets };
+          S.isGuest = true;
+          await saveLocalSnapshot();
+          S.isGuest = false;
+        }
       } catch {}
       rebuildParsedCaches();
     }
@@ -2265,28 +2418,43 @@
 
     function applyTheme() {
       const isDark = resolveEffectiveDark();
+      const isAr = S.primary.language === "ar";
       const spec = THEMES.find((t) => t.id === S.primary.designStyle) || THEMES[0];
       const pal = isDark ? spec.dark : spec.light;
-      const root = document.documentElement.style;
+      const htmlEl = document.documentElement;
+      const root = htmlEl.style;
       const body = document.body;
+
+      htmlEl.lang = isAr ? "ar" : "en";
+      htmlEl.dir = isAr ? "rtl" : "ltr";
 
       body.classList.toggle("light-mode", !isDark);
       body.classList.toggle("amoled-mode", Boolean(isDark && S.primary.amoledBlackEnabled));
       body.classList.toggle("reduce-motion", Boolean(S.primary.reduceMotionEnabled || S.primary.powerSavingModeEnabled));
       body.classList.toggle("breathing-glow", Boolean(S.primary.breathingGlowEnabled && !S.primary.powerSavingModeEnabled));
       body.classList.toggle("shield-active", Boolean(S.primary.screenshotProtectionEnabled));
+      body.classList.toggle("no-tnum", !S.primary.tabularNumbersEnabled);
+      body.classList.toggle("lg-lab-active", Boolean(S.primary.liquidGlassLabEnabled && !S.primary.powerSavingModeEnabled));
 
       const cornerMap = { SHARP: "10px", MEDIUM: "16px", ROUNDED: "22px", PILL: "28px" };
       const radiusCard = S.primary.liquidGlassLabEnabled
         ? `${clamp(S.primary.liquidGlassCornerRadiusDp, 8, 36)}px`
         : (cornerMap[S.primary.cornerStyle] || "22px");
 
-      const fontMap = {
-        DEFAULT: "system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Arabic',sans-serif",
-        MODERN: "'Inter','Segoe UI',system-ui,'Noto Sans Arabic',sans-serif",
-        ROUNDED: "'Nunito','SF Pro Rounded','Segoe UI',system-ui,sans-serif",
-        MONO: "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+      const fontMap = isAr ? {
+        DEFAULT: "'IBM Plex Sans Arabic','Cairo','Inter',system-ui,sans-serif",
+        MODERN: "'Cairo','IBM Plex Sans Arabic','Plus Jakarta Sans',sans-serif",
+        ROUNDED: "'Cairo','IBM Plex Sans Arabic','Plus Jakarta Sans',sans-serif",
+        MONO: "'JetBrains Mono','IBM Plex Sans Arabic',monospace"
+      } : {
+        DEFAULT: "'Plus Jakarta Sans','Inter','IBM Plex Sans Arabic',system-ui,-apple-system,sans-serif",
+        MODERN: "'Inter','Plus Jakarta Sans','IBM Plex Sans Arabic',sans-serif",
+        ROUNDED: "'Plus Jakarta Sans','Inter','IBM Plex Sans Arabic',sans-serif",
+        MONO: "'JetBrains Mono',ui-monospace,SFMono-Regular,monospace"
       };
+      const displayFont = isAr
+        ? "'Cairo','IBM Plex Sans Arabic','Plus Jakarta Sans',sans-serif"
+        : "'Plus Jakarta Sans','Inter','IBM Plex Sans Arabic',sans-serif";
 
       const glassAlpha = S.primary.liquidGlassLabEnabled
         ? clamp(S.primary.liquidGlassTintAlpha, 0.12, 0.78)
@@ -2299,6 +2467,7 @@
       root.setProperty("--bg-end", isDark && S.primary.amoledBlackEnabled ? "#000000" : pal.bgEnd);
       root.setProperty("--glass-surface", pal.glassSurface);
       root.setProperty("--glass-card", pal.glassCard);
+      root.setProperty("--glass-elevated", isDark ? "rgba(255,255,255,0.045)" : "rgba(15,23,42,0.04)");
       root.setProperty("--dialog-bg", pal.dialogBg);
       root.setProperty("--border-main", pal.border);
       root.setProperty("--border-subtle", pal.borderSubtle);
@@ -2313,9 +2482,13 @@
       root.setProperty("--radius-card", radiusCard);
       root.setProperty("--blur-px", blurPx + "px");
       root.setProperty("--font-main", fontMap[S.primary.fontStylePreference] || fontMap.DEFAULT);
+      root.setProperty("--font-display", displayFont);
       root.setProperty("--lg-tint-alpha", String(glassAlpha));
       root.setProperty("--lg-zoom", String(S.primary.liquidGlassLabEnabled ? clamp(S.primary.liquidGlassLensZoom, 0.9, 1.15) : 1.0));
       root.setProperty("--lg-glow-alpha", String(S.primary.liquidGlassLabEnabled ? clamp(S.primary.liquidGlassAccentGlowAlpha, 0, 0.5) : 0.2));
+      root.setProperty("--lg-specular", String(S.primary.liquidGlassLabEnabled ? clamp(S.primary.liquidGlassSpecularStrength, 0, 1.4) : 0.85));
+      root.setProperty("--lg-dispersion", String(S.primary.liquidGlassLabEnabled ? clamp(S.primary.liquidGlassChromaticDispersion, 0, 0.3) : 0.08));
+      root.setProperty("--lg-refraction", String(S.primary.liquidGlassLabEnabled ? clamp(S.primary.liquidGlassRefractionStrength, 0, 28) : 16));
       root.setProperty("--primary-glow", hexWithAlpha(pal.primary, 0.28));
       root.setProperty("--accent-gradient", `linear-gradient(135deg, ${pal.primary}, ${pal.secondary})`);
 
@@ -2655,9 +2828,9 @@
 
     async function writeWithMeta(ref, payload) {
       const snap = await getDoc(ref);
-      const nowTs = Timestamp.now();
-      const createdAt = (snap.exists() && snap.data().createdAt) ? snap.data().createdAt : nowTs;
-      const body = { ...payload, createdAt, updatedAt: nowTs };
+      const serverTs = serverTimestamp();
+      const createdAt = (snap.exists() && snap.data().createdAt) ? snap.data().createdAt : serverTs;
+      const body = { ...payload, createdAt, updatedAt: serverTs };
       await setDoc(ref, body);
       S.lastSyncMillis = Date.now();
       S.syncStatus = "Synced";
@@ -2685,7 +2858,7 @@
           language: S.primary.language === "ar" ? "ar" : "en",
           themeMode: S.primary.themeMode,
           designStyle: S.primary.designStyle,
-          lastSyncedAt: Timestamp.now()
+          lastSyncedAt: serverTimestamp()
         });
         await pushVaultixState();
       } catch (e) {
@@ -2800,7 +2973,8 @@
       saveLocalSnapshot();
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
-        await deleteDoc(doc(S.fbDb, "users", S.user.uid, "transactions", String(txId)));
+        const cleanId = String(txId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        await deleteDoc(doc(S.fbDb, "users", S.user.uid, "transactions", cleanId));
       } catch (e) {
         console.warn("deleteTransactionDoc error:", e);
       }
@@ -2842,7 +3016,8 @@
       saveLocalSnapshot();
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
-        await deleteDoc(doc(S.fbDb, "users", S.user.uid, "debts", String(debtId)));
+        const cleanId = String(debtId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        await deleteDoc(doc(S.fbDb, "users", S.user.uid, "debts", cleanId));
       } catch (e) {
         console.warn("deleteDebtDoc error:", e);
       }
@@ -2886,12 +3061,60 @@
       }
     }
 
+    function resetSessionState(keepUiPrefs = true) {
+      const lang = S.primary.language;
+      const mode = S.primary.themeMode;
+      const style = S.primary.designStyle;
+      clearCloudSubs();
+      clearTimeout(window.__squareAutoTimer);
+      S.hasCloudPrimaryDoc = false;
+      S.baseBalance = 0;
+      S.primary = defaultPrimarySettings();
+      if (keepUiPrefs) {
+        S.primary.language = lang;
+        S.primary.themeMode = mode;
+        S.primary.designStyle = style;
+      }
+      S.assets = defaultAssetsSettings();
+      S.smsSync = defaultSmsSyncSettings();
+      S.secrets = defaultSecrets();
+      S.transactions = [];
+      S.debts = [];
+      S.archivedSms = [];
+      S.webPinEnvelope = null;
+      S.pinUnlocked = true;
+      S.sessionPin = null;
+      S.pendingCloudSecretsEnvelope = null;
+      S.pendingImportText = null;
+      S.confirmAction = null;
+      S.revealedCardSecrets = {};
+      S.revealedKeyIds = {};
+      S.flippedCardSlot = null;
+      S.txSearchIncome = "";
+      S.txSearchExpense = "";
+      S.keySearch = "";
+      S.ccpSearch = "";
+      S.squareSearch = "";
+      S.smsTestInput = "";
+      S.route = "cards_hub";
+      S.routeHistory = [];
+      S.drawerOpen = false;
+      S.syncStatus = "Local";
+      S.lastSyncMillis = 0;
+      rebuildParsedCaches();
+    }
+
     async function setupCloudSync(user) {
       clearCloudSubs();
       if (!user || !S.fbDb) return;
       const uid = user.uid;
       S.syncStatus = "Syncing";
       renderTopbarStatus();
+      const errCb = (label) => (err) => {
+        console.warn(`Firestore ${label} listener error:`, err);
+        S.syncStatus = "Error";
+        renderTopbarStatus();
+      };
 
       // 1. vault_settings/primary
       S.unsubs.push(onSnapshot(doc(S.fbDb, "users", uid, "vault_settings", "primary"), (snap) => {
@@ -2909,12 +3132,13 @@
           S.syncStatus = "Synced";
           S.lastSyncMillis = Date.now();
           saveLocalSnapshot();
+          runAutoSalaryCheck();
           render();
         } else {
           // Initialize cloud primary from local if Android hasn't created it yet
           pushPrimarySettings();
         }
-      }));
+      }, errCb("primary")));
 
       // 2. vault_settings/assets
       S.unsubs.push(onSnapshot(doc(S.fbDb, "users", uid, "vault_settings", "assets"), (snap) => {
@@ -2924,9 +3148,10 @@
           S.syncStatus = "Synced";
           S.lastSyncMillis = Date.now();
           saveLocalSnapshot();
+          scheduleSquareAutoRefresh();
           render();
         }
-      }));
+      }, errCb("assets")));
 
       // 3. vault_settings/sms_sync
       S.unsubs.push(onSnapshot(doc(S.fbDb, "users", uid, "vault_settings", "sms_sync"), (snap) => {
@@ -2934,17 +3159,24 @@
           S.smsSync = { ...defaultSmsSyncSettings(), ...snap.data() };
           rebuildParsedCaches();
           saveLocalSnapshot();
+          runAutoAddSmsTaxes();
           render();
         }
-      }));
+      }, errCb("sms_sync")));
 
       // 4. vault_settings/secrets (VAULTIX_CLOUD_SECRETS_V1)
       S.unsubs.push(onSnapshot(doc(S.fbDb, "users", uid, "vault_settings", "secrets"), async (snap) => {
         if (snap.exists() && snap.data().envelopeJson) {
+          const envJson = snap.data().envelopeJson;
+          if (S.webPinEnvelope && !S.pinUnlocked) {
+            S.pendingCloudSecretsEnvelope = envJson;
+            return;
+          }
           try {
-            const decoded = await vaultCrypto.decryptCloudSecretsV1(uid, snap.data().envelopeJson);
+            const decoded = await vaultCrypto.decryptCloudSecretsV1(uid, envJson);
             if (decoded) {
               S.secrets = { ...defaultSecrets(), ...decoded };
+              S.pendingCloudSecretsEnvelope = null;
               rebuildParsedCaches();
               render();
             }
@@ -2952,7 +3184,7 @@
             console.warn("Cloud secrets decrypt failed:", e);
           }
         }
-      }));
+      }, errCb("secrets")));
 
       // 5. transactions collection
       S.unsubs.push(onSnapshot(collection(S.fbDb, "users", uid, "transactions"), (qs) => {
@@ -2962,7 +3194,7 @@
         S.transactions = list;
         saveLocalSnapshot();
         render();
-      }));
+      }, errCb("transactions")));
 
       // 6. debts collection
       S.unsubs.push(onSnapshot(collection(S.fbDb, "users", uid, "debts"), (qs) => {
@@ -2972,7 +3204,7 @@
         S.debts = list;
         saveLocalSnapshot();
         render();
-      }));
+      }, errCb("debts")));
 
       // 7. archived_sms collection (decrypt v1_cloud$)
       S.unsubs.push(onSnapshot(collection(S.fbDb, "users", uid, "archived_sms"), async (qs) => {
@@ -2987,17 +3219,132 @@
         decrypted.sort((a, b) => Number(b.receivedAtMillis || 0) - Number(a.receivedAtMillis || 0));
         S.archivedSms = decrypted;
         if (S.route === "baridimob_sync") render();
-      }));
+      }, errCb("archived_sms")));
 
-      // 8. vaultix/state for Web PIN envelope
-      try {
-        const wsSnap = await getDoc(doc(S.fbDb, "users", uid, "vaultix", "state"));
-        if (wsSnap.exists() && wsSnap.data().encryptedSecretsEnvelope) {
-          S.webPinEnvelope = wsSnap.data().encryptedSecretsEnvelope;
+      // 8. vaultix/state live listener for Web PIN envelope parity
+      S.unsubs.push(onSnapshot(doc(S.fbDb, "users", uid, "vaultix", "state"), (wsSnap) => {
+        if (!wsSnap.exists()) return;
+        const remoteEnv = wsSnap.data().encryptedSecretsEnvelope || null;
+        if (!remoteEnv) {
+          S.webPinEnvelope = null;
+          S.pinUnlocked = true;
+          S.sessionPin = null;
+          renderGates();
+          return;
+        }
+        const curEnv = S.webPinEnvelope;
+        const sameEnv = Boolean(
+          curEnv &&
+          curEnv.pinVerifierB64 === remoteEnv.pinVerifierB64 &&
+          Number(curEnv.updatedEpochMs || 0) === Number(remoteEnv.updatedEpochMs || 0)
+        );
+        S.webPinEnvelope = remoteEnv;
+        if (!sameEnv || !S.sessionPin) {
           S.pinUnlocked = false;
+          S.sessionPin = null;
+          S.secrets = defaultSecrets();
+          S.revealedCardSecrets = {};
+          S.revealedKeyIds = {};
+          rebuildParsedCaches();
           renderGates();
         }
-      } catch {}
+      }, errCb("vaultix_state")));
+    }
+
+    let __autoSalaryRunning = false;
+    async function runAutoSalaryCheck() {
+      if (__autoSalaryRunning) return;
+      const p = S.primary;
+      if (!p.salaryAutoCredit || !(Number(p.salaryAmount || 0) > 0)) return;
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      if (p.lastCreditedMonthYear === monthKey) return;
+      if (now.getDate() < clamp(Number(p.salaryPayday || 1), 1, 31)) return;
+      const alreadyExists = S.transactions.some((t) => {
+        if (!t.salaryCredit || t.type !== "INCOME") return false;
+        const td = new Date(Number(t.dateMillis || 0));
+        return td.getFullYear() === now.getFullYear() && td.getMonth() === now.getMonth();
+      });
+      if (alreadyExists) {
+        S.primary.lastCreditedMonthYear = monthKey;
+        await pushPrimarySettings();
+        return;
+      }
+      __autoSalaryRunning = true;
+      try {
+        S.primary.lastCreditedMonthYear = monthKey;
+        const tx = {
+          id: `salary_${monthKey}`,
+          type: "INCOME",
+          amount: Number(p.salaryAmount),
+          category: "salary",
+          title: p.salaryEmployer || tr("Monthly Salary", "الراتب الشهري"),
+          note: tr("Auto-credited via Salary Scheduler", "إيداع تلقائي من مجدول الراتب"),
+          dateMillis: Date.now(),
+          salaryCredit: true,
+          paidFromSavings: false
+        };
+        S.transactions.unshift(tx);
+        await pushPrimarySettings();
+        await pushTransactionDoc(tx);
+        showToast(tr("Monthly salary auto-credited", "تم إيداع الراتب الشهري تلقائياً"));
+        render();
+      } finally {
+        __autoSalaryRunning = false;
+      }
+    }
+
+    let __autoTaxRunning = false;
+    async function runAutoAddSmsTaxes() {
+      if (__autoTaxRunning || !S.smsSync.autoAddTaxesEnabled) return;
+      const baseMs = Number(S.smsSync.autoAddTaxesBaselineMillis || 0);
+      const pending = S.detectedTaxes.filter((t) => {
+        const amt = Number(t.taxAmount || 0);
+        const detMs = Number(t.detectedAtMillis || 0);
+        const taxId = `tax_${t.id || detMs}`;
+        return amt > 0 && detMs >= baseMs && !S.transactions.some((x) => x.id === taxId);
+      });
+      if (!pending.length) return;
+      __autoTaxRunning = true;
+      try {
+        for (const t of pending) {
+          const detMs = Number(t.detectedAtMillis || Date.now());
+          const tx = {
+            id: `tax_${t.id || detMs}`,
+            type: "EXPENSE",
+            amount: Number(t.taxAmount),
+            category: "taxes_fees",
+            title: tr(t.titleEn || "BaridiMob Fee / Tax", t.titleAr || "رسوم / ضريبة بريدي موب"),
+            note: tr(t.explanationEn || "", t.explanationAr || ""),
+            dateMillis: detMs,
+            salaryCredit: false,
+            paidFromSavings: false
+          };
+          S.transactions.unshift(tx);
+          await pushTransactionDoc(tx);
+        }
+        render();
+      } finally {
+        __autoTaxRunning = false;
+      }
+    }
+
+    function scheduleSquareAutoRefresh() {
+      clearTimeout(window.__squareAutoTimer);
+      const mins = Number(S.assets.squareSyncIntervalMinutes ?? 60);
+      if (mins <= 0) return;
+      const last = Number(S.assets.squareLastPriceSyncMillis || 0);
+      const intervalMs = mins * 60 * 1000;
+      const elapsed = Date.now() - last;
+      if (elapsed >= intervalMs) {
+        refreshAllMarkets(false);
+        return;
+      }
+      const waitMs = Math.max(15000, intervalMs - elapsed);
+      window.__squareAutoTimer = setTimeout(() => {
+        refreshAllMarkets(false);
+        scheduleSquareAutoRefresh();
+      }, Math.min(waitMs, 2147483000));
     }
 
     // ------------------------------------------------------------------
@@ -3084,6 +3431,7 @@
       render();
       const stage = document.getElementById("screenHost");
       if (stage) stage.scrollTop = 0;
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
 
     function goBack() {
@@ -3596,7 +3944,7 @@
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.14);backdrop-filter:blur(10px);padding:10px 14px;border-radius:13px;border:1px solid rgba(255,255,255,0.24);">
                 <div>
                   <div style="font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,0.75);font-weight:700;">CVV / CVC</div>
-                  <div class="mono" style="font-size:17px;font-weight:800;color:#fff;margin-top:2px;">${(showSec && !isStealth) ? esc(m.cvc) : "•••"}</div>
+                  <div class="mono" style="font-size:17px;font-weight:800;color:#fff;margin-top:2px;">${showSec ? esc(m.cvc) : "•••"}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <button class="btn btn-sm btn-glass" data-action="toggle-card-secret" data-slot="${sNorm}">${svgIcon(showSec ? "eye-off" : "eye", 14)} ${showSec ? tr("Hide", "إخفاء") : tr("Reveal", "إظهار")}</button>
@@ -3888,7 +4236,7 @@
             <div style="font-family:var(--font-display);font-weight:800;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fullName)}</div>
             <div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">${esc(sub)}</div>
           </div>
-          <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 16)}</span>
+          <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 16)}</span>
         </div>
 
         ${navGroup(tr("Main Hub", "القائمة الرئيسية"), [
@@ -3931,7 +4279,8 @@
 
       const isSubScreen = ["theme_engine", "liquid_glass_demo", "gold_asset_editor", "binance_wallet", "visa_coming_soon", "assets_vault"].includes(S.route);
       if (menuBtn) {
-        menuBtn.innerHTML = svgIcon(isSubScreen ? "arrow-left" : "menu", 18);
+        const backIcon = S.primary.language === "ar" ? "arrow-right" : "arrow-left";
+        menuBtn.innerHTML = svgIcon(isSubScreen ? backIcon : "menu", 18);
         menuBtn.dataset.action = isSubScreen ? "go-back" : "toggle-drawer";
       }
       if (titleEl) titleEl.textContent = routeTitle(S.route);
@@ -3980,6 +4329,13 @@
       authGate?.classList.toggle("hidden", !needsAuth);
       lockGate?.classList.toggle("hidden", !needsLock);
       appShell?.classList.toggle("hidden", needsAuth || needsLock);
+
+      if (needsAuth || needsLock) {
+        const host = document.getElementById("screenHost");
+        const sb = document.getElementById("sidebarDrawer");
+        if (host) host.innerHTML = "";
+        if (sb) sb.innerHTML = "";
+      }
 
       if (authGate && needsAuth) {
         document.getElementById("authSubtitle").textContent = tr("Sovereign Finance & Encrypted Vault", "الإدارة المالية والخزينة المشفرة");
@@ -4031,15 +4387,18 @@
           }
         }
         const mNet = mInc - mExp;
-        let pct = 0;
         if (mInc > 0 || mExp > 0) {
           const prior = sum.availableLiquidity - mNet;
-          if (Math.abs(prior) >= 1) pct = clamp((mNet / Math.abs(prior)) * 100, -999, 999);
-          else if (mInc > 0) pct = clamp((mNet / mInc) * 100, -999, 999);
-          else pct = -100;
+          const pos = mNet >= 0;
+          let txt = "";
+          if (Math.abs(prior) >= 100) {
+            const pct = clamp((mNet / Math.abs(prior)) * 100, -999, 999);
+            txt = `${pos ? "▲ +" : "▼ "}${Math.abs(pct).toFixed(1)}%`;
+          } else {
+            txt = `${pos ? "▲ +" : "▼ -"}${fmtDzd(Math.abs(mNet))}`;
+          }
+          monthDeltaBadge = `<span class="pill tabular-nums" style="background:${pos ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.22)"};border-color:${pos ? "rgba(52,211,153,0.45)" : "rgba(251,113,133,0.45)"};color:${pos ? "#6EE7B7" : "#FDA4AF"};font-size:11px;padding:3px 10px;">${esc(txt)} ${tr("this month", "هذا الشهر")}</span>`;
         }
-        const pos = pct >= 0;
-        monthDeltaBadge = `<span class="pill" style="background:${pos ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.22)"};border-color:${pos ? "rgba(52,211,153,0.45)" : "rgba(251,113,133,0.45)"};color:${pos ? "#6EE7B7" : "#FDA4AF"};font-size:11px;padding:3px 10px;">${pos ? "▲ +" : "▼ "}${Math.abs(pct).toFixed(1)}% ${tr("this month", "هذا الشهر")}</span>`;
       }
 
       const activeCardsCount = S.primary.thirdCardEnabled ? 3 : 2;
@@ -4135,7 +4494,7 @@
                     ` : `
                       <div class="row-wrap" style="gap:6px;">
                         <button class="btn btn-sm btn-primary" data-action="enter-card" data-slot="${slot}">
-                          ${svgIcon("arrow-right", 14)}
+                          ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 14)}
                           <span>${slot === "CLASSIC" ? tr("Enter Ledger", "فتح الحساب") : tr("Manage", "إدارة")}</span>
                         </button>
                         <button class="btn btn-sm" data-action="open-modal" data-modal="cardEdit" data-slot="${slot}">
@@ -4150,8 +4509,8 @@
                         <button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="copy-card-num" data-slot="${slot}" title="${esc(tr("Copy Number", "نسخ الرقم"))}">${svgIcon("copy", 14)}</button>
                         <button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="flip-card" data-slot="${slot}" title="${esc(tr("Flip Card", "قلب البطاقة"))}">${svgIcon("flip", 14)}</button>
                       ` : ""}
-                      ${idx > 0 ? `<button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="move-card" data-slot="${slot}" data-dir="-1" title="${esc(tr("Move Left", "تحريك لليسار"))}">${svgIcon("arrow-left", 14)}</button>` : ""}
-                      ${idx < slots.length - 1 ? `<button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="move-card" data-slot="${slot}" data-dir="1" title="${esc(tr("Move Right", "تحريك لليمين"))}">${svgIcon("arrow-right", 14)}</button>` : ""}
+                      ${idx > 0 ? `<button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="move-card" data-slot="${slot}" data-dir="-1" title="${esc(tr("Move Left", "تحريك لليمين"))}">${svgIcon(S.primary.language === "ar" ? "arrow-right" : "arrow-left", 14)}</button>` : ""}
+                      ${idx < slots.length - 1 ? `<button class="icon-btn" style="width:32px;height:32px;border-radius:10px;" data-action="move-card" data-slot="${slot}" data-dir="1" title="${esc(tr("Move Right", "تحريك لليسار"))}">${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 14)}</button>` : ""}
                     </div>
                   </div>
                 </div>
@@ -4173,7 +4532,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">${S.vaultKeys.length} ${tr("entries", "حساب")}</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
               <button class="shortcut-tile" data-nav="ccps">
                 <span style="display:flex;align-items:center;gap:11px;min-width:0;">
@@ -4183,7 +4542,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">${S.ccpAccounts.length} ${tr("saved", "محفوظ")}</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
               <button class="shortcut-tile" data-nav="square">
                 <span style="display:flex;align-items:center;gap:11px;min-width:0;">
@@ -4193,7 +4552,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">${tr("Live Parallel Rates", "الأسعار المباشرة")}</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
               <button class="shortcut-tile" data-nav="gold_asset_editor">
                 <span style="display:flex;align-items:center;gap:11px;min-width:0;">
@@ -4203,7 +4562,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">${fmtNum(sum.gold.totalGrams, 1)}g</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
               <button class="shortcut-tile" data-nav="binance_wallet">
                 <span style="display:flex;align-items:center;gap:11px;min-width:0;">
@@ -4213,7 +4572,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">$${fmtNum(sum.crypto.totalUsd)}</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
               <button class="shortcut-tile" data-nav="theme_engine">
                 <span style="display:flex;align-items:center;gap:11px;min-width:0;">
@@ -4223,7 +4582,7 @@
                     <div style="font-size:11px;color:var(--text-muted);">${esc(S.primary.designStyle)}</div>
                   </span>
                 </span>
-                <span style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
+                <span class="rtl-flip" style="color:var(--text-muted);display:inline-flex;">${svgIcon("chevron-right", 15)}</span>
               </button>
             </div>
           </div>
@@ -4241,7 +4600,7 @@
         <div class="col-gap">
           <div class="row-between">
             <div class="row-wrap">
-              <button class="btn btn-sm" data-nav="cards_hub">${svgIcon("arrow-left", 14)} <span>${tr("Cards Hub", "البطاقات")}</span></button>
+              <button class="btn btn-sm" data-nav="cards_hub">${svgIcon(S.primary.language === "ar" ? "arrow-right" : "arrow-left", 14)} <span>${tr("Cards Hub", "البطاقات")}</span></button>
               <span class="pill">${svgIcon("credit-card", 13)} ${esc(getCardMeta("CLASSIC").title)}</span>
             </div>
             <button class="btn btn-sm btn-primary" data-action="open-modal" data-modal="salary">${svgIcon("calendar", 14)} <span>${tr("Salary Scheduler", "جدولة الراتب")}</span></button>
@@ -4340,7 +4699,7 @@
           <div class="glass-card">
             <div class="row-between" style="margin-bottom:12px;">
               <div style="font-family:var(--font-display);font-weight:800;font-size:15.5px;">${tr("Recent Transactions", "أحدث المعاملات")}</div>
-              <button class="btn btn-sm" data-nav="expenses"><span>${tr("View All", "عرض الكل")}</span> ${svgIcon("arrow-right", 13)}</button>
+              <button class="btn btn-sm" data-nav="expenses"><span>${tr("View All", "عرض الكل")}</span> ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 13)}</button>
             </div>
             ${recent.length ? `
               <div class="list-stack">
@@ -4385,9 +4744,26 @@
       `;
     }
 
+    function renderTxListHtml(type) {
+      const items = S.transactions.filter((t) => t.type === type);
+      const qVal = type === "INCOME" ? (S.txSearchIncome || "") : (S.txSearchExpense || "");
+      const q = qVal.trim().toLowerCase();
+      const filtered = q ? items.filter((t) => `${t.title} ${t.note} ${t.category}`.toLowerCase().includes(q)) : items;
+      return filtered.length ? `
+        <div class="list-stack">
+          ${filtered.map((tx) => renderTxRow(tx)).join("")}
+        </div>
+      ` : `
+        <div style="text-align:center;padding:28px 16px;color:var(--text-muted);">
+          ${tr("No matching records found.", "لا توجد نتائج مطابقة.")}
+        </div>
+      `;
+    }
+
     function renderTransactionsScreen(type) {
       const items = S.transactions.filter((t) => t.type === type);
-      const q = (S.txSearch || "").trim().toLowerCase();
+      const qVal = type === "INCOME" ? (S.txSearchIncome || "") : (S.txSearchExpense || "");
+      const q = qVal.trim().toLowerCase();
       const filtered = q ? items.filter((t) => `${t.title} ${t.note} ${t.category}`.toLowerCase().includes(q)) : items;
       const total = filtered.reduce((acc, t) => acc + Number(t.amount || 0), 0);
       const cats = type === "INCOME" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -4448,16 +4824,8 @@
           ` : ""}
 
           <div class="glass-card col-gap" style="gap:12px;">
-            <input id="txSearchInput" type="search" placeholder="${esc(tr("Search transactions...", "ابحث في المعاملات..."))}" value="${esc(S.txSearch || "")}" style="width:100%;" />
-            ${filtered.length ? `
-              <div class="list-stack">
-                ${filtered.map((tx) => renderTxRow(tx)).join("")}
-              </div>
-            ` : `
-              <div style="text-align:center;padding:28px 16px;color:var(--text-muted);">
-                ${tr("No matching records found.", "لا توجد نتائج مطابقة.")}
-              </div>
-            `}
+            <input id="txSearchInput" data-tx-type="${type}" type="search" placeholder="${esc(tr("Search transactions...", "ابحث في المعاملات..."))}" value="${esc(qVal)}" style="width:100%;" />
+            <div id="txListHost">${renderTxListHtml(type)}</div>
           </div>
         </div>
       `;
@@ -4591,7 +4959,7 @@
                   ${tr("Cash Piggybank", "الحصالة النقدية")}: <strong>${maskStealth(esc(fmtDzd(sum.savingsWallet)))}</strong> • ${tr("Gold + Crypto", "ذهب + كريبتو")}: <strong>${maskStealth(esc(fmtDzd(sum.assetsDzd)))}</strong>
                 </div>
               </div>
-              <button class="btn btn-sm btn-glass" data-nav="assets_vault">${svgIcon("landmark", 14)} <span>${tr("Assets Vault", "خزينة الأصول")}</span> ${svgIcon("arrow-right", 13)}</button>
+              <button class="btn btn-sm btn-glass" data-nav="assets_vault">${svgIcon("landmark", 14)} <span>${tr("Assets Vault", "خزينة الأصول")}</span> ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 13)}</button>
             </div>
             ${goal > 0 ? `
               <div>
@@ -4606,7 +4974,7 @@
             ` : ""}
             <div class="row-wrap">
               <button class="btn btn-sm btn-glass" style="background:rgba(16,185,129,0.28);" data-action="open-modal" data-modal="savings" data-mode="DEPOSIT">${svgIcon("plus", 14)} ${tr("Deposit", "إيداع")}</button>
-              <button class="btn btn-sm btn-glass" style="background:rgba(245,158,11,0.28);" data-action="open-modal" data-modal="savings" data-mode="WITHDRAW">${svgIcon("arrow-left", 14)} ${tr("Withdraw", "سحب")}</button>
+              <button class="btn btn-sm btn-glass" style="background:rgba(245,158,11,0.28);" data-action="open-modal" data-modal="savings" data-mode="WITHDRAW">${svgIcon(S.primary.language === "ar" ? "arrow-right" : "arrow-left", 14)} ${tr("Withdraw", "سحب")}</button>
               <button class="btn btn-sm btn-glass" style="background:rgba(244,63,94,0.28);" data-action="open-modal" data-modal="savings" data-mode="SPEND">${svgIcon("coins", 14)} ${tr("Spend", "صرف")}</button>
               <button class="btn btn-sm btn-glass" data-action="open-modal" data-modal="goal">${svgIcon("target", 14)} ${tr("Set Goal", "تحديد هدف")}</button>
             </div>
@@ -4710,7 +5078,7 @@
               </div>
               <div class="tabular-nums" style="font-size:23px;font-weight:800;color:var(--warning);">${maskStealth(esc(fmtDzd(sum.gold.totalParaDzd)))}</div>
               <div style="font-size:12px;color:var(--text-muted);">${tr("Official Bank Value", "القيمة البنكية")}: ${maskStealth(esc(fmtDzd(sum.gold.totalBankDzd)))}</div>
-              <button class="btn btn-sm btn-primary">${tr("Manage Gold Grams", "إدارة غرامات الذهب")} ${svgIcon("arrow-right", 14)}</button>
+              <button class="btn btn-sm btn-primary">${tr("Manage Gold Grams", "إدارة غرامات الذهب")} ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 14)}</button>
             </div>
 
             <div class="glass-card col-gap" style="cursor:pointer;" data-nav="binance_wallet">
@@ -4723,7 +5091,7 @@
               </div>
               <div class="tabular-nums" style="font-size:23px;font-weight:800;color:var(--primary);">${maskStealth(`$${fmtNum(sum.crypto.totalUsd)} USD`)}</div>
               <div style="font-size:12px;color:var(--text-muted);">${tr("Square DZD Value", "المعادل بسعر السكوار")}: ${maskStealth(esc(fmtDzd(sum.crypto.totalDzdParallel)))}</div>
-              <button class="btn btn-sm btn-primary">${tr("Open Crypto Wallet", "فتح المحفظة")} ${svgIcon("arrow-right", 14)}</button>
+              <button class="btn btn-sm btn-primary">${tr("Open Crypto Wallet", "فتح المحفظة")} ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 14)}</button>
             </div>
           </div>
 
@@ -4735,7 +5103,7 @@
                 <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${tr("Configure RedotPay, Bybit, Binance Card or Virtual Visa balances.", "إدارة أرصدة ريدوت باي وبايبت وبينانس.")}</div>
               </div>
             </div>
-            <button class="btn btn-sm" data-nav="visa_coming_soon">${tr("Explore", "استعراض")} ${svgIcon("arrow-right", 13)}</button>
+            <button class="btn btn-sm" data-nav="visa_coming_soon">${tr("Explore", "استعراض")} ${svgIcon(S.primary.language === "ar" ? "arrow-left" : "arrow-right", 13)}</button>
           </div>
         </div>
       `;
@@ -4930,7 +5298,7 @@
     // ------------------------------------------------------------------
     // 13. SCREEN RENDERERS (VAULTS, SQUARE, SMS, ALL 8 SETTINGS)
     // ------------------------------------------------------------------
-    function renderKeysScreen() {
+    function renderKeysListHtml() {
       const counts = {};
       S.vaultKeys.forEach((k) => { if (k.secretValue) counts[k.secretValue] = (counts[k.secretValue] || 0) + 1; });
       const q = (S.keySearch || "").trim().toLowerCase();
@@ -4938,7 +5306,53 @@
         .filter((k) => S.keyCatFilter === "ALL" || k.category === S.keyCatFilter)
         .filter((k) => !q || `${k.label} ${k.username} ${k.note}`.toLowerCase().includes(q))
         .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0) || Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      return filtered.length ? filtered.map((k) => {
+        const preset = VAULT_APP_PRESETS.find((p) => p.id === k.appPresetId) || VAULT_APP_PRESETS[VAULT_APP_PRESETS.length - 1];
+        const dupCount = counts[k.secretValue] || 1;
+        const str = analyzePasswordStrength(k.secretValue, k.username, k.label, dupCount);
+        const strColor = str.level === "STRONG" ? "var(--success)" : str.level === "GOOD" ? "#38BDF8" : str.level === "FAIR" ? "var(--warning)" : "var(--error)";
+        const revealed = Boolean(S.revealedKeyIds[k.id]);
+        return `
+          <div class="glass-card col-gap" style="gap:12px;">
+            <div class="row-between">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,${preset.c1},${preset.c2});color:#fff;display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:13px;flex-shrink:0;box-shadow:0 8px 20px ${hexWithAlpha(preset.c1, 0.35)};">${esc(preset.mono)}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;">
+                    <span>${esc(k.label || tr(preset.en, preset.ar))}</span>
+                    ${k.isPinned ? `<span class="badge badge-primary">${tr("Pinned", "مثبت")}</span>` : ""}
+                  </div>
+                  <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(k.username || "—")} • <span style="color:${strColor};font-weight:700;">${str.level} (${str.score}%)</span></div>
+                </div>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <button class="icon-btn ${k.isPinned ? "btn-primary" : ""}" style="width:34px;height:34px;border-radius:10px;" data-action="pin-key" data-id="${esc(k.id)}" title="${esc(tr("Pin", "تثبيت"))}">${svgIcon("pin", 15)}</button>
+                <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;" data-action="open-modal" data-modal="key" data-id="${esc(k.id)}" title="${esc(tr("Edit", "تعديل"))}">${svgIcon("edit", 15)}</button>
+                <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;color:var(--error);" data-action="delete-key" data-id="${esc(k.id)}" title="${esc(tr("Delete", "حذف"))}">${svgIcon("trash", 15)}</button>
+              </div>
+            </div>
+            <div style="height:4px;border-radius:999px;background:var(--glass-surface);overflow:hidden;">
+              <div style="height:100%;width:${clamp(str.score, 8, 100)}%;background:${strColor};border-radius:999px;"></div>
+            </div>
+            <div class="row-between" style="padding:10px 14px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
+              <span class="mono" style="font-size:13.5px;font-weight:700;word-break:break-all;">${revealed ? esc(k.secretValue) : "••••••••••••"}</span>
+              <div class="row-wrap" style="flex-shrink:0;gap:6px;">
+                <button class="btn btn-sm" data-action="toggle-reveal-key" data-id="${esc(k.id)}">${svgIcon(revealed ? "eye-off" : "eye", 14)} ${revealed ? tr("Hide", "إخفاء") : tr("Show", "عرض")}</button>
+                <button class="btn btn-sm btn-primary" data-action="copy-key-secret" data-id="${esc(k.id)}">${svgIcon("copy", 14)} ${tr("Copy", "نسخ")}</button>
+              </div>
+            </div>
+            ${k.note ? `<div style="font-size:12px;color:var(--text-secondary);">${esc(k.note)}</div>` : ""}
+          </div>
+        `;
+      }).join("") : `
+        <div class="glass-card" style="text-align:center;padding:34px;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <div class="kpi-ic" style="width:46px;height:46px;border-radius:15px;background:var(--glass-surface);color:var(--primary);">${svgIcon("key", 22)}</div>
+          <div>${tr("No keys saved yet. Tap + Add Key.", "لا توجد مفاتيح محفوظة بعد.")}</div>
+        </div>
+      `;
+    }
 
+    function renderKeysScreen() {
       return `
         <div class="col-gap">
           <div class="hero-card row-between">
@@ -4959,62 +5373,73 @@
             </div>
           </div>
 
-          <div class="col-gap">
-            ${filtered.length ? filtered.map((k) => {
-              const preset = VAULT_APP_PRESETS.find((p) => p.id === k.appPresetId) || VAULT_APP_PRESETS[VAULT_APP_PRESETS.length - 1];
-              const dupCount = counts[k.secretValue] || 1;
-              const str = analyzePasswordStrength(k.secretValue, k.username, k.label, dupCount);
-              const strColor = str.level === "STRONG" ? "var(--success)" : str.level === "GOOD" ? "#38BDF8" : str.level === "FAIR" ? "var(--warning)" : "var(--error)";
-              const revealed = Boolean(S.revealedKeyIds[k.id]);
-              return `
-                <div class="glass-card col-gap" style="gap:12px;">
-                  <div class="row-between">
-                    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-                      <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,${preset.c1},${preset.c2});color:#fff;display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:13px;flex-shrink:0;box-shadow:0 8px 20px ${hexWithAlpha(preset.c1, 0.35)};">${esc(preset.mono)}</div>
-                      <div style="min-width:0;">
-                        <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;">
-                          <span>${esc(k.label || tr(preset.en, preset.ar))}</span>
-                          ${k.isPinned ? `<span class="badge badge-primary">${tr("Pinned", "مثبت")}</span>` : ""}
-                        </div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(k.username || "—")} • <span style="color:${strColor};font-weight:700;">${str.level} (${str.score}%)</span></div>
-                      </div>
-                    </div>
-                    <div class="row-wrap" style="gap:6px;">
-                      <button class="icon-btn ${k.isPinned ? "btn-primary" : ""}" style="width:34px;height:34px;border-radius:10px;" data-action="pin-key" data-id="${esc(k.id)}" title="${esc(tr("Pin", "تثبيت"))}">${svgIcon("pin", 15)}</button>
-                      <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;" data-action="open-modal" data-modal="key" data-id="${esc(k.id)}" title="${esc(tr("Edit", "تعديل"))}">${svgIcon("edit", 15)}</button>
-                      <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;color:var(--error);" data-action="delete-key" data-id="${esc(k.id)}" title="${esc(tr("Delete", "حذف"))}">${svgIcon("trash", 15)}</button>
-                    </div>
-                  </div>
-                  <div style="height:4px;border-radius:999px;background:var(--glass-surface);overflow:hidden;">
-                    <div style="height:100%;width:${clamp(str.score, 8, 100)}%;background:${strColor};border-radius:999px;"></div>
-                  </div>
-                  <div class="row-between" style="padding:10px 14px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
-                    <span class="mono" style="font-size:13.5px;font-weight:700;word-break:break-all;">${revealed ? esc(k.secretValue) : "••••••••••••"}</span>
-                    <div class="row-wrap" style="flex-shrink:0;gap:6px;">
-                      <button class="btn btn-sm" data-action="toggle-reveal-key" data-id="${esc(k.id)}">${svgIcon(revealed ? "eye-off" : "eye", 14)} ${revealed ? tr("Hide", "إخفاء") : tr("Show", "عرض")}</button>
-                      <button class="btn btn-sm btn-primary" data-action="copy-key-secret" data-id="${esc(k.id)}">${svgIcon("copy", 14)} ${tr("Copy", "نسخ")}</button>
-                    </div>
-                  </div>
-                  ${k.note ? `<div style="font-size:12px;color:var(--text-secondary);">${esc(k.note)}</div>` : ""}
-                </div>
-              `;
-            }).join("") : `
-              <div class="glass-card" style="text-align:center;padding:34px;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px;">
-                <div class="kpi-ic" style="width:46px;height:46px;border-radius:15px;background:var(--glass-surface);color:var(--primary);">${svgIcon("key", 22)}</div>
-                <div>${tr("No keys saved yet. Tap + Add Key.", "لا توجد مفاتيح محفوظة بعد.")}</div>
-              </div>
-            `}
+          <div id="keysListHost" class="col-gap">
+            ${renderKeysListHtml()}
           </div>
         </div>
       `;
     }
 
-    function renderCcpsScreen() {
+    function renderCcpsListHtml() {
       const q = (S.ccpSearch || "").trim().toLowerCase();
       const filtered = S.ccpAccounts
         .filter((c) => !q || `${c.firstName} ${c.lastName} ${c.holderName} ${c.ccpNumber} ${c.ripFull} ${c.agencyNote}`.toLowerCase().includes(q))
         .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0) || Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      return filtered.length ? filtered.map((c) => {
+        const name = [c.firstName, c.lastName].filter(Boolean).join(" ") || c.holderName || tr("Postal Holder", "صاحب الحساب");
+        const ripText = formatRipGrouped(c.ripFull || "");
+        return `
+          <div class="glass-card col-gap" style="gap:12px;">
+            <div class="row-between">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <div class="kpi-ic" style="width:42px;height:42px;border-radius:13px;background:color-mix(in srgb,var(--cyan) 16%,transparent);color:var(--cyan);">${svgIcon("mail", 18)}</div>
+                <div>
+                  <div style="font-weight:800;font-size:15.5px;display:flex;align-items:center;gap:6px;">
+                    <span>${esc(name)}</span>
+                    ${c.isPinned ? `<span class="badge badge-primary">${tr("Pinned", "مثبت")}</span>` : ""}
+                  </div>
+                  ${c.agencyNote ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(c.agencyNote)}</div>` : ""}
+                </div>
+              </div>
+              <div class="row-wrap" style="gap:6px;">
+                <button class="icon-btn ${c.isPinned ? "btn-primary" : ""}" style="width:34px;height:34px;border-radius:10px;" data-action="pin-ccp" data-id="${esc(c.id)}" title="${esc(tr("Pin", "تثبيت"))}">${svgIcon("pin", 15)}</button>
+                <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;" data-action="open-modal" data-modal="ccp" data-id="${esc(c.id)}" title="${esc(tr("Edit", "تعديل"))}">${svgIcon("edit", 15)}</button>
+                <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;color:var(--error);" data-action="delete-ccp" data-id="${esc(c.id)}" title="${esc(tr("Delete", "حذف"))}">${svgIcon("trash", 15)}</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="row-between" style="padding:10px 12px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
+                <div>
+                  <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">CCP • CLÉ</div>
+                  <div class="mono" style="font-weight:800;font-size:14px;margin-top:2px;">${esc(c.ccpNumber || "—")} / ${esc(c.ccpKey || "--")}</div>
+                </div>
+                <button class="btn btn-sm" data-action="copy-text" data-val="${esc(`${c.ccpNumber} ${c.ccpKey}`.trim())}">${svgIcon("copy", 13)} ${tr("Copy", "نسخ")}</button>
+              </div>
+              <div class="row-between" style="padding:10px 12px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
+                <div style="min-width:0;">
+                  <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">RIP BARIDIMOB</div>
+                  <div class="mono" style="font-weight:800;font-size:13px;word-break:break-all;margin-top:2px;">${esc(ripText || "—")}</div>
+                </div>
+                <button class="btn btn-sm btn-primary" data-action="copy-text" data-val="${esc(c.ripFull || "")}">${svgIcon("copy", 13)} ${tr("Copy", "نسخ")}</button>
+              </div>
+            </div>
+            ${(c.contactName || c.contactPhone) ? `
+              <div class="row-between" style="font-size:12px;color:var(--text-secondary);">
+                <span style="display:inline-flex;align-items:center;gap:6px;">${svgIcon("phone", 13)} ${esc(c.contactName || "")} ${esc(c.contactPhone || "")}</span>
+                ${c.contactPhone ? `<a href="tel:${esc(c.contactPhone)}" class="btn btn-sm">${svgIcon("phone", 13)} ${tr("Call", "اتصال")}</a>` : ""}
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("") : `
+        <div class="glass-card" style="text-align:center;padding:34px;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <div class="kpi-ic" style="width:46px;height:46px;border-radius:15px;background:var(--glass-surface);color:var(--cyan);">${svgIcon("mail", 22)}</div>
+          <div>${tr("No CCP accounts saved yet.", "لا توجد حسابات بريدية محفوظة بعد.")}</div>
+        </div>
+      `;
+    }
 
+    function renderCcpsScreen() {
       return `
         <div class="col-gap">
           <div class="hero-card row-between">
@@ -5030,71 +5455,55 @@
             <input id="ccpSearchInput" type="search" placeholder="${esc(tr("Search name, CCP, RIP or agency...", "ابحث بالاسم أو رقم CCP أو RIP..."))}" value="${esc(S.ccpSearch || "")}" style="width:100%;" />
           </div>
 
-          <div class="col-gap">
-            ${filtered.length ? filtered.map((c) => {
-              const name = [c.firstName, c.lastName].filter(Boolean).join(" ") || c.holderName || tr("Postal Holder", "صاحب الحساب");
-              const ripText = formatRipGrouped(c.ripFull || "");
-              return `
-                <div class="glass-card col-gap" style="gap:12px;">
-                  <div class="row-between">
-                    <div style="display:flex;align-items:center;gap:12px;">
-                      <div class="kpi-ic" style="width:42px;height:42px;border-radius:13px;background:color-mix(in srgb,var(--cyan) 16%,transparent);color:var(--cyan);">${svgIcon("mail", 18)}</div>
-                      <div>
-                        <div style="font-weight:800;font-size:15.5px;display:flex;align-items:center;gap:6px;">
-                          <span>${esc(name)}</span>
-                          ${c.isPinned ? `<span class="badge badge-primary">${tr("Pinned", "مثبت")}</span>` : ""}
-                        </div>
-                        ${c.agencyNote ? `<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(c.agencyNote)}</div>` : ""}
-                      </div>
-                    </div>
-                    <div class="row-wrap" style="gap:6px;">
-                      <button class="icon-btn ${c.isPinned ? "btn-primary" : ""}" style="width:34px;height:34px;border-radius:10px;" data-action="pin-ccp" data-id="${esc(c.id)}" title="${esc(tr("Pin", "تثبيت"))}">${svgIcon("pin", 15)}</button>
-                      <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;" data-action="open-modal" data-modal="ccp" data-id="${esc(c.id)}" title="${esc(tr("Edit", "تعديل"))}">${svgIcon("edit", 15)}</button>
-                      <button class="icon-btn" style="width:34px;height:34px;border-radius:10px;color:var(--error);" data-action="delete-ccp" data-id="${esc(c.id)}" title="${esc(tr("Delete", "حذف"))}">${svgIcon("trash", 15)}</button>
-                    </div>
-                  </div>
-                  <div class="grid-2">
-                    <div class="row-between" style="padding:10px 12px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
-                      <div>
-                        <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">CCP • CLÉ</div>
-                        <div class="mono" style="font-weight:800;font-size:14px;margin-top:2px;">${esc(c.ccpNumber || "—")} / ${esc(c.ccpKey || "--")}</div>
-                      </div>
-                      <button class="btn btn-sm" data-action="copy-text" data-val="${esc(`${c.ccpNumber} ${c.ccpKey}`.trim())}">${svgIcon("copy", 13)} ${tr("Copy", "نسخ")}</button>
-                    </div>
-                    <div class="row-between" style="padding:10px 12px;border-radius:13px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
-                      <div style="min-width:0;">
-                        <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">RIP BARIDIMOB</div>
-                        <div class="mono" style="font-weight:800;font-size:13px;word-break:break-all;margin-top:2px;">${esc(ripText || "—")}</div>
-                      </div>
-                      <button class="btn btn-sm btn-primary" data-action="copy-text" data-val="${esc(c.ripFull || "")}">${svgIcon("copy", 13)} ${tr("Copy", "نسخ")}</button>
-                    </div>
-                  </div>
-                  ${(c.contactName || c.contactPhone) ? `
-                    <div class="row-between" style="font-size:12px;color:var(--text-secondary);">
-                      <span style="display:inline-flex;align-items:center;gap:6px;">${svgIcon("phone", 13)} ${esc(c.contactName || "")} ${esc(c.contactPhone || "")}</span>
-                      ${c.contactPhone ? `<a href="tel:${esc(c.contactPhone)}" class="btn btn-sm">${svgIcon("phone", 13)} ${tr("Call", "اتصال")}</a>` : ""}
-                    </div>
-                  ` : ""}
-                </div>
-              `;
-            }).join("") : `
-              <div class="glass-card" style="text-align:center;padding:34px;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:10px;">
-                <div class="kpi-ic" style="width:46px;height:46px;border-radius:15px;background:var(--glass-surface);color:var(--cyan);">${svgIcon("mail", 22)}</div>
-                <div>${tr("No CCP accounts saved yet.", "لا توجد حسابات بريدية محفوظة بعد.")}</div>
-              </div>
-            `}
+          <div id="ccpsListHost" class="col-gap">
+            ${renderCcpsListHtml()}
           </div>
         </div>
       `;
     }
 
-    function renderSquareScreen() {
+    function renderSquareFxGridHtml() {
       const snap = S.squareSnapshot;
       const currencies = (snap && Array.isArray(snap.currencies) && snap.currencies.length) ? snap.currencies : SQUARE_CURRENCIES.map((c) => ({
         code: c.code, nameEn: c.en, nameAr: c.ar, flag: c.flag, symbol: c.symbol,
         bankRateDzd: c.defBank, parallelBuyDzd: c.defSell - 2, parallelSellDzd: c.defSell,
         change24hParallelPercent: 0
       }));
+      const q = (S.squareSearch || "").trim().toLowerCase();
+      const filteredFx = currencies
+        .filter((c) => !q || `${c.code} ${c.nameEn} ${c.nameAr}`.toLowerCase().includes(q))
+        .sort((a, b) => (S.squarePinnedIds.includes(b.code) ? 1 : 0) - (S.squarePinnedIds.includes(a.code) ? 1 : 0));
+      return filteredFx.length ? filteredFx.map((c) => {
+        const pinned = S.squarePinnedIds.includes(c.code);
+        return `
+          <div style="padding:14px;border-radius:16px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
+            <div class="row-between" style="margin-bottom:10px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:22px;line-height:1;">${c.flag}</span>
+                <div>
+                  <div style="font-weight:800;">${esc(c.code)} • ${esc(tr(c.nameEn, c.nameAr))}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">${tr("Bank", "السعر الرسمي")}: ${fmtNum(c.bankRateDzd)} DZD</div>
+                </div>
+              </div>
+              <button class="icon-btn ${pinned ? "btn-primary" : ""}" style="width:32px;height:32px;border-radius:10px;" data-action="pin-square" data-id="${c.code}" title="${esc(tr("Pin Currency", "تثبيت"))}">${svgIcon("pin", 14)}</button>
+            </div>
+            <div class="row-between" style="background:var(--glass-card);padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);">
+              <div>
+                <div style="font-size:10px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">${tr("SQUARE BUY", "شراء السكوار")}</div>
+                <div class="tabular-nums" style="font-weight:800;color:var(--success);margin-top:2px;">${fmtNum(c.parallelBuyDzd)} DZD</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:10px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">${tr("SQUARE SELL", "بيع السكوار")}</div>
+                <div class="tabular-nums" style="font-weight:800;color:var(--primary);margin-top:2px;">${fmtNum(c.parallelSellDzd)} DZD</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-muted);">${tr("No matching currencies.", "لا توجد عملات مطابقة.")}</div>`;
+    }
+
+    function renderSquareScreen() {
+      const snap = S.squareSnapshot;
       const karatsRaw = snap ? (S.squareGoldUsed ? (snap.usedGoldKarats?.length ? snap.usedGoldKarats : snap.goldKarats) : snap.goldKarats) : [];
       const karats = karatsRaw && karatsRaw.length ? karatsRaw : GOLD_KARATS.map((g) => ({
         karat: g.k, purityLabel: g.purity, titleEn: S.squareGoldUsed ? g.usedEn : g.en, titleAr: S.squareGoldUsed ? g.usedAr : g.ar,
@@ -5103,9 +5512,6 @@
         pricePerGramDzdBank: Math.round(((2750 / TROY_OUNCE_IN_GRAMS) * (g.k / 24)) * (S.squareGoldUsed ? USED_GOLD_MELT_FACTOR : 1) * 134),
         isUsed: S.squareGoldUsed
       }));
-
-      const q = (S.squareSearch || "").trim().toLowerCase();
-      const filteredFx = currencies.filter((c) => !q || `${c.code} ${c.nameEn} ${c.nameAr}`.toLowerCase().includes(q));
 
       return `
         <div class="col-gap">
@@ -5158,34 +5564,8 @@
               </div>
               <input id="squareSearchInput" type="search" placeholder="${esc(tr("Filter EUR, USD...", "بحث عن عملة..."))}" value="${esc(S.squareSearch || "")}" style="max-width:210px;" />
             </div>
-            <div class="grid-2">
-              ${filteredFx.map((c) => {
-                const pinned = S.squarePinnedIds.includes(c.code);
-                return `
-                  <div style="padding:14px;border-radius:16px;background:var(--glass-surface);border:1px solid var(--border-subtle);">
-                    <div class="row-between" style="margin-bottom:10px;">
-                      <div style="display:flex;align-items:center;gap:10px;">
-                        <span style="font-size:22px;line-height:1;">${c.flag}</span>
-                        <div>
-                          <div style="font-weight:800;">${esc(c.code)} • ${esc(tr(c.nameEn, c.nameAr))}</div>
-                          <div style="font-size:11px;color:var(--text-muted);">${tr("Bank", "السعر الرسمي")}: ${fmtNum(c.bankRateDzd)} DZD</div>
-                        </div>
-                      </div>
-                      <button class="icon-btn ${pinned ? "btn-primary" : ""}" style="width:32px;height:32px;border-radius:10px;" data-action="pin-square" data-id="${c.code}" title="${esc(tr("Pin Currency", "تثبيت"))}">${svgIcon("pin", 14)}</button>
-                    </div>
-                    <div class="row-between" style="background:var(--glass-card);padding:10px 12px;border-radius:12px;border:1px solid var(--border-subtle);">
-                      <div>
-                        <div style="font-size:10px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">${tr("SQUARE BUY", "شراء السكوار")}</div>
-                        <div class="tabular-nums" style="font-weight:800;color:var(--success);margin-top:2px;">${fmtNum(c.parallelBuyDzd)} DZD</div>
-                      </div>
-                      <div style="text-align:right;">
-                        <div style="font-size:10px;color:var(--text-muted);font-weight:700;letter-spacing:.05em;">${tr("SQUARE SELL", "بيع السكوار")}</div>
-                        <div class="tabular-nums" style="font-weight:800;color:var(--primary);margin-top:2px;">${fmtNum(c.parallelSellDzd)} DZD</div>
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
+            <div id="squareFxHost" class="grid-2">
+              ${renderSquareFxGridHtml()}
             </div>
           </div>
         </div>
@@ -5596,12 +5976,14 @@
             <label class="switch"><input type="checkbox" data-pref-toggle="liquidGlassLabEnabled" ${p.liquidGlassLabEnabled ? "checked" : ""} /><span class="slider-track"></span></label>
           </div>
 
-          <div class="hero-card col-gap" style="border-radius:${clamp(p.liquidGlassCornerRadiusDp, 8, 36)}px;backdrop-filter:blur(${clamp(p.liquidGlassBlurRadiusDp, 0, 34)}px);transform:scale(${clamp(p.liquidGlassLensZoom, 0.9, 1.15)});transition:all .2s ease;">
-            <div style="display:flex;align-items:center;gap:10px;">
-              ${svgIcon("sparkles", 20)}
-              <div style="font-weight:900;font-size:16px;">${tr("Live Optical Lens Preview", "معاينة العدسة الزجاجية الحية")}</div>
+          <div style="overflow:hidden;border-radius:26px;padding:6px;">
+            <div class="hero-card col-gap" style="border-radius:${clamp(p.liquidGlassCornerRadiusDp, 8, 36)}px;backdrop-filter:blur(${clamp(p.liquidGlassBlurRadiusDp, 0, 34)}px);transform:scale(${clamp(p.liquidGlassLensZoom, 0.9, 1.15)});transition:all .2s ease;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                ${svgIcon("sparkles", 20)}
+                <div style="font-weight:900;font-size:16px;">${tr("Live Optical Lens Preview", "معاينة العدسة الزجاجية الحية")}</div>
+              </div>
+              <div class="mono" style="font-size:12.5px;opacity:.92;">Radius ${fmtNum(p.liquidGlassCornerRadiusDp, 0)}dp • Blur ${fmtNum(p.liquidGlassBlurRadiusDp, 0)}dp • Dispersion ${fmtNum(p.liquidGlassChromaticDispersion, 2)}</div>
             </div>
-            <div class="mono" style="font-size:12.5px;opacity:.92;">Radius ${fmtNum(p.liquidGlassCornerRadiusDp, 0)}dp • Blur ${fmtNum(p.liquidGlassBlurRadiusDp, 0)}dp • Dispersion ${fmtNum(p.liquidGlassChromaticDispersion, 2)}</div>
           </div>
 
           <div class="glass-card col-gap">
@@ -5672,7 +6054,7 @@
               <span class="kpi-ic" style="color:var(--primary);width:42px;height:42px;">${svgIcon("globe", 19)}</span>
               <div>
                 <div style="font-weight:900;font-size:16px;">${tr("Display Language", "لغة الواجهة")}</div>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${tr("Navigation & Card Shell remain strictly LTR for consistent ergonomics across both languages.", "تظل أزرار التنقل والبطاقات متسقة بالاتجاه القياسي في كلتا اللغتين.")}</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${tr("Full RTL Arabic and LTR English layout support with consistent international card formatting.", "دعم كامل للواجهة العربية من اليمين لليسار مع الحفاظ على التنسيق العالمي لأرقام البطاقات.")}</div>
               </div>
             </div>
             <div class="grid-2">
@@ -5782,6 +6164,11 @@
       if (root) root.innerHTML = "";
     }
 
+    function openConfirmModal(title, msg, fn) {
+      S.confirmAction = fn;
+      openModal("confirm", { title, msg });
+    }
+
     function openModal(type, ctx = {}) {
       const root = document.getElementById("modalRoot");
       if (!root) return;
@@ -5799,7 +6186,7 @@
               <button type="button" class="seg-tab ${txType === "EXPENSE" ? "active" : ""}" data-action="modal-switch-tx-type" data-type="EXPENSE">${tr("Expense", "مصروف")}</button>
             </div>
             <input type="hidden" id="mtxType" value="${txType}" />
-            <div class="field"><label>${tr("Amount (DZD)", "المبلغ (دج)")}</label><input id="mtxAmount" type="number" step="0.01" min="0" required value="${esc(tx?.amount || "")}" /></div>
+            <div class="field"><label>${tr("Amount (DZD)", "المبلغ (دج)")}</label><input id="mtxAmount" type="number" step="0.01" min="0.01" required value="${esc(tx?.amount || "")}" /></div>
             <div class="field"><label>${tr("Title", "العنوان")}</label><input id="mtxTitle" required value="${esc(tx?.title || "")}" placeholder="${esc(tr("e.g. Groceries, Salary...", "مثال: مشتريات، راتب..."))}" /></div>
             <div class="field">
               <label>${tr("Category", "الفئة")}</label>
@@ -6006,17 +6393,35 @@
         `;
       } else if (type === "convert") {
         title = tr("Convert Holding to USDT", "تحويل رصيد إلى USDT");
-        body = `
-          <form id="modalConvertForm" class="col-gap">
-            <div class="field">
-              <label>${tr("Source Holding", "العملة المراد تحويلها")}</label>
-              <select id="mcvSym">
-                ${S.binanceHoldings.filter((h) => h.symbol !== "USDT" && Number(h.quantity) > 0).map((h) => `<option value="${h.symbol}">${h.symbol} (${h.quantity})</option>`).join("")}
-              </select>
+        const convertible = S.binanceHoldings.filter((h) => h.symbol !== "USDT" && Number(h.quantity) > 0);
+        if (!convertible.length) {
+          body = `
+            <div class="col-gap" style="text-align:center;padding:12px 4px;">
+              <div style="color:var(--text-muted);font-size:13.5px;">${tr("No non-USDT crypto holdings available to convert.", "لا توجد عملات رقمية (غير USDT) متاحة للتحويل.")}</div>
+              <button type="button" class="btn btn-primary" data-action="close-modal">${tr("OK", "حسناً")}</button>
             </div>
-            <button type="submit" class="btn btn-primary">${tr("Convert All to USDT at Live Spot", "تحويل الكل لـ USDT بالسعر المباشر")}</button>
-          </form>
-        `;
+          `;
+        } else {
+          const first = convertible[0];
+          const unit = Number(S.binancePrices[first.symbol]?.priceUsd || 0);
+          const estUsdt = Number(first.quantity || 0) * unit;
+          body = `
+            <form id="modalConvertForm" class="col-gap">
+              <div class="field">
+                <label>${tr("Source Holding", "العملة المراد تحويلها")}</label>
+                <select id="mcvSym">
+                  ${convertible.map((h) => `<option value="${esc(h.symbol)}">${esc(h.symbol)} (${fmtNum(h.quantity, 6)})</option>`).join("")}
+                </select>
+              </div>
+              <div id="mcvPreview" class="glass-card" style="padding:12px 14px;text-align:center;font-size:13.5px;font-weight:700;">
+                ${unit > 0
+                  ? `${tr("Estimated Output", "القيمة التقديرية")}: <span class="tabular-nums" style="color:var(--success);">${fmtNum(estUsdt, 2)} USDT</span>`
+                  : `<span style="color:var(--warning);">${tr("Live spot price will be synced before converting.", "سيتم جلب السعر المباشر قبل التحويل.")}</span>`}
+              </div>
+              <button type="submit" class="btn btn-primary">${tr("Convert All to USDT at Live Spot", "تحويل الكل لـ USDT بالسعر المباشر")}</button>
+            </form>
+          `;
+        }
       } else if (type === "squareCalc") {
         title = tr("Square DZD Converter", "حاسبة السكوار والذهب");
         const fxList = (S.squareSnapshot?.currencies?.length ? S.squareSnapshot.currencies : SQUARE_CURRENCIES.map((c) => ({ code: c.code, parallelSellDzd: c.defSell, bankRateDzd: c.defBank })));
@@ -6075,12 +6480,30 @@
           </form>
         `;
       } else if (type === "backupPass") {
+        const modeLabel = ctx.mode === "IMPORT_FILE"
+          ? tr("Decrypt & Restore File", "فك التشفير والاستعادة")
+          : ctx.mode === "CLOUD_RESTORE"
+          ? tr("Decrypt & Restore Cloud", "استعادة من السحابة")
+          : ctx.mode === "CLOUD_PUSH"
+          ? tr("Encrypt & Push Cloud", "تشفير ورفع للسحابة")
+          : tr("Encrypt & Export .vaultix", "تشفير وتصدير الملف");
         title = tr("Backup Encryption Passphrase", "كلمة مرور النسخة المشفرة");
         body = `
           <form id="modalBackupPassForm" class="col-gap" data-mode="${ctx.mode}">
             <div class="field"><label>${tr("Passphrase (PBKDF2 120k + AES-256-GCM)", "كلمة المرور")}</label><input id="mbpPass" type="password" minlength="4" required /></div>
-            <button type="submit" class="btn btn-primary">${tr("Execute", "تنفيذ")}</button>
+            <button type="submit" class="btn btn-primary">${modeLabel}</button>
           </form>
+        `;
+      } else if (type === "confirm") {
+        title = ctx.title || tr("Confirm Action", "تأكيد الإجراء");
+        body = `
+          <div class="col-gap">
+            <div style="font-size:13.5px;color:var(--text-secondary);line-height:1.6;">${esc(ctx.msg || tr("Are you sure you want to continue?", "هل أنت متأكد من المتابعة؟"))}</div>
+            <div class="row-wrap" style="justify-content:flex-end;">
+              <button type="button" class="btn" data-action="close-modal">${tr("Cancel", "إلغاء")}</button>
+              <button type="button" class="btn btn-danger" data-action="confirm-yes">${tr("Confirm Delete", "تأكيد الحذف")}</button>
+            </div>
+          </div>
         `;
       } else if (type === "fbConfig") {
         title = tr("Firebase Web Config Override", "تعديل إعدادات Firebase");
@@ -6100,7 +6523,7 @@
         <div class="modal-backdrop" id="activeModalBackdrop">
           <div class="modal-sheet">
             <div class="row-between" style="margin-bottom:14px;">
-              <div style="font-weight:900;font-size:16px;">${esc(title)}</div>
+              <div id="modalHeaderTitle" style="font-weight:900;font-size:16px;">${esc(title)}</div>
               <button type="button" class="icon-btn" style="width:36px;height:36px;" data-action="close-modal" aria-label="Close">${svgIcon("x", 16)}</button>
             </div>
             ${body}
@@ -6129,6 +6552,7 @@
     // ------------------------------------------------------------------
     function buildBackupPayload() {
       return {
+        schemaVersion: 1,
         appVersion: "web-companion-2.0",
         exportedAtMillis: Date.now(),
         settings: S.primary,
@@ -6143,6 +6567,7 @@
     async function applyRestoredPayload(obj) {
       if (!obj || typeof obj !== "object") throw new Error("Invalid backup payload");
       if (obj.settings) S.primary = { ...defaultPrimarySettings(), ...obj.settings };
+      else if (obj.primary) S.primary = { ...defaultPrimarySettings(), ...obj.primary };
       if (obj.assets) S.assets = { ...defaultAssetsSettings(), ...obj.assets };
       if (obj.smsSync) S.smsSync = { ...defaultSmsSyncSettings(), ...obj.smsSync };
       if (obj.secrets) S.secrets = { ...defaultSecrets(), ...obj.secrets };
@@ -6150,11 +6575,15 @@
       if (Array.isArray(obj.debts)) S.debts = obj.debts;
       rebuildParsedCaches();
       applyTheme();
-      saveLocalSnapshot();
+      await saveLocalSnapshot();
       await pushPrimarySettings();
       await pushAssetsSettings();
       await pushSmsSyncSettings();
       await pushCloudSecrets();
+      if (S.user && S.fbDb && !S.isGuest) {
+        for (const tx of S.transactions) await pushTransactionDoc(tx);
+        for (const d of S.debts) await pushDebtDoc(d);
+      }
       render();
     }
 
@@ -6189,6 +6618,7 @@
       }
       if (act === "toggle-hero-stealth") {
         S.primary.stealthMode = !S.primary.stealthMode;
+        if (S.primary.stealthMode) S.revealedCardSecrets = {};
         applyTheme();
         await pushPrimarySettings();
         render(); return;
@@ -6205,11 +6635,15 @@
       }
       if (act === "copy-card-num") {
         const s = normalizeCardSlot(actEl.dataset.slot) || "CLASSIC";
-        copyText(getCardMeta(s).number, tr("Card Number", "رقم البطاقة")); return;
+        const realNum = s === "CLASSIC" ? S.secrets.classicCardNumber : (s === "VISA" ? S.secrets.visaCardNumber : S.secrets.thirdCardNumber);
+        if (!String(realNum || "").trim()) { showToast(tr("No card number saved yet. Tap Customize to add it.", "لا يوجد رقم بطاقة محفوظ بعد. اضغط تخصيص لإضافته.")); return; }
+        copyText(realNum, tr("Card Number", "رقم البطاقة")); return;
       }
       if (act === "copy-card-cvc") {
         const s = normalizeCardSlot(actEl.dataset.slot) || "CLASSIC";
-        copyText(getCardMeta(s).cvc, "CVC"); return;
+        const realCvc = s === "CLASSIC" ? S.secrets.classicCardCvc : (s === "VISA" ? S.secrets.visaCardCvc : S.secrets.thirdCardCvc);
+        if (!String(realCvc || "").trim()) { showToast(tr("No CVC saved yet.", "لا يوجد رمز أمان محفوظ بعد.")); return; }
+        copyText(realCvc, "CVC"); return;
       }
       if (act === "enter-card") {
         S.activeCardSlot = normalizeCardSlot(actEl.dataset.slot) || "CLASSIC";
@@ -6231,11 +6665,13 @@
         render(); return;
       }
       if (act === "disable-third-card") {
-        S.primary.thirdCardEnabled = false;
-        if (S.activeCardSlot === "THIRD") S.activeCardSlot = "CLASSIC";
-        closeModal();
-        await pushPrimarySettings();
-        render(); return;
+        openConfirmModal(tr("Remove 3rd Card?", "إزالة البطاقة الثالثة؟"), tr("This hides the 3rd card slot until re-enabled.", "سيتم إخفاء البطاقة الثالثة حتى تعيد تفعيلها."), async () => {
+          S.primary.thirdCardEnabled = false;
+          if (S.activeCardSlot === "THIRD") S.activeCardSlot = "CLASSIC";
+          await pushPrimarySettings();
+          render();
+        });
+        return;
       }
       if (act === "select-intl-slot") {
         S.activeCardSlot = normalizeCardSlot(actEl.dataset.slot) === "THIRD" ? "THIRD" : "VISA";
@@ -6282,21 +6718,36 @@
       }
       if (act === "edit-tx") { openModal("tx", { txId: actEl.dataset.id }); return; }
       if (act === "delete-tx") {
-        const idx = S.transactions.findIndex((t) => t.id === actEl.dataset.id);
-        if (idx >= 0) {
-          const removed = S.transactions.splice(idx, 1)[0];
-          if (removed.paidFromSavings) {
-            S.primary.savingsWalletBalance = Number(S.primary.savingsWalletBalance || 0) + Number(removed.amount || 0);
-            await pushPrimarySettings();
+        const txId = actEl.dataset.id;
+        openConfirmModal(tr("Delete Transaction?", "حذف المعاملة؟"), tr("This transaction will be permanently deleted.", "سيتم حذف هذه المعاملة نهائياً."), async () => {
+          const idx = S.transactions.findIndex((t) => t.id === txId);
+          if (idx >= 0) {
+            const removed = S.transactions.splice(idx, 1)[0];
+            if (removed.paidFromSavings) {
+              S.primary.savingsWalletBalance = Number(S.primary.savingsWalletBalance || 0) + Number(removed.amount || 0);
+              await pushPrimarySettings();
+            }
+            await deleteTransactionDoc(removed.id);
+            render();
           }
-          await deleteTransactionDoc(removed.id);
-          render();
-        }
+        });
         return;
       }
       if (act === "modal-switch-tx-type") {
-        const curId = document.getElementById("modalTxForm")?.dataset.txId;
-        openModal("tx", { txId: curId, txType: actEl.dataset.type });
+        const nextType = actEl.dataset.type === "INCOME" ? "INCOME" : "EXPENSE";
+        const typeInp = document.getElementById("mtxType");
+        const catSel = document.getElementById("mtxCat");
+        const hdr = document.getElementById("modalHeaderTitle");
+        const form = document.getElementById("modalTxForm");
+        if (typeInp && catSel) {
+          typeInp.value = nextType;
+          const cats = nextType === "INCOME" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+          catSel.innerHTML = cats.map((c) => `<option value="${c.id}">${c.icon} ${esc(tr(c.en, c.ar))}</option>`).join("");
+          form?.querySelectorAll('[data-action="modal-switch-tx-type"]').forEach((b) => b.classList.toggle("active", b.dataset.type === nextType));
+          if (hdr && !form?.dataset.txId) {
+            hdr.textContent = nextType === "INCOME" ? tr("Add Income", "إضافة دخل") : tr("Add Expense", "إضافة مصروف");
+          }
+        }
         return;
       }
       if (act === "debt-tab") { S.debtTab = actEl.dataset.tab; render(); return; }
@@ -6311,33 +6762,48 @@
         return;
       }
       if (act === "delete-debt") {
-        const idx = S.debts.findIndex((x) => x.id === actEl.dataset.id);
-        if (idx >= 0) { const rm = S.debts.splice(idx, 1)[0]; await deleteDebtDoc(rm.id); render(); }
+        const debtId = actEl.dataset.id;
+        openConfirmModal(tr("Delete Debt?", "حذف الدين؟"), tr("Are you sure you want to delete this debt record?", "هل أنت متأكد من حذف هذا الدين؟"), async () => {
+          const idx = S.debts.findIndex((x) => x.id === debtId);
+          if (idx >= 0) { const rm = S.debts.splice(idx, 1)[0]; await deleteDebtDoc(rm.id); render(); }
+        });
         return;
       }
       if (act === "clear-settled-debts") {
         const toDel = S.debts.filter((d) => d.paid);
-        S.debts = S.debts.filter((d) => !d.paid);
-        for (const d of toDel) await deleteDebtDoc(d.id);
-        render(); return;
+        if (!toDel.length) { showToast(tr("No settled debts to clear", "لا توجد ديون مسددة للمسح")); return; }
+        openConfirmModal(tr("Clear Settled Debts?", "مسح الديون المسددة؟"), tr("Remove all settled debt entries permanently?", "سيتم حذف جميع الديون المسددة نهائياً."), async () => {
+          S.debts = S.debts.filter((d) => !d.paid);
+          for (const d of toDel) await deleteDebtDoc(d.id);
+          render();
+        });
+        return;
       }
       if (act === "refresh-markets") { await refreshAllMarkets(true); return; }
       if (act === "delete-gold") {
-        S.goldHoldings = S.goldHoldings.filter((h) => h.id !== actEl.dataset.id);
-        S.assets.goldAssetHoldingsJson = JSON.stringify(S.goldHoldings);
-        S.primary.goldAssetHoldingsJson = S.assets.goldAssetHoldingsJson;
-        await pushAssetsSettings();
-        await pushPrimarySettings();
-        render(); return;
+        const gid = actEl.dataset.id;
+        openConfirmModal(tr("Delete Gold Holding?", "حذف رصيد الذهب؟"), tr("Remove this gold holding from your portfolio?", "هل تريد حذف هذا السجل من محفظة الذهب؟"), async () => {
+          S.goldHoldings = S.goldHoldings.filter((h) => h.id !== gid);
+          S.assets.goldAssetHoldingsJson = JSON.stringify(S.goldHoldings);
+          S.primary.goldAssetHoldingsJson = S.assets.goldAssetHoldingsJson;
+          await pushAssetsSettings();
+          await pushPrimarySettings();
+          render();
+        });
+        return;
       }
       if (act === "quick-add-crypto") { openModal("crypto", { symbol: actEl.dataset.symbol }); return; }
       if (act === "delete-crypto") {
-        S.binanceHoldings = S.binanceHoldings.filter((h) => (h.id || h.symbol) !== actEl.dataset.id);
-        S.assets.binanceHoldingsJson = JSON.stringify(S.binanceHoldings);
-        S.primary.binanceHoldingsJson = S.assets.binanceHoldingsJson;
-        await pushAssetsSettings();
-        await pushPrimarySettings();
-        render(); return;
+        const cid = actEl.dataset.id;
+        openConfirmModal(tr("Delete Crypto Asset?", "حذف العملة الرقمية؟"), tr("Remove this holding from Binance Wallet?", "هل تريد حذف هذه العملة من المحفظة؟"), async () => {
+          S.binanceHoldings = S.binanceHoldings.filter((h) => (h.id || h.symbol) !== cid);
+          S.assets.binanceHoldingsJson = JSON.stringify(S.binanceHoldings);
+          S.primary.binanceHoldingsJson = S.assets.binanceHoldingsJson;
+          await pushAssetsSettings();
+          await pushPrimarySettings();
+          render();
+        });
+        return;
       }
       if (act === "key-cat") { S.keyCatFilter = actEl.dataset.cat; render(); return; }
       if (act === "toggle-reveal-key") { S.revealedKeyIds[actEl.dataset.id] = !S.revealedKeyIds[actEl.dataset.id]; render(); return; }
@@ -6352,9 +6818,13 @@
         return;
       }
       if (act === "delete-key") {
-        S.vaultKeys = S.vaultKeys.filter((x) => x.id !== actEl.dataset.id);
-        S.secrets.vaultKeysJson = JSON.stringify(S.vaultKeys);
-        await pushCloudSecrets(); render(); return;
+        const kid = actEl.dataset.id;
+        openConfirmModal(tr("Delete Vault Key?", "حذف المفتاح السري؟"), tr("This encrypted credential will be permanently removed.", "سيتم حذف هذا الحساب المشفر نهائياً."), async () => {
+          S.vaultKeys = S.vaultKeys.filter((x) => x.id !== kid);
+          S.secrets.vaultKeysJson = JSON.stringify(S.vaultKeys);
+          await pushCloudSecrets(); render();
+        });
+        return;
       }
       if (act === "gen-key-pw") {
         const inp = document.getElementById("mkSecret");
@@ -6367,9 +6837,13 @@
         return;
       }
       if (act === "delete-ccp") {
-        S.ccpAccounts = S.ccpAccounts.filter((x) => x.id !== actEl.dataset.id);
-        S.secrets.ccpAccountsJson = JSON.stringify(S.ccpAccounts);
-        await pushCloudSecrets(); render(); return;
+        const cid = actEl.dataset.id;
+        openConfirmModal(tr("Delete CCP Account?", "حذف الحساب البريدي؟"), tr("Are you sure you want to delete this CCP/RIP account?", "هل تريد حذف هذا الحساب البريدي؟"), async () => {
+          S.ccpAccounts = S.ccpAccounts.filter((x) => x.id !== cid);
+          S.secrets.ccpAccountsJson = JSON.stringify(S.ccpAccounts);
+          await pushCloudSecrets(); render();
+        });
+        return;
       }
       if (act === "square-gold-type") { S.squareGoldUsed = actEl.dataset.used === "1"; render(); return; }
       if (act === "pin-square") {
@@ -6444,12 +6918,22 @@
         await pushPrimarySettings();
         render(); return;
       }
+      if (act === "confirm-yes") {
+        const fn = S.confirmAction;
+        S.confirmAction = null;
+        closeModal();
+        if (typeof fn === "function") await fn();
+        return;
+      }
       if (act === "remove-pin") {
-        S.webPinEnvelope = null; S.pinUnlocked = true;
-        saveLocalSnapshot();
-        await pushVaultixState();
-        showToast(tr("PIN lock removed", "تمت إزالة رمز PIN"));
-        render(); return;
+        openConfirmModal(tr("Remove Vault PIN?", "إزالة رمز PIN؟"), tr("Are you sure you want to disable PIN protection?", "هل تريد إيقاف القفل برمز PIN؟"), async () => {
+          S.webPinEnvelope = null; S.pinUnlocked = true; S.sessionPin = null;
+          await saveLocalSnapshot();
+          await pushVaultixState();
+          showToast(tr("PIN lock removed", "تمت إزالة رمز PIN"));
+          render();
+        });
+        return;
       }
       if (act === "force-cloud-pull") {
         if (S.user) { await setupCloudSync(S.user); showToast(tr("Cloud sync refreshed", "تم تحديث المزامنة")); }
@@ -6457,8 +6941,10 @@
         return;
       }
       if (act === "clear-local-cache") {
-        localStorage.removeItem(STORAGE_KEYS.LOCAL_STATE);
-        showToast(tr("Local cache cleared", "تم مسح التخزين المحلي"));
+        openConfirmModal(tr("Clear Local Browser Cache?", "مسح التخزين المحلي؟"), tr("This removes cached local browser state without affecting cloud data.", "سيتم مسح البيانات المخزنة مؤقتاً في المتصفح فقط."), () => {
+          localStorage.removeItem(STORAGE_KEYS.LOCAL_STATE);
+          showToast(tr("Local cache cleared", "تم مسح التخزين المحلي"));
+        });
         return;
       }
       if (act === "reset-fb-cfg") {
@@ -6466,7 +6952,7 @@
         location.reload(); return;
       }
       if (act === "sign-out") {
-        clearCloudSubs();
+        resetSessionState(true);
         S.user = null; S.isGuest = false;
         if (S.fbAuth) await signOut(S.fbAuth);
         render(); return;
@@ -6485,10 +6971,32 @@
     });
 
     document.addEventListener("input", async (e) => {
-      if (e.target.id === "txSearchInput") { S.txSearch = e.target.value; render(); return; }
-      if (e.target.id === "keySearchInput") { S.keySearch = e.target.value; render(); return; }
-      if (e.target.id === "ccpSearchInput") { S.ccpSearch = e.target.value; render(); return; }
-      if (e.target.id === "squareSearchInput") { S.squareSearch = e.target.value; render(); return; }
+      if (e.target.id === "txSearchInput") {
+        const t = e.target.dataset.txType === "INCOME" ? "INCOME" : "EXPENSE";
+        if (t === "INCOME") S.txSearchIncome = e.target.value;
+        else S.txSearchExpense = e.target.value;
+        const lh = document.getElementById("txListHost");
+        if (lh) lh.innerHTML = renderTxListHtml(t);
+        return;
+      }
+      if (e.target.id === "keySearchInput") {
+        S.keySearch = e.target.value;
+        const kh = document.getElementById("keysListHost");
+        if (kh) kh.innerHTML = renderKeysListHtml();
+        return;
+      }
+      if (e.target.id === "ccpSearchInput") {
+        S.ccpSearch = e.target.value;
+        const ch = document.getElementById("ccpsListHost");
+        if (ch) ch.innerHTML = renderCcpsListHtml();
+        return;
+      }
+      if (e.target.id === "squareSearchInput") {
+        S.squareSearch = e.target.value;
+        const sh = document.getElementById("squareFxHost");
+        if (sh) sh.innerHTML = renderSquareFxGridHtml();
+        return;
+      }
       if (e.target.id === "calcAmt") { updateSquareCalc(); return; }
       if (e.target.dataset.glassSlider) {
         const k = e.target.dataset.glassSlider;
@@ -6504,12 +7012,30 @@
 
     document.addEventListener("change", async (e) => {
       if (e.target.id === "calcCur") { updateSquareCalc(); return; }
+      if (e.target.id === "mcvSym") {
+        const sym = e.target.value;
+        const h = S.binanceHoldings.find((x) => x.symbol === sym);
+        const unit = Number(S.binancePrices[sym]?.priceUsd || 0);
+        const pv = document.getElementById("mcvPreview");
+        if (pv && h) {
+          pv.innerHTML = unit > 0
+            ? `${tr("Estimated Output", "القيمة التقديرية")}: <span class="tabular-nums" style="color:var(--success);">${fmtNum(Number(h.quantity || 0) * unit, 2)} USDT</span>`
+            : `<span style="color:var(--warning);">${tr("Live spot price will be synced before converting.", "سيتم جلب السعر المباشر قبل التحويل.")}</span>`;
+        }
+        return;
+      }
       if (e.target.id === "profWilaya") {
         const w = WILAYAS_DZ.find((x) => x.code === e.target.value);
         S.primary.localWilayaCode = w ? w.code : "";
         S.primary.localWilayaName = w ? tr(w.en, w.ar) : "";
         S.primary.localCommuneName = "";
-        render(); return;
+        const comSel = document.getElementById("profCommune");
+        if (comSel) {
+          const communes = w ? w.communes : [];
+          comSel.innerHTML = `<option value="">— ${tr("Select Commune", "اختر البلدية")} —</option>` +
+            communes.map((c) => `<option value="${esc(c.en)}">${esc(tr(c.en, c.ar))}</option>`).join("");
+        }
+        return;
       }
       if (e.target.id === "includeAssetsToggle") {
         S.primary.includeAssetsInSavingsTotal = e.target.checked;
@@ -6517,14 +7043,18 @@
       }
       if (e.target.id === "autoTaxesToggle") {
         S.smsSync.autoAddTaxesEnabled = e.target.checked;
-        await pushSmsSyncSettings(); render(); return;
+        await pushSmsSyncSettings();
+        runAutoAddSmsTaxes();
+        render(); return;
       }
       if (e.target.id === "smsSyncEnabledToggle") {
         S.smsSync.baridiMobSmsSyncEnabled = e.target.checked;
         await pushSmsSyncSettings(); render(); return;
       }
       if (e.target.dataset.prefToggle) {
-        S.primary[e.target.dataset.prefToggle] = e.target.checked;
+        const k = e.target.dataset.prefToggle;
+        S.primary[k] = e.target.checked;
+        if (k === "stealthMode" && S.primary.stealthMode) S.revealedCardSecrets = {};
         applyTheme();
         await pushPrimarySettings();
         render(); return;
@@ -6538,27 +7068,38 @@
       }
       if (e.target.id === "avatarFileInput" && e.target.files?.[0]) {
         const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = async () => {
-          S.secrets.avatarBase64 = String(reader.result || "").slice(0, 180000);
-          await pushCloudSecrets();
-          render();
-          showToast(tr("Avatar updated", "تم تحديث الصورة"));
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = async () => {
+          try {
+            const maxDim = 240;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx2d = canvas.getContext("2d");
+            ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+            S.secrets.avatarBase64 = canvas.toDataURL("image/jpeg", 0.82);
+            await pushCloudSecrets();
+            render();
+            showToast(tr("Avatar updated", "تم تحديث الصورة"));
+          } catch {
+            showToast(tr("Could not process image", "تعذر معالجة الصورة"));
+          } finally {
+            URL.revokeObjectURL(objUrl);
+          }
         };
-        reader.readAsDataURL(file);
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          showToast(tr("Invalid image file", "ملف صورة غير صالح"));
+        };
+        img.src = objUrl;
         return;
       }
       if (e.target.id === "restoreVaultixInput" && e.target.files?.[0]) {
-        const text = await e.target.files[0].text();
-        const pass = prompt(tr("Enter backup passphrase:", "أدخل كلمة مرور فك التشفير:"));
-        if (!pass) return;
-        try {
-          const decoded = await vaultCrypto.decryptBackupV1(pass, text);
-          await applyRestoredPayload(decoded);
-          showToast(tr("Backup restored successfully", "تمت استعادة النسخة المشفرة"));
-        } catch (err) {
-          showToast(tr("Decryption failed: wrong passphrase", "فشل فك التشفير"));
-        }
+        S.pendingImportText = await e.target.files[0].text();
+        e.target.value = "";
+        openModal("backupPass", { mode: "IMPORT_FILE" });
       }
     });
 
@@ -6750,8 +7291,16 @@
         const sym = document.getElementById("mcvSym")?.value;
         const idx = S.binanceHoldings.findIndex((h) => h.symbol === sym);
         if (idx >= 0) {
+          let unit = Number(S.binancePrices[sym]?.priceUsd || 0);
+          if (unit <= 0) {
+            await refreshAllMarkets(false);
+            unit = Number(S.binancePrices[sym]?.priceUsd || 0);
+          }
+          if (unit <= 0) {
+            showToast(tr("Live price unavailable. Check internet and try again.", "تعذر جلب السعر المباشر. تحقق من الاتصال وأعد المحاولة."));
+            return;
+          }
           const h = S.binanceHoldings.splice(idx, 1)[0];
-          const unit = Number(S.binancePrices[sym]?.priceUsd || 0);
           const usdtAmt = Number(h.quantity || 0) * unit;
           const usdtEntry = S.binanceHoldings.find((x) => x.symbol === "USDT");
           if (usdtEntry) usdtEntry.quantity = Number(usdtEntry.quantity || 0) + usdtAmt;
@@ -6789,9 +7338,10 @@
         const p1 = document.getElementById("mpPin1").value;
         const p2 = document.getElementById("mpPin2").value;
         if (p1 !== p2) { showToast(tr("PINs do not match", "الرمزان غير متطابقين")); return; }
+        S.sessionPin = p1;
         S.webPinEnvelope = await vaultCrypto.encryptWebSecretsEnvelope(p1, S.user?.uid || "guest", { ok: true });
         S.pinUnlocked = true;
-        saveLocalSnapshot();
+        await saveLocalSnapshot();
         await pushVaultixState();
         closeModal();
         showToast(tr("Vault PIN activated", "تم تفعيل قفل PIN"));
@@ -6804,11 +7354,19 @@
           if (mode === "EXPORT_FILE") {
             const envJson = await vaultCrypto.encryptBackupV1(pass, buildBackupPayload());
             const blob = new Blob([envJson], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
+            a.href = url;
             a.download = `vaultix-backup-${new Date().toISOString().slice(0, 10)}.vaultix`;
             a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
             showToast(tr("Encrypted .vaultix file downloaded", "تم تنزيل ملف النسخة المشفرة"));
+          } else if (mode === "IMPORT_FILE") {
+            if (!S.pendingImportText) { showToast(tr("No file loaded", "لم يتم اختيار ملف")); return; }
+            const dec = await vaultCrypto.decryptBackupV1(pass, S.pendingImportText);
+            S.pendingImportText = null;
+            await applyRestoredPayload(dec);
+            showToast(tr("Backup restored successfully", "تمت استعادة النسخة المشفرة"));
           } else if (mode === "CLOUD_PUSH" && S.user && S.fbDb) {
             const envJson = await vaultCrypto.encryptBackupV1(pass, buildBackupPayload());
             await writeWithMeta(doc(S.fbDb, "users", S.user.uid, "encrypted_backups", "latest"), {
@@ -6825,6 +7383,7 @@
             showToast(tr("Cloud backup restored", "تمت استعادة النسخة السحابية"));
           }
         } catch (err) {
+          S.pendingImportText = null;
           showToast(tr("Backup operation failed: ", "فشل العملية: ") + err.message);
         }
       } else if (id === "modalFbCfgForm") {
@@ -6836,10 +7395,27 @@
       }
     });
 
+    async function lockVaultNow() {
+      if (!S.webPinEnvelope) return;
+      if (S.isGuest && S.pinUnlocked && S.sessionPin) {
+        await saveLocalSnapshot();
+      }
+      S.pinUnlocked = false;
+      S.sessionPin = null;
+      S.secrets = defaultSecrets();
+      S.revealedCardSecrets = {};
+      S.revealedKeyIds = {};
+      rebuildParsedCaches();
+      closeModal();
+      renderGates();
+    }
+
     // Topbar & Gates direct bindings
     document.getElementById("topInsightsBtn")?.addEventListener("click", () => navigate("insights"));
     document.getElementById("topStealthBtn")?.addEventListener("click", async () => {
       S.primary.stealthMode = !S.primary.stealthMode;
+      if (S.primary.stealthMode) S.revealedCardSecrets = {};
+      applyTheme();
       await pushPrimarySettings(); render();
     });
     document.getElementById("topShieldBtn")?.addEventListener("click", async () => {
@@ -6847,7 +7423,7 @@
       applyTheme(); await pushPrimarySettings(); render();
     });
     document.getElementById("topLockBtn")?.addEventListener("click", () => {
-      if (S.webPinEnvelope) { S.pinUnlocked = false; renderGates(); }
+      if (S.webPinEnvelope) { lockVaultNow(); }
       else openModal("pinSetup");
     });
     document.getElementById("topSyncPill")?.addEventListener("click", async () => {
@@ -6856,7 +7432,7 @@
     });
     document.getElementById("authLangBtn")?.addEventListener("click", () => {
       S.primary.language = S.primary.language === "ar" ? "en" : "ar";
-      saveLocalSnapshot(); render();
+      applyTheme(); saveLocalSnapshot(); render();
     });
     document.getElementById("authThemeBtn")?.addEventListener("click", () => {
       S.primary.themeMode = S.primary.themeMode === "DARK" ? "LIGHT" : "DARK";
@@ -6888,7 +7464,24 @@
       const errEl = document.getElementById("lockGateError");
       try {
         await vaultCrypto.decryptWebSecretsEnvelope(pin, S.user?.uid || "guest", S.webPinEnvelope);
+        S.sessionPin = pin;
         S.pinUnlocked = true;
+        if (!S.user) {
+          try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_STATE) || "{}");
+            if (raw.guestPinSecretsEnvelope) {
+              const dec = await vaultCrypto.decryptWebSecretsEnvelope(pin, "guest", raw.guestPinSecretsEnvelope);
+              if (dec) S.secrets = { ...defaultSecrets(), ...dec };
+            }
+          } catch {}
+        } else if (S.pendingCloudSecretsEnvelope) {
+          try {
+            const dec = await vaultCrypto.decryptCloudSecretsV1(S.user.uid, S.pendingCloudSecretsEnvelope);
+            if (dec) S.secrets = { ...defaultSecrets(), ...dec };
+            S.pendingCloudSecretsEnvelope = null;
+          } catch {}
+        }
+        rebuildParsedCaches();
         if (errEl) errEl.classList.add("hidden");
         document.getElementById("lockPinInput").value = "";
         render();
@@ -6910,7 +7503,8 @@
         }
         S.webPinEnvelope = null;
         S.pinUnlocked = true;
-        saveLocalSnapshot();
+        S.sessionPin = null;
+        await saveLocalSnapshot();
         await pushVaultixState();
         render();
         openModal("pinSetup");
@@ -6936,7 +7530,7 @@
       document.getElementById("topInstallBtn")?.classList.add("hidden");
     });
     document.getElementById("lockSignOutBtn")?.addEventListener("click", async () => {
-      clearCloudSubs();
+      resetSessionState(true);
       S.user = null; S.isGuest = false;
       if (S.fbAuth) await signOut(S.fbAuth);
       render();
@@ -6948,8 +7542,7 @@
     setInterval(() => {
       const limit = Number(S.primary.autoLockTimeoutSeconds || 0);
       if (limit > 0 && S.webPinEnvelope && S.pinUnlocked && (Date.now() - lastActivity) > limit * 1000) {
-        S.pinUnlocked = false;
-        renderGates();
+        lockVaultNow();
       }
     }, 5000);
 
@@ -7011,20 +7604,42 @@
     // ------------------------------------------------------------------
     // 18. BOOT APPLICATION
     // ------------------------------------------------------------------
-    function boot() {
-      loadLocalSnapshot();
+    let lastAuthUid = null;
+    async function boot() {
+      await loadLocalSnapshot();
       applyTheme();
       initFirebase();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && (S.user || S.isGuest)) {
+          runAutoSalaryCheck();
+          runAutoAddSmsTaxes();
+          scheduleSquareAutoRefresh();
+        }
+      });
       if (S.fbAuth) {
         getRedirectResult(S.fbAuth).catch(() => {});
         onAuthStateChanged(S.fbAuth, async (user) => {
+          const nextUid = user?.uid || null;
+          if (lastAuthUid && lastAuthUid !== nextUid) {
+            resetSessionState(true);
+          }
+          lastAuthUid = nextUid;
           S.user = user || null;
           if (user) {
             S.isGuest = false;
             await setupCloudSync(user);
+            scheduleSquareAutoRefresh();
             refreshAllMarkets(false);
           } else {
             clearCloudSubs();
+            if (S.isGuest) {
+              runAutoSalaryCheck();
+              runAutoAddSmsTaxes();
+              scheduleSquareAutoRefresh();
+            }
           }
           render();
         });

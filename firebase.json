@@ -12,7 +12,7 @@
       ".*/**",
       "**/.*",
       "*/**/*",
-      "!(index.html)"
+      "!(index.html|manifest.webmanifest|sw.js|icon-vaultix.svg)"
     ],
     "headers": [
       {
