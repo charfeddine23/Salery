@@ -898,4 +898,133 @@ class VaultixCloudRepository(
             Result.failure(e)
         }
     }
+
+    suspend fun getWebSyncPinActive(): Result<Boolean> {
+        val uid = try {
+            requireUserId()
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, "users/unauthenticated/vaultix/state")
+            return Result.failure(e)
+        }
+
+        val stateRef = userDocRef(uid).collection("vaultix").document("state")
+        return try {
+            val snap = stateRef.get().await()
+            val env = snap.get("encryptedSecretsEnvelope") as? Map<*, *>
+            val isActive = snap.exists() && env != null && env["format"] == "VAULTIX_WEB_GCM_V1"
+            Result.success(isActive)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, stateRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateWebSyncPinState(
+        user: FirebaseUser,
+        settings: UserSettings,
+        transactions: List<TransactionEntity>,
+        newPin: String?
+    ): Result<Boolean> {
+        val uid = try {
+            requireUserId().also {
+                check(it == user.uid) { "Signed-in user changed; refusing cross-user Web Sync PIN update." }
+            }
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/${user.uid}/vaultix/state")
+            return Result.failure(e)
+        }
+
+        val stateRef = userDocRef(uid).collection("vaultix").document("state")
+        return try {
+            val cleanPin = newPin?.trim().orEmpty()
+            val envelope: Any? = if (cleanPin.isNotEmpty()) {
+                VaultCryptoManager.encryptWebPinEnvelope(cleanPin, uid)
+            } else {
+                null
+            }
+
+            val rawProv = settings.visaCardProvider.uppercase()
+            val p2 = if (rawProv in setOf("REDOTPAY", "BYBIT", "BINANCE")) rawProv else "VISA"
+            val keysCount = com.example.data.HubVaultCodec.parseVaultKeys(settings.vaultKeysJson).size.coerceIn(0, 1000)
+            val ccpsCount = com.example.data.HubVaultCodec.parseCcpAccounts(settings.ccpAccountsJson).size.coerceIn(0, 1000)
+            val txSummaries = transactions.take(50).map { tx ->
+                mapOf(
+                    "id" to tx.id.toString(),
+                    "type" to tx.type.name,
+                    "amount" to tx.amount.let { if (it.isFinite() && it >= 0.0) it else 0.0 },
+                    "title" to tx.title.take(120),
+                    "category" to tx.category.take(64),
+                    "dateMillis" to tx.dateMillis.coerceAtLeast(0L)
+                )
+            }
+
+            val existing = stateRef.get().await()
+            val themeMode = if (settings.themeMode == "LIGHT") "LIGHT" else "DARK"
+            val uiLang = if (settings.language == "ar") "ar" else "en"
+
+            if (existing.exists() &&
+                existing.get("schemaVersion") != null &&
+                existing.get("card1") is Map<*, *> &&
+                existing.get("card2") is Map<*, *> &&
+                existing.get("vaultSummary") is Map<*, *> &&
+                existing.get("transactions") is List<*>
+            ) {
+                val updateFields = mutableMapOf<String, Any?>(
+                    "encryptedSecretsEnvelope" to envelope,
+                    "themeMode" to themeMode,
+                    "uiLang" to uiLang,
+                    "stealthMode" to settings.stealthMode,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (existing.getString("userId").isNullOrBlank()) {
+                    updateFields["userId"] = uid
+                }
+                if (existing.getTimestamp("createdAt") == null) {
+                    updateFields["createdAt"] = FieldValue.serverTimestamp()
+                }
+                stateRef.update(updateFields).await()
+            } else {
+                val createOrRepairPayload = hashMapOf<String, Any?>(
+                    "userId" to uid,
+                    "schemaVersion" to 1,
+                    "baseBalance" to (settings.latestSmsBalanceAmount.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0),
+                    "selectedCard" to "EDAHABIA",
+                    "card1" to mapOf(
+                        "label" to settings.classicCardBankStyle.ifBlank { "Edahabia" }.take(60),
+                        "holder" to settings.classicCardHolderName.take(80),
+                        "last4" to settings.classicCardNumber.filter { it.isDigit() }.takeLast(4),
+                        "expiry" to settings.classicCardExpiry.ifBlank { "12/28" }.take(16)
+                    ),
+                    "card2" to mapOf(
+                        "provider" to p2,
+                        "holder" to settings.visaCardHolderName.take(80),
+                        "last4" to settings.visaCardNumber.filter { it.isDigit() }.takeLast(4),
+                        "expiry" to settings.visaCardExpiry.ifBlank { "12/28" }.take(16),
+                        "currency" to if (p2 == "VISA") "USD" else "USDT"
+                    ),
+                    "transactions" to txSummaries,
+                    "vaultSummary" to mapOf(
+                        "keysCount" to keysCount,
+                        "ccpsCount" to ccpsCount
+                    ),
+                    "encryptedSecretsEnvelope" to envelope,
+                    "themeMode" to themeMode,
+                    "uiLang" to uiLang,
+                    "stealthMode" to settings.stealthMode,
+                    "createdAt" to (existing.getTimestamp("createdAt") ?: FieldValue.serverTimestamp()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                stateRef.set(createOrRepairPayload).await()
+            }
+
+            Result.success(cleanPin.isNotEmpty())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, stateRef.path)
+            Result.failure(e)
+        }
+    }
 }

@@ -653,7 +653,8 @@ private fun AuthenticatedVaultContent(
         "settings_appearance",
         "settings_security",
         "settings_language",
-        "settings_developer"
+        "settings_developer",
+        "settings_web_version"
     )
     val allSettingsRoutes = settingsCategoryRoutes + setOf(
         "theme_engine",
@@ -902,6 +903,7 @@ private fun AuthenticatedVaultContent(
                                                     "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
                                                     "settings_language" -> if (isArabic) "اللغة (Language)" else "Language"
                                                     "settings_developer" -> if (isArabic) "المطور" else "Developer"
+                                                    "settings_web_version" -> "Web Version"
                                                     "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
                                                     "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
                                                     "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
@@ -1547,6 +1549,14 @@ private fun AuthenticatedVaultContent(
                                     }
                                 )
                                 "settings_developer" -> DeveloperSettingsScreen(
+                                    onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() }
+                                )
+                                "settings_web_version" -> WebVersionScreen(
+                                    googleAuthState = googleAuthState,
+                                    requireStepUpAuth = userSettings.biometricEnabled,
+                                    onGoogleSignIn = { viewModel.signInWithGoogle(context) },
+                                    onCheckSyncPinStatus = { viewModel.checkWebSyncPinStatus() },
+                                    onUpdateSyncPin = { newPin -> viewModel.updateWebSyncPin(newPin) },
                                     onBeforeExternalFlow = { viewModel.suppressNextAutoLockForExternalFlow() }
                                 )
                                 "theme_engine" -> ThemeEngineScreen(

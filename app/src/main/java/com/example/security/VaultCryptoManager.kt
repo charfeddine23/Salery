@@ -353,6 +353,100 @@ object VaultCryptoManager {
         }
     }
 
+    fun encryptWebPinEnvelope(pin: String, uid: String): Map<String, Any> {
+        val cleanPin = pin.trim()
+        val cleanUid = uid.trim().ifEmpty { "guest" }
+        require(cleanPin.length >= 4) { "Sync PIN must be at least 4 characters" }
+
+        val salt = ByteArray(BACKUP_SALT_BYTES)
+        val iv = ByteArray(GCM_IV_BYTES)
+        secureRandom.nextBytes(salt)
+        secureRandom.nextBytes(iv)
+
+        val bits = deriveWebPinBits(cleanPin, salt, WEB_PIN_ITERATIONS)
+        val verifier = try {
+            MessageDigest.getInstance("SHA-256").apply {
+                update(bits)
+                update(cleanUid.toByteArray(StandardCharsets.UTF_8))
+            }.digest()
+        } catch (e: Exception) {
+            bits.fill(0)
+            throw e
+        }
+
+        val ct = try {
+            val key = javax.crypto.spec.SecretKeySpec(bits, "AES")
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.updateAAD(WEB_PIN_AAD.toByteArray(StandardCharsets.UTF_8))
+            cipher.doFinal("{\"ok\":true}".toByteArray(StandardCharsets.UTF_8))
+        } finally {
+            bits.fill(0)
+        }
+
+        return mapOf(
+            "format" to WEB_PIN_FORMAT_ID,
+            "kdf" to WEB_PIN_KDF_ALGO,
+            "iterations" to WEB_PIN_ITERATIONS,
+            "saltB64" to Base64.encodeToString(salt, Base64.NO_WRAP),
+            "ivB64" to Base64.encodeToString(iv, Base64.NO_WRAP),
+            "ciphertextB64" to Base64.encodeToString(ct, Base64.NO_WRAP),
+            "pinVerifierB64" to Base64.encodeToString(verifier, Base64.NO_WRAP),
+            "updatedEpochMs" to System.currentTimeMillis()
+        )
+    }
+
+    fun decryptWebPinEnvelope(pin: String, uid: String, envelope: Map<String, Any?>?): String? {
+        if (envelope == null) return null
+        val cleanPin = pin.trim()
+        val cleanUid = uid.trim().ifEmpty { "guest" }
+        if (cleanPin.isEmpty()) return null
+        return try {
+            if (envelope["format"] != WEB_PIN_FORMAT_ID) return null
+            if (envelope["kdf"] != WEB_PIN_KDF_ALGO) return null
+            val iterations = (envelope["iterations"] as? Number)?.toInt() ?: return null
+            if (iterations !in 100_000..1_000_000) return null
+            val salt = Base64.decode(envelope["saltB64"] as? String ?: return null, Base64.DEFAULT)
+            val iv = Base64.decode(envelope["ivB64"] as? String ?: return null, Base64.DEFAULT)
+            val ct = Base64.decode(envelope["ciphertextB64"] as? String ?: return null, Base64.DEFAULT)
+            val expectedVerifier = Base64.decode(envelope["pinVerifierB64"] as? String ?: return null, Base64.DEFAULT)
+            if (salt.size != BACKUP_SALT_BYTES || iv.size != GCM_IV_BYTES || ct.isEmpty()) return null
+
+            val bits = deriveWebPinBits(cleanPin, salt, iterations)
+            try {
+                val actualVerifier = MessageDigest.getInstance("SHA-256").apply {
+                    update(bits)
+                    update(cleanUid.toByteArray(StandardCharsets.UTF_8))
+                }.digest()
+                if (!MessageDigest.isEqual(actualVerifier, expectedVerifier)) return null
+                val key = javax.crypto.spec.SecretKeySpec(bits, "AES")
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+                cipher.updateAAD(WEB_PIN_AAD.toByteArray(StandardCharsets.UTF_8))
+                String(cipher.doFinal(ct), StandardCharsets.UTF_8)
+            } finally {
+                bits.fill(0)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun deriveWebPinBits(pin: String, salt: ByteArray, iterations: Int): ByteArray {
+        val factory = javax.crypto.SecretKeyFactory.getInstance(BACKUP_KDF_ALGO)
+        val spec = javax.crypto.spec.PBEKeySpec(
+            pin.toCharArray(),
+            salt,
+            iterations,
+            BACKUP_KEY_BITS
+        )
+        return try {
+            factory.generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
     private fun deriveCloudUidKey(uid: String, salt: ByteArray): javax.crypto.spec.SecretKeySpec {
         val hmac = javax.crypto.Mac.getInstance("HmacSHA256")
         hmac.init(javax.crypto.spec.SecretKeySpec(salt, "HmacSHA256"))
@@ -382,6 +476,11 @@ object VaultCryptoManager {
     private const val BACKUP_KEY_BITS = 256
     private const val BACKUP_AAD = "VaultixBackupV1"
     private const val MAX_ENCRYPTED_ENVELOPE_CHARS = 14 * 1024 * 1024
+
+    private const val WEB_PIN_FORMAT_ID = "VAULTIX_WEB_GCM_V1"
+    private const val WEB_PIN_KDF_ALGO = "PBKDF2-SHA256"
+    private const val WEB_PIN_ITERATIONS = 150_000
+    private const val WEB_PIN_AAD = "vaultix:web:v1:aes-256-gcm"
 
     private const val CLOUD_SECRETS_FORMAT_ID = "VAULTIX_CLOUD_SECRETS_V1"
     private const val CLOUD_SECRETS_AAD_PREFIX = "VaultixCloudSecretsV1"

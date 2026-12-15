@@ -439,19 +439,24 @@ fun SidebarDrawer(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 4b. Quick Open Web Version (HTML) in any browser
-            val webPortalUrl = WebVaultPortalHelper.getUrl(context)
+            // 4b. Web Version Settings Screen Entry
+            val isWebVersionSelected = selectedRoute == "settings_web_version"
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("drawer_web_portal_button"),
-                backgroundColor = colors.glassCard,
-                borderColor = colors.adaptiveCyan.copy(alpha = 0.35f).solidOver(colors.glassCard),
+                backgroundColor = if (isWebVersionSelected) {
+                    colors.adaptiveCyan.copy(alpha = 0.16f).solidOver(colors.glassCard)
+                } else {
+                    colors.glassCard
+                },
+                borderColor = if (isWebVersionSelected) {
+                    colors.adaptiveCyan.copy(alpha = 0.62f).solidOver(colors.glassCard)
+                } else {
+                    colors.adaptiveCyan.copy(alpha = 0.35f).solidOver(colors.glassCard)
+                },
                 shape = RoundedCornerShape(18.dp),
-                onClick = {
-                    onBeforeExternalFlow()
-                    WebVaultPortalHelper.openInAnyBrowser(context, webPortalUrl, isArabic)
-                }
+                onClick = { onNavigate("settings_web_version") }
             ) {
                 Row(
                     modifier = Modifier
@@ -476,20 +481,13 @@ fun SidebarDrawer(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
-                        color = colors.textPrimary,
+                        text = "Web Version",
+                        color = if (isWebVersionSelected) colors.adaptiveCyan else colors.textPrimary,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = if (isArabic) "فتح في المتصفح" else "Open in browser",
-                        tint = colors.adaptiveCyan,
-                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

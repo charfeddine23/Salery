@@ -5204,6 +5204,76 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    suspend fun checkWebSyncPinStatus(): Result<Boolean> {
+        val isAr = settings.value.language == "ar"
+        val user = firebaseAuth?.currentUser
+        val repo = cloudRepository
+        if (user == null || repo == null || _storageRealm.value != StorageRealm.CLOUD_MEMORY) {
+            return Result.failure(
+                IllegalStateException(
+                    if (isAr) "سجّل الدخول بحساب سحابي أولاً"
+                    else "Sign in with a Cloud account first"
+                )
+            )
+        }
+        return withContext(Dispatchers.IO) {
+            repo.getWebSyncPinActive()
+        }
+    }
+
+    suspend fun updateWebSyncPin(newPin: String?): Result<Boolean> {
+        val isAr = settings.value.language == "ar"
+        val user = firebaseAuth?.currentUser
+        val repo = cloudRepository
+        if (user == null || repo == null || _storageRealm.value != StorageRealm.CLOUD_MEMORY) {
+            return Result.failure(
+                IllegalStateException(
+                    if (isAr) "سجّل الدخول بحساب سحابي أولاً لتعيين الرقم السري للمزامنة"
+                    else "Sign in with a Cloud account first to set the sync password"
+                )
+            )
+        }
+        val cleanPin = newPin?.trim()
+        if (cleanPin != null) {
+            if (cleanPin.length < 4) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        if (isAr) "الرقم السري للمزامنة يجب أن يكون 4 أحرف أو أرقام على الأقل"
+                        else "Sync password must be at least 4 characters"
+                    )
+                )
+            }
+            if (cleanPin.length > 64) {
+                return Result.failure(
+                    IllegalArgumentException(
+                        if (isAr) "الرقم السري طويل جداً (الحد الأقصى 64)"
+                        else "Sync password is too long (max 64 characters)"
+                    )
+                )
+            }
+        }
+        val currentSettings = settings.value
+        val txList = withContext(Dispatchers.IO) { activeDao().getAllTransactionsList() }
+        val result = withContext(Dispatchers.IO) {
+            repo.updateWebSyncPinState(
+                user = user,
+                settings = currentSettings,
+                transactions = txList,
+                newPin = cleanPin
+            )
+        }
+        result.onSuccess { active ->
+            _toastEvent.emit(
+                if (active) {
+                    if (isAr) "تم تحديث الرقم السري للمزامنة ☁️" else "Sync password updated ☁️"
+                } else {
+                    if (isAr) "تم إزالة قفل الرقم السري للمزامنة" else "Sync password removed"
+                }
+            )
+        }
+        return result
+    }
+
     // Real Google Drive Permissions, Scheduled Auto-Backups & Direct Restore Controls
     fun setGoogleDriveAutoBackupEnabled(enabled: Boolean) {
         val appCtx = getApplication<Application>()

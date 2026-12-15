@@ -217,7 +217,7 @@ fun WebVaultPortalCard(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isArabic) "نسخة الويب (HTML)" else "Web Version (HTML)",
+                        text = "Web Version",
                         color = colors.textPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -407,7 +407,7 @@ private fun EditWebPortalUrlDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (isArabic) "رابط نسخة الويب (HTML)" else "Web Version URL",
+                                    text = if (isArabic) "رابط نسخة الويب" else "Web Version URL",
                                     color = opaqueColors.textPrimary,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold

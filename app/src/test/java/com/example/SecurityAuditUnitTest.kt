@@ -798,6 +798,22 @@ class SecurityAuditUnitTest {
             assertEquals("signed_out", vm.activeVaultSessionKey.value)
         }
     }
+
+    @Test
+    fun webSyncPinEnvelope_roundTripsAndRejectsWrongPinOrUid() {
+        val uid = "uid_web_sync_test_01"
+        val pin = "482910"
+        val envelope = com.example.security.VaultCryptoManager.encryptWebPinEnvelope(pin, uid)
+
+        assertEquals("VAULTIX_WEB_GCM_V1", envelope["format"])
+        assertEquals("PBKDF2-SHA256", envelope["kdf"])
+        assertEquals(150_000, envelope["iterations"])
+
+        assertEquals(
+            "{\"ok\":true}",
+            com.example.security.VaultCryptoManager.decryptWebPinEnvelope(pin, uid, envelope)
+        )
+        assertNull(com.example.security.VaultCryptoManager.decryptWebPinEnvelope("000000", uid, envelope))
+        assertNull(com.example.security.VaultCryptoManager.decryptWebPinEnvelope(pin, "other_uid", envelope))
+    }
 }
-
-
