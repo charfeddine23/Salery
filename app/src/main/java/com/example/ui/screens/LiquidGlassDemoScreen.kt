@@ -57,11 +57,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.LiquidGlassBackdropHost
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.edgeFadeVerticalContentPadding
@@ -194,9 +196,16 @@ fun LiquidGlassDemoScreen(
     var refractionCurve by remember { mutableFloatStateOf(initialRefractionCurve) }
     var chromaticDispersion by remember { mutableFloatStateOf(initialChromaticDispersion) }
     var accentGlowAlpha by remember { mutableFloatStateOf(initialAccentGlowAlpha) }
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     var isDraggingOptics by remember { mutableStateOf(false) }
     var hasDirtyDragToCommit by remember { mutableStateOf(false) }
-    var showControlsSheet by remember { mutableStateOf(true) }
+    var showControlsSheet by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getLiquidGlassControlsVisible(context, realmKey))
+    }
+    LaunchedEffect(realmKey, showControlsSheet) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setLiquidGlassControlsVisible(context, realmKey, showControlsSheet)
+    }
 
     LaunchedEffect(
         isDraggingOptics,

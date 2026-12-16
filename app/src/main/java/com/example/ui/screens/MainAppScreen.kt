@@ -99,6 +99,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,6 +143,7 @@ import com.example.data.HubVaultCodec
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.data.VaultAppPresets
+import com.example.data.VaultDisplayStateStore
 import com.example.data.VaultKeyEntry
 import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddTransactionDialog
@@ -194,6 +196,8 @@ import com.example.ui.i18n.LocalStealthMode
 import com.example.update.AppUpdateManager
 import com.example.update.AppUpdateUiState
 import com.example.update.hasVisibleTopIndicator
+
+val LocalVaultRealmKey = compositionLocalOf { "" }
 
 private enum class AppRootStage {
     LOCKED,
@@ -626,12 +630,77 @@ private fun AuthenticatedVaultContent(
         }
     }
 
-    // Active route (hubRoutes = 4-page bottom banner outside cards; cardInnerRoutes = inside Classic Blue card)
-    var currentRoute by rememberSaveable { mutableStateOf("cards") }
+    // Active route & sub-containers persisted per session realm (Guest vs Cloud UID)
+    val activeVaultRealmKey by viewModel.activeVaultSessionKey.collectAsState()
+    val normalizedRealmKey = remember(activeVaultRealmKey) {
+        VaultDisplayStateStore.normalizeRealmKey(activeVaultRealmKey).orEmpty()
+    }
+    var currentRoute by remember(normalizedRealmKey) {
+        mutableStateOf(
+            if (normalizedRealmKey.isNotEmpty()) {
+                VaultDisplayStateStore.getCurrentRoute(context, normalizedRealmKey)
+            } else {
+                "cards"
+            }
+        )
+    }
     var highlightedDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var routeBeforeSettings by rememberSaveable { mutableStateOf("cards") }
-    var activeVisaDetailsIsThirdCard by rememberSaveable { mutableStateOf(false) }
-    var editingGoldHoldingForRoute by remember { mutableStateOf<com.example.market.GoldAssetHolding?>(null) }
+    var routeBeforeSettings by remember(normalizedRealmKey) {
+        mutableStateOf(
+            if (normalizedRealmKey.isNotEmpty()) {
+                VaultDisplayStateStore.getRouteBeforeSettings(context, normalizedRealmKey)
+            } else {
+                "cards"
+            }
+        )
+    }
+    var activeVisaDetailsIsThirdCard by remember(normalizedRealmKey) {
+        mutableStateOf(
+            if (normalizedRealmKey.isNotEmpty()) {
+                VaultDisplayStateStore.getActiveVisaIsThirdCard(context, normalizedRealmKey)
+            } else {
+                false
+            }
+        )
+    }
+    var restoredGoldHoldingId by remember(normalizedRealmKey) {
+        mutableStateOf(
+            if (normalizedRealmKey.isNotEmpty()) {
+                VaultDisplayStateStore.getEditingGoldHoldingId(context, normalizedRealmKey)
+            } else {
+                null
+            }
+        )
+    }
+    var editingGoldHoldingForRoute by remember(normalizedRealmKey) {
+        mutableStateOf<com.example.market.GoldAssetHolding?>(null)
+    }
+
+    LaunchedEffect(normalizedRealmKey, currentRoute, restoredGoldHoldingId, goldHoldings) {
+        if (currentRoute == "gold_asset_editor" && editingGoldHoldingForRoute == null && !restoredGoldHoldingId.isNullOrBlank()) {
+            editingGoldHoldingForRoute = goldHoldings.firstOrNull { it.id == restoredGoldHoldingId }
+        }
+    }
+    LaunchedEffect(normalizedRealmKey, currentRoute) {
+        if (normalizedRealmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setCurrentRoute(context, normalizedRealmKey, currentRoute)
+        }
+    }
+    LaunchedEffect(normalizedRealmKey, routeBeforeSettings) {
+        if (normalizedRealmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setRouteBeforeSettings(context, normalizedRealmKey, routeBeforeSettings)
+        }
+    }
+    LaunchedEffect(normalizedRealmKey, activeVisaDetailsIsThirdCard) {
+        if (normalizedRealmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setActiveVisaIsThirdCard(context, normalizedRealmKey, activeVisaDetailsIsThirdCard)
+        }
+    }
+    LaunchedEffect(normalizedRealmKey, restoredGoldHoldingId) {
+        if (normalizedRealmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setEditingGoldHoldingId(context, normalizedRealmKey, restoredGoldHoldingId)
+        }
+    }
 
     LaunchedEffect(launchIntent) {
         val intent = launchIntent ?: return@LaunchedEffect
@@ -667,6 +736,7 @@ private fun AuthenticatedVaultContent(
         when (currentRoute) {
             "gold_asset_editor" -> {
                 editingGoldHoldingForRoute = null
+                restoredGoldHoldingId = null
                 currentRoute = "assets_vault"
             }
             "assets_vault" -> currentRoute = "insights"
@@ -755,7 +825,10 @@ private fun AuthenticatedVaultContent(
     var showScreenshotShieldDialog by remember { mutableStateOf(false) }
 
     // Respect the active language's layout direction for the entire interface and drawer
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirection,
+        LocalVaultRealmKey provides normalizedRealmKey
+    ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
@@ -967,7 +1040,7 @@ private fun AuthenticatedVaultContent(
                                                     selectedCcpIdForActions = null
                                                 },
                                                 frameless = true,
-                                                floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute,
+                                                floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute && !isInsideCard,
                                                 solidOpaqueBackground = isInOpaqueSettingsRoute,
                                                 forceLightForeground = isDemoRoute && LiquidGlassTheme.colors.isDark
                                             )
@@ -1827,15 +1900,18 @@ private fun AuthenticatedVaultContent(
                                     },
                                     onOpenAddGold = {
                                         editingGoldHoldingForRoute = null
+                                        restoredGoldHoldingId = null
                                         currentRoute = "gold_asset_editor"
                                     },
                                     onOpenEditGold = { holding ->
                                         editingGoldHoldingForRoute = holding
+                                        restoredGoldHoldingId = holding.id
                                         currentRoute = "gold_asset_editor"
                                     },
                                     onRemoveGoldHolding = { id ->
                                         if (editingGoldHoldingForRoute?.id == id) {
                                             editingGoldHoldingForRoute = null
+                                            restoredGoldHoldingId = null
                                         }
                                         viewModel.removeGoldHolding(id)
                                     }
@@ -1847,6 +1923,7 @@ private fun AuthenticatedVaultContent(
                                     isArabic = isArabic,
                                     onBackClick = {
                                         editingGoldHoldingForRoute = null
+                                        restoredGoldHoldingId = null
                                         currentRoute = "assets_vault"
                                     },
                                     onRequestSyncSquare = {
@@ -1891,7 +1968,8 @@ private fun AuthenticatedVaultContent(
                     topHeight = topFadeHeight,
                     bottomHeight = animatedBottomFadeHeight,
                     backdropState = dockBackdropState,
-                    blurRadius = subtleEdgeBlurRadius
+                    blurRadius = subtleEdgeBlurRadius,
+                    useLabOptics = isInsideCard
                 )
             }
             }

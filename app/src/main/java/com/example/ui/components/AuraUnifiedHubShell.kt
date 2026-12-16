@@ -388,6 +388,8 @@ internal fun AuraUnifiedHeroMetricDisplay(
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
+    val heroCollapseAlpha = (1f - collapseFraction * 2.25f).coerceIn(0f, 1f)
+    val heroTranslationPx = with(density) { -14.dp.toPx() } * collapseFraction
 
     val baseSp = when {
         primaryValue.length <= 7 -> 52f
@@ -401,6 +403,10 @@ internal fun AuraUnifiedHeroMetricDisplay(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = heroCollapseAlpha
+                translationY = heroTranslationPx
+            }
             .then(
                 if (onSwipeStep != null) {
                     Modifier.pointerInput(isRtl, onSwipeStep) {
@@ -437,6 +443,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
                 .then(
                     if (onTopLabelClick != null) {
                         Modifier.clickable(
+                            enabled = heroCollapseAlpha > 0.2f,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = true, color = Color.White),
                             onClick = onTopLabelClick
@@ -569,6 +576,7 @@ internal fun AuraUnifiedHeroMetricDisplay(
                             .then(
                                 if (onStatusPillClick != null) {
                                     Modifier.clickable(
+                                        enabled = heroCollapseAlpha > 0.2f,
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = ripple(bounded = true, color = Color.White),
                                         onClick = onStatusPillClick
@@ -695,6 +703,7 @@ internal fun AuraStackedHeroPagerDeck(
                             spotColor = accent.copy(alpha = 0.42f)
                         )
                         .clip(cardShape)
+                        .background(Color(0xFF0A0D1A))
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
@@ -745,6 +754,7 @@ internal fun AuraCompactPeekingStrip(
             .padding(horizontal = 24.dp)
             .height(42.dp)
             .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            .background(Color(0xFF0A0D1A))
             .background(
                 Brush.horizontalGradient(
                     colors = if (gradientColors.size >= 2) gradientColors else listOf(Color(0xFF4B21EA), Color(0xFF7B4DFF))

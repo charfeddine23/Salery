@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.ExpenseCategories
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.AddTransactionDialog
 import com.example.ui.components.AuraHeroSurfaceCard
 import com.example.ui.components.AuraPillTextField
@@ -96,8 +99,15 @@ fun ExpenseScreen(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
 
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     var searchQuery by remember { mutableStateOf("") }
-    var selectedCategoryFilter by remember { mutableStateOf<String?>(null) }
+    var selectedCategoryFilter by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getExpenseCategoryFilter(context, realmKey))
+    }
+    LaunchedEffect(realmKey, selectedCategoryFilter) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setExpenseCategoryFilter(context, realmKey, selectedCategoryFilter)
+    }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var openedSwipeTxId by remember { mutableStateOf<Long?>(null) }
 

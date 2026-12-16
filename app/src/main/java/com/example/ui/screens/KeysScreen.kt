@@ -78,6 +78,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -243,8 +244,14 @@ fun KeysScreen(
         if (analyzedItems.isEmpty()) 100 else analyzedItems.map { it.second.score }.average().toInt()
     }
 
+    val realmKey = LocalVaultRealmKey.current
     var searchQuery by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(KeysFilter.ALL) }
+    var activeFilter by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getKeysActiveFilter(context, realmKey), KeysFilter.ALL))
+    }
+    LaunchedEffect(realmKey, activeFilter) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setKeysActiveFilter(context, realmKey, activeFilter.name)
+    }
 
     val filteredItems by remember(analyzedItems, searchQuery, activeFilter) {
         derivedStateOf {

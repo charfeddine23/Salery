@@ -90,6 +90,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -103,10 +104,12 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.example.data.VaultDisplayStateStore
 import com.example.market.SQUARE_SYNC_INTERVAL_OPTIONS_MINUTES
 import com.example.market.SquareMarketCatalog
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.isolateLtr
+import com.example.ui.screens.LocalVaultRealmKey
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalScreenshotProtection
 import com.example.ui.theme.solidOver
@@ -644,8 +647,17 @@ fun SquareSyncIntervalSettingsDialog(
     var selectedSourceIds by remember(normalizedInitialIds) {
         mutableStateOf(normalizedInitialIds)
     }
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     var minOneSourceWarning by remember { mutableStateOf(false) }
-    var activeSection by remember { mutableIntStateOf(0) } // 0 = Sync Timer, 1 = Price Update Websites
+    var activeSection by remember(realmKey) {
+        mutableIntStateOf(VaultDisplayStateStore.getSquareSyncDialogSection(context, realmKey))
+    } // 0 = Sync Timer, 1 = Price Update Websites
+    LaunchedEffect(realmKey, activeSection) {
+        if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setSquareSyncDialogSection(context, realmKey, activeSection)
+        }
+    }
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
 

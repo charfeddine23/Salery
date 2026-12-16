@@ -134,7 +134,7 @@ object SessionMetaStore {
         metaPrefs(context).edit()
             .putString("session_realm", realm)
             .putString("cloud_uid", if (realm == REALM_CLOUD) cloudUid else "")
-            .apply()
+            .commit()
     }
 
     fun getLastCloudUid(context: Context): String =
@@ -144,14 +144,14 @@ object SessionMetaStore {
         metaPrefs(context).getBoolean("google_explicit_signed_out", false)
 
     fun setExplicitGoogleSignedOut(context: Context, value: Boolean) {
-        metaPrefs(context).edit().putBoolean("google_explicit_signed_out", value).apply()
+        metaPrefs(context).edit().putBoolean("google_explicit_signed_out", value).commit()
     }
 
     fun getLastCloudSyncMillis(context: Context): Long =
         metaPrefs(context).getLong("last_cloud_sync_millis", 0L)
 
     fun setLastCloudSyncMillis(context: Context, millis: Long) {
-        metaPrefs(context).edit().putLong("last_cloud_sync_millis", millis).apply()
+        metaPrefs(context).edit().putLong("last_cloud_sync_millis", millis).commit()
     }
 
     fun hasCloudBiometricGate(context: Context, uid: String): Boolean {
@@ -166,12 +166,12 @@ object SessionMetaStore {
 
     fun setCloudBiometricGate(context: Context, uid: String, enabled: Boolean) {
         if (uid.isBlank()) return
-        metaPrefs(context).edit().putBoolean("cloud_biometric_gate_$uid", enabled).apply()
+        metaPrefs(context).edit().putBoolean("cloud_biometric_gate_$uid", enabled).commit()
     }
 
     fun clearCloudBiometricGate(context: Context, uid: String) {
         if (uid.isBlank()) return
-        metaPrefs(context).edit().remove("cloud_biometric_gate_$uid").apply()
+        metaPrefs(context).edit().remove("cloud_biometric_gate_$uid").commit()
     }
 
     fun getQuickAccountActive(context: Context): Boolean =
@@ -202,7 +202,7 @@ object SessionMetaStore {
             .putString("saved_quick_account_email", email)
             .putBoolean("saved_quick_account_is_cloud", isCloudLinked)
             .putString("saved_quick_account_uid", uid)
-            .apply()
+            .commit()
     }
 
     fun clearQuickAccount(context: Context) {
@@ -212,7 +212,7 @@ object SessionMetaStore {
             .remove("saved_quick_account_email")
             .remove("saved_quick_account_is_cloud")
             .remove("saved_quick_account_uid")
-            .apply()
+            .commit()
     }
 
     fun readAuthUiLanguage(context: Context): String =
@@ -225,11 +225,11 @@ object SessionMetaStore {
         authUiPrefs(context).edit().apply {
             if (language != null) putString("auth_ui_language", language)
             if (themeMode != null) putString("auth_ui_theme_mode", themeMode)
-        }.apply()
+        }.commit()
     }
 
     fun resetAuthUiPreferences(context: Context) {
-        authUiPrefs(context).edit().clear().apply()
+        authUiPrefs(context).edit().clear().commit()
     }
 
     fun saveCloudAppearanceMirror(
@@ -242,6 +242,8 @@ object SessionMetaStore {
         if (cleanUid.isEmpty()) return
         val editor = cloudAppearancePrefs(context).edit()
             .putBoolean("${cleanUid}_has_mirror", true)
+            .putString("${cleanUid}_language", settings.language)
+            .putString("${cleanUid}_theme_mode", settings.themeMode)
             .putString("${cleanUid}_design_style", settings.designStyle)
             .putBoolean("${cleanUid}_amoled_black", settings.amoledBlackEnabled)
             .putString("${cleanUid}_glass_intensity", settings.glassIntensity)
@@ -252,8 +254,33 @@ object SessionMetaStore {
             .putBoolean("${cleanUid}_reduce_motion", settings.reduceMotionEnabled)
             .putBoolean("${cleanUid}_power_saving", settings.powerSavingModeEnabled)
             .putBoolean("${cleanUid}_haptic_feedback", settings.hapticFeedbackEnabled)
+            .putBoolean("${cleanUid}_stealth_mode", settings.stealthMode)
             .putBoolean("${cleanUid}_stealth_on_launch", settings.stealthOnLaunch)
             .putBoolean("${cleanUid}_breathing_glow", settings.breathingGlowEnabled)
+            .putBoolean("${cleanUid}_screenshot_protection", settings.screenshotProtectionEnabled)
+            .putInt("${cleanUid}_auto_lock_timeout", settings.autoLockTimeoutSeconds)
+            .putString("${cleanUid}_card_hub_order", settings.cardHubOrderJson)
+            .putString("${cleanUid}_classic_card_bank_style", settings.classicCardBankStyle)
+            .putString("${cleanUid}_classic_card_expiry", settings.classicCardExpiry)
+            .putString("${cleanUid}_visa_card_provider", settings.visaCardProvider)
+            .putString("${cleanUid}_visa_card_expiry", settings.visaCardExpiry)
+            .putBoolean("${cleanUid}_third_card_enabled", settings.thirdCardEnabled)
+            .putString("${cleanUid}_third_card_provider", settings.thirdCardProvider)
+            .putString("${cleanUid}_third_card_expiry", settings.thirdCardExpiry)
+            .putBoolean("${cleanUid}_include_assets_in_savings", settings.includeAssetsInSavingsTotal)
+            .putBoolean("${cleanUid}_sms_sync_enabled", settings.baridiMobSmsSyncEnabled)
+            .putBoolean("${cleanUid}_auto_add_taxes_enabled", settings.autoAddTaxesEnabled)
+            .putLong("${cleanUid}_auto_add_taxes_baseline", settings.autoAddTaxesBaselineMillis)
+            .putLong("${cleanUid}_sms_sync_baseline", settings.smsSyncBaselineTimestampMillis)
+            .putString("${cleanUid}_salary_amount", settings.salaryAmount.toString())
+            .putInt("${cleanUid}_salary_payday", settings.salaryPayday)
+            .putString("${cleanUid}_salary_employer", settings.salaryEmployer)
+            .putBoolean("${cleanUid}_salary_auto_credit", settings.salaryAutoCredit)
+            .putString("${cleanUid}_square_pinned_ids", settings.squarePinnedIdsJson)
+            .putInt("${cleanUid}_square_sync_interval", settings.squareSyncIntervalMinutes.coerceIn(0, 1440))
+            .putString("${cleanUid}_square_enabled_sources", settings.squareEnabledSourceIdsJson)
+            .putBoolean("${cleanUid}_permissions_onboarded", settings.hasCompletedPermissionsOnboarding)
+            .putLong("${cleanUid}_last_backup_ts", settings.lastBackupTimestamp)
             .putBoolean("${cleanUid}_lg_lab_enabled", settings.liquidGlassLabEnabled)
             .putFloat("${cleanUid}_lg_corner_radius", settings.liquidGlassCornerRadiusDp.coerceIn(8f, 36f))
             .putFloat("${cleanUid}_lg_blur_radius", settings.liquidGlassBlurRadiusDp.coerceIn(0f, 34f))
@@ -272,6 +299,14 @@ object SessionMetaStore {
         }
     }
 
+    fun readCloudMirroredLanguage(context: Context, uid: String): String? {
+        val cleanUid = uid.trim()
+        if (cleanUid.isEmpty()) return null
+        val prefs = cloudAppearancePrefs(context)
+        if (!prefs.getBoolean("${cleanUid}_has_mirror", false)) return null
+        return prefs.getString("${cleanUid}_language", null)?.takeIf { it == "ar" || it == "en" }
+    }
+
     fun applyCloudAppearanceMirror(
         context: Context,
         uid: String,
@@ -285,7 +320,15 @@ object SessionMetaStore {
             val v = runCatching { prefs.getFloat(key, default) }.getOrDefault(default)
             return if (v.isFinite()) v.coerceIn(min, max) else default
         }
+        val parsedSalaryAmount = prefs.getString("${cleanUid}_salary_amount", null)
+            ?.toDoubleOrNull()
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+            ?: base.salaryAmount
         return base.copy(
+            language = prefs.getString("${cleanUid}_language", base.language)
+                ?.takeIf { it == "ar" || it == "en" } ?: base.language,
+            themeMode = prefs.getString("${cleanUid}_theme_mode", base.themeMode)
+                ?.takeIf { it in setOf("DARK", "LIGHT", "SYSTEM") } ?: base.themeMode,
             designStyle = prefs.getString("${cleanUid}_design_style", base.designStyle)
                 ?.takeIf { it.isNotBlank() } ?: base.designStyle,
             amoledBlackEnabled = prefs.getBoolean("${cleanUid}_amoled_black", base.amoledBlackEnabled),
@@ -301,8 +344,43 @@ object SessionMetaStore {
             reduceMotionEnabled = prefs.getBoolean("${cleanUid}_reduce_motion", base.reduceMotionEnabled),
             powerSavingModeEnabled = prefs.getBoolean("${cleanUid}_power_saving", base.powerSavingModeEnabled),
             hapticFeedbackEnabled = prefs.getBoolean("${cleanUid}_haptic_feedback", base.hapticFeedbackEnabled),
+            stealthMode = prefs.getBoolean("${cleanUid}_stealth_mode", base.stealthMode),
             stealthOnLaunch = prefs.getBoolean("${cleanUid}_stealth_on_launch", base.stealthOnLaunch),
             breathingGlowEnabled = prefs.getBoolean("${cleanUid}_breathing_glow", base.breathingGlowEnabled),
+            screenshotProtectionEnabled = prefs.getBoolean("${cleanUid}_screenshot_protection", base.screenshotProtectionEnabled),
+            autoLockTimeoutSeconds = prefs.getInt("${cleanUid}_auto_lock_timeout", base.autoLockTimeoutSeconds),
+            cardHubOrderJson = prefs.getString("${cleanUid}_card_hub_order", base.cardHubOrderJson)
+                ?.takeIf { it.isNotBlank() } ?: base.cardHubOrderJson,
+            classicCardBankStyle = prefs.getString("${cleanUid}_classic_card_bank_style", base.classicCardBankStyle)
+                ?.takeIf { it.isNotBlank() } ?: base.classicCardBankStyle,
+            classicCardExpiry = prefs.getString("${cleanUid}_classic_card_expiry", base.classicCardExpiry)
+                ?.takeIf { it.isNotBlank() } ?: base.classicCardExpiry,
+            visaCardProvider = prefs.getString("${cleanUid}_visa_card_provider", base.visaCardProvider)
+                ?.takeIf { it.isNotBlank() } ?: base.visaCardProvider,
+            visaCardExpiry = prefs.getString("${cleanUid}_visa_card_expiry", base.visaCardExpiry)
+                ?.takeIf { it.isNotBlank() } ?: base.visaCardExpiry,
+            thirdCardEnabled = prefs.getBoolean("${cleanUid}_third_card_enabled", base.thirdCardEnabled),
+            thirdCardProvider = prefs.getString("${cleanUid}_third_card_provider", base.thirdCardProvider)
+                ?.takeIf { it.isNotBlank() } ?: base.thirdCardProvider,
+            thirdCardExpiry = prefs.getString("${cleanUid}_third_card_expiry", base.thirdCardExpiry)
+                ?.takeIf { it.isNotBlank() } ?: base.thirdCardExpiry,
+            includeAssetsInSavingsTotal = prefs.getBoolean("${cleanUid}_include_assets_in_savings", base.includeAssetsInSavingsTotal),
+            baridiMobSmsSyncEnabled = prefs.getBoolean("${cleanUid}_sms_sync_enabled", base.baridiMobSmsSyncEnabled),
+            autoAddTaxesEnabled = prefs.getBoolean("${cleanUid}_auto_add_taxes_enabled", base.autoAddTaxesEnabled),
+            autoAddTaxesBaselineMillis = prefs.getLong("${cleanUid}_auto_add_taxes_baseline", base.autoAddTaxesBaselineMillis),
+            smsSyncBaselineTimestampMillis = prefs.getLong("${cleanUid}_sms_sync_baseline", base.smsSyncBaselineTimestampMillis),
+            salaryAmount = parsedSalaryAmount,
+            salaryPayday = prefs.getInt("${cleanUid}_salary_payday", base.salaryPayday).coerceIn(1, 31),
+            salaryEmployer = prefs.getString("${cleanUid}_salary_employer", base.salaryEmployer)
+                ?: base.salaryEmployer,
+            salaryAutoCredit = prefs.getBoolean("${cleanUid}_salary_auto_credit", base.salaryAutoCredit),
+            squarePinnedIdsJson = prefs.getString("${cleanUid}_square_pinned_ids", base.squarePinnedIdsJson)
+                ?.takeIf { it.isNotBlank() } ?: base.squarePinnedIdsJson,
+            squareSyncIntervalMinutes = prefs.getInt("${cleanUid}_square_sync_interval", base.squareSyncIntervalMinutes).coerceIn(0, 1440),
+            squareEnabledSourceIdsJson = prefs.getString("${cleanUid}_square_enabled_sources", base.squareEnabledSourceIdsJson)
+                ?: base.squareEnabledSourceIdsJson,
+            hasCompletedPermissionsOnboarding = prefs.getBoolean("${cleanUid}_permissions_onboarded", base.hasCompletedPermissionsOnboarding),
+            lastBackupTimestamp = prefs.getLong("${cleanUid}_last_backup_ts", base.lastBackupTimestamp),
             liquidGlassLabEnabled = prefs.getBoolean("${cleanUid}_lg_lab_enabled", base.liquidGlassLabEnabled),
             liquidGlassCornerRadiusDp = safeFloat("${cleanUid}_lg_corner_radius", base.liquidGlassCornerRadiusDp, 8f, 36f),
             liquidGlassBlurRadiusDp = safeFloat("${cleanUid}_lg_blur_radius", base.liquidGlassBlurRadiusDp, 0f, 34f),
@@ -328,7 +406,7 @@ object SessionMetaStore {
                 editor.remove(k)
             }
         }
-        editor.apply()
+        editor.commit()
     }
 
     fun purgeLegacySharedStorageOnce(context: Context) {
@@ -342,12 +420,12 @@ object SessionMetaStore {
                     "google_explicit_signed_out",
                     legacyPrefs.getBoolean("google_explicit_signed_out", false)
                 )
-                .apply()
+                .commit()
         }
-        legacyPrefs.edit().clear().apply()
+        legacyPrefs.edit().clear().commit()
         AppDatabase.deleteLegacySharedDatabaseIfPresent(appCtx)
         runCatching { java.io.File(appCtx.filesDir, "profile_avatar.jpg").delete() }
-        meta.edit().putBoolean("legacy_shared_storage_purged_v1", true).apply()
+        meta.edit().putBoolean("legacy_shared_storage_purged_v1", true).commit()
     }
 
     fun resolveStartupRealm(context: Context): String {
@@ -418,7 +496,7 @@ class PreferencesManager(context: Context) {
     private var isSelfUpdating = false
 
     @Volatile
-    var onCloudMemoryUpdated: ((UserSettings, Boolean) -> Unit)? = null
+    var onCloudMemoryUpdated: ((UserSettings, UserSettings, Boolean) -> Unit)? = null
 
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         if (!isSelfUpdating && persistenceMode == PrefsPersistenceMode.GUEST_LOCAL) {
@@ -769,7 +847,7 @@ class PreferencesManager(context: Context) {
                     )
                 }
                 _settingsFlow.value = finalUpdated
-                onCloudMemoryUpdated?.invoke(finalUpdated, commitSync)
+                onCloudMemoryUpdated?.invoke(prev, finalUpdated, commitSync)
             }
             PrefsPersistenceMode.SIGNED_OUT -> {
                 val prev = _settingsFlow.value
@@ -950,12 +1028,18 @@ class PreferencesManager(context: Context) {
         fun readLanguageFast(context: Context): String {
             return runCatching {
                 val appCtx = context.applicationContext
-                if (SessionMetaStore.resolveStartupRealm(appCtx) == SessionMetaStore.REALM_GUEST) {
-                    appCtx.getSharedPreferences(GUEST_PREFS_NAME, Context.MODE_PRIVATE)
-                        .getString("app_language", null)
-                        ?: SessionMetaStore.readAuthUiLanguage(appCtx)
-                } else {
-                    SessionMetaStore.readAuthUiLanguage(appCtx)
+                when (SessionMetaStore.resolveStartupRealm(appCtx)) {
+                    SessionMetaStore.REALM_GUEST -> {
+                        appCtx.getSharedPreferences(GUEST_PREFS_NAME, Context.MODE_PRIVATE)
+                            .getString("app_language", null)
+                            ?: SessionMetaStore.readAuthUiLanguage(appCtx)
+                    }
+                    SessionMetaStore.REALM_CLOUD -> {
+                        val lastUid = SessionMetaStore.getLastCloudUid(appCtx)
+                        SessionMetaStore.readCloudMirroredLanguage(appCtx, lastUid)
+                            ?: SessionMetaStore.readAuthUiLanguage(appCtx)
+                    }
+                    else -> SessionMetaStore.readAuthUiLanguage(appCtx)
                 }
             }.getOrDefault("en")
         }

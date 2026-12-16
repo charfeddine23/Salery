@@ -72,6 +72,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.data.ArchivedAlgPosteSmsEntity
 import com.example.data.TransactionType
 import com.example.data.UserSettings
+import com.example.data.VaultDisplayStateStore
 import com.example.sms.AlgPosteSmsAnalyzer
 import com.example.sms.ArchivedSmsStudyReport
 import com.example.sms.SmsBalanceSnapshot
@@ -186,11 +187,33 @@ fun BaridiMobSmsSyncScreen(
         }
     }
 
-    var activeTab by remember { mutableStateOf(SmsWorkspaceTab.TAXES) }
-    var controlsExpanded by remember { mutableStateOf(false) }
+    val realmKey = LocalVaultRealmKey.current
+    var activeTab by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSmsActiveTab(context, realmKey), SmsWorkspaceTab.TAXES))
+    }
+    var controlsExpanded by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSmsControlsExpanded(context, realmKey))
+    }
     var manualSmsText by remember { mutableStateOf("") }
-    var showAllBalanceHistory by remember { mutableStateOf(false) }
-    var showAllPermanentArchive by remember { mutableStateOf(false) }
+    var showAllBalanceHistory by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSmsShowAllHistory(context, realmKey))
+    }
+    var showAllPermanentArchive by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSmsShowAllArchive(context, realmKey))
+    }
+
+    LaunchedEffect(realmKey, activeTab) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSmsActiveTab(context, realmKey, activeTab.name)
+    }
+    LaunchedEffect(realmKey, controlsExpanded) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSmsControlsExpanded(context, realmKey, controlsExpanded)
+    }
+    LaunchedEffect(realmKey, showAllBalanceHistory) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSmsShowAllHistory(context, realmKey, showAllBalanceHistory)
+    }
+    LaunchedEffect(realmKey, showAllPermanentArchive) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSmsShowAllArchive(context, realmKey, showAllPermanentArchive)
+    }
 
     val hasFreshBaseline = userSettings.smsSyncBaselineTimestampMillis > 0L
 

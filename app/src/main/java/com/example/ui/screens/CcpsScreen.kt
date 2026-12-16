@@ -75,6 +75,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.edgeFadeVerticalContentPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -234,8 +235,14 @@ fun CcpsScreen(
     val linkedCount = remember(accounts) { accounts.count { it.hasLinkedContact } }
     val withRipCount = remember(accounts) { accounts.count { it.ripFull.isNotBlank() } }
 
+    val realmKey = LocalVaultRealmKey.current
     var searchQuery by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(CcpFilter.ALL) }
+    var activeFilter by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getCcpsActiveFilter(context, realmKey), CcpFilter.ALL))
+    }
+    LaunchedEffect(realmKey, activeFilter) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setCcpsActiveFilter(context, realmKey, activeFilter.name)
+    }
 
     val filteredAccounts by remember(accounts, searchQuery, activeFilter) {
         derivedStateOf {

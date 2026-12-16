@@ -43,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassPill
 import com.example.ui.components.LocalEdgeFadeOuterPadding
@@ -93,7 +96,14 @@ fun ThemeEngineScreen(
     val typo = LocalAdaptiveTypography.current
     val layoutInfo = LocalAdaptiveLayoutInfo.current
 
-    var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
+    var selectedCategory by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getThemeCategory(context, realmKey), ThemeCategory.ALL))
+    }
+    LaunchedEffect(realmKey, selectedCategory) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setThemeCategory(context, realmKey, selectedCategory.name)
+    }
     var searchQuery by remember { mutableStateOf("") }
 
     val activeSpec = remember(currentDesignStyle) {

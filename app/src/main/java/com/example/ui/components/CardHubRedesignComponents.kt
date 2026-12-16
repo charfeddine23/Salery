@@ -424,6 +424,8 @@ internal fun AnimatedHeroBalanceDisplay(
     }
 
     val displayCurrency = currencyCode.ifBlank { "DZD" }
+    val heroCollapseAlpha = (1f - collapseFraction * 2.25f).coerceIn(0f, 1f)
+    val heroTranslationPx = with(LocalDensity.current) { -14.dp.toPx() } * collapseFraction
     val expandedAlpha = (1f - collapseFraction * 1.65f).coerceIn(0f, 1f)
     val baseBalanceSp = when {
         formattedInt.length <= 7 -> 52f
@@ -438,7 +440,8 @@ internal fun AnimatedHeroBalanceDisplay(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                alpha = 1f - 0.16f * revealSpotlight
+                alpha = heroCollapseAlpha * (1f - 0.16f * revealSpotlight)
+                translationY = heroTranslationPx
                 if (!reduceMotion) {
                     val s = 1f - 0.04f * revealSpotlight
                     scaleX = s
@@ -453,7 +456,7 @@ internal fun AnimatedHeroBalanceDisplay(
             modifier = Modifier
                 .heightIn(min = 24.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onToggleStealth)
+                .clickable(enabled = heroCollapseAlpha > 0.2f, onClick = onToggleStealth)
                 .padding(horizontal = 10.dp, vertical = 2.dp)
                 .testTag("cards_hub_balance_stealth")
         ) {
@@ -645,6 +648,7 @@ internal fun AnimatedHeroBalanceDisplay(
                             .then(
                                 if (onSecondaryStatusClick != null) {
                                     Modifier.clickable(
+                                        enabled = heroCollapseAlpha > 0.2f,
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = ripple(bounded = true, color = Color.White),
                                         onClick = onSecondaryStatusClick
@@ -1200,6 +1204,7 @@ internal fun CompactPeekingCardStrip(
             .padding(horizontal = 24.dp)
             .height(42.dp)
             .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            .background(Color(0xFF0A0D1A))
             .background(
                 Brush.horizontalGradient(
                     colors = if (gradientColors.size >= 2) gradientColors else listOf(Color(0xFF4B21EA), Color(0xFF7B4DFF))

@@ -33,6 +33,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,9 +52,11 @@ import androidx.compose.ui.unit.dp
 import com.example.data.SavingsMovementEntry
 import com.example.data.SavingsMovementType
 import com.example.data.UserSettings
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.formatDzd
 import com.example.ui.i18n.isolateLtr
+import com.example.ui.screens.LocalVaultRealmKey
 import com.example.ui.theme.LiquidGlassTheme
 import com.example.ui.theme.LocalAdaptiveDimens
 import com.example.ui.theme.LocalAdaptiveTypography
@@ -79,9 +83,16 @@ fun SavingsLedgerPulseSection(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
-    var activeView by remember { mutableStateOf(SavingsBottomView.LEDGER) }
+    var activeView by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSavingsBottomView(context, realmKey), SavingsBottomView.LEDGER))
+    }
+    LaunchedEffect(realmKey, activeView) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSavingsBottomView(context, realmKey, activeView.name)
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -206,10 +217,17 @@ fun SavingsActivityLedgerCard(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     val colors = LiquidGlassTheme.colors
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
-    var showAll by remember { mutableStateOf(false) }
+    var showAll by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSavingsLedgerShowAll(context, realmKey))
+    }
+    LaunchedEffect(realmKey, showAll) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSavingsLedgerShowAll(context, realmKey, showAll)
+    }
 
     val displayedEntries = remember(entries, showAll) {
         if (showAll) entries.take(20) else entries.take(4)

@@ -23,6 +23,7 @@ import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.data.UserSettings
 import com.example.data.VaultAppPresets
+import com.example.data.VaultDisplayStateStore
 import com.example.data.VaultKeyEntry
 import com.example.security.VaultCryptoManager
 import com.example.ui.i18n.APP_VERSION
@@ -644,7 +645,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     private val _expandedCcpIds = MutableStateFlow<Set<String>>(emptySet())
     val expandedCcpIds: StateFlow<Set<String>> = _expandedCcpIds.asStateFlow()
 
-    private val _hiddenCcpIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _hiddenCcpIds = MutableStateFlow(
+        if (initialStartupRealm != StorageRealm.SIGNED_OUT) {
+            VaultDisplayStateStore.getHiddenCcpIds(application, activeVaultSessionKey.value)
+        } else {
+            emptySet()
+        }
+    )
     val hiddenCcpIds: StateFlow<Set<String>> = _hiddenCcpIds.asStateFlow()
 
     // In-App GitHub Update state
@@ -954,6 +961,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     private var lastSyncedArchivedSmsHash: Int = 0
     @Volatile
     private var lastSyncedAvatarBase64: String = ""
+    private val pendingDirtyFieldsLock = Any()
+    private val pendingDirtySettingFields = HashSet<String>()
     private val lastGoogleCredentialPhotoUrlByUid = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private data class GuestMigrationPayload(
@@ -990,7 +999,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     init {
         val initialRealm = initialStartupRealm
 
-        prefsManager.onCloudMemoryUpdated = { updated, commitSync ->
+        prefsManager.onCloudMemoryUpdated = { prev, updated, commitSync ->
             if (!isApplyingCloudPull && _storageRealm.value == StorageRealm.CLOUD_MEMORY) {
                 val uid = _activeCloudUid.value.ifBlank {
                     runCatching { firebaseAuth?.currentUser?.uid }.getOrNull().orEmpty()
@@ -1003,13 +1012,24 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         smsSyncBaselineTimestampMillis = updated.smsSyncBaselineTimestampMillis,
                         language = updated.language
                     )
+                    val deltaFields = CloudPendingSyncCache.computeChangedSettingFields(prev, updated)
+                    val allAccumulatedDirty: Set<String> = if (deltaFields.isNotEmpty()) {
+                        synchronized(pendingDirtyFieldsLock) {
+                            pendingDirtySettingFields.addAll(deltaFields)
+                            pendingDirtySettingFields.toSet()
+                        }
+                    } else {
+                        synchronized(pendingDirtyFieldsLock) {
+                            pendingDirtySettingFields.toSet()
+                        }
+                    }
                     val fp = computeCloudSyncedSettingsFingerprint(updated)
                     val appFp = computeCloudSyncedAppearanceFingerprint(updated)
                     val appearanceDirty = lastSyncedAppearanceHash == 0L || appFp != lastSyncedAppearanceHash
                     if (appearanceDirty) {
                         hasLocalCloudAppearanceEdits = true
                     }
-                    if (lastSyncedSettingsHash == 0L || fp != lastSyncedSettingsHash) {
+                    if (lastSyncedSettingsHash == 0L || fp != lastSyncedSettingsHash || deltaFields.isNotEmpty()) {
                         hasLocalCloudSettingEdits = true
                         val nowMs = System.currentTimeMillis()
                         if (commitSync || nowMs - lastPendingCacheSaveAtMillis >= 250L) {
@@ -1019,7 +1039,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                                 uid = uid,
                                 settings = updated,
                                 markAppearanceDirty = appearanceDirty || hasLocalCloudAppearanceEdits,
-                                commitSync = commitSync
+                                commitSync = commitSync,
+                                dirtyFields = allAccumulatedDirty
                             )
                         }
                     }
@@ -1044,10 +1065,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 val user = auth?.currentUser
                 if (user != null) {
                     _activeCloudUid.value = user.uid
+                    _hiddenCcpIds.value = VaultDisplayStateStore.getHiddenCcpIds(appCtx, "cloud_${user.uid}")
                     updateGoogleAuthFromFirebaseUser(user)
-                    val (cachedPending, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
-                        CloudPendingSyncCache.loadPending(appCtx, user.uid) to
+                    val (cachedEnvelope, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
+                        CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, user.uid) to
                             CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, user.uid)
+                    }
+                    val cachedPending = cachedEnvelope?.settings
+                    if (cachedEnvelope != null && cachedEnvelope.dirtyFields.isNotEmpty()) {
+                        synchronized(pendingDirtyFieldsLock) {
+                            pendingDirtySettingFields.addAll(cachedEnvelope.dirtyFields)
+                        }
                     }
                     if (cachedPending != null) {
                         isApplyingCloudPull = true
@@ -1090,6 +1118,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     clearCloudSessionInMemoryStorage(appCtx)
                     SessionMetaStore.clearCloudBiometricGate(appCtx, initialStartupCloudUid)
                     SessionMetaStore.clearCloudAppearanceMirror(appCtx, initialStartupCloudUid)
+                    VaultDisplayStateStore.clearCloudRealm(appCtx, initialStartupCloudUid)
                     SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                     _activeCloudUid.value = ""
                     _storageRealm.value = StorageRealm.SIGNED_OUT
@@ -1852,7 +1881,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     // Salary Settings Actions
     fun updateSalarySettings(amount: Double, payday: Int, employer: String, autoCredit: Boolean) {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             current.copy(
                 salaryAmount = amount,
                 salaryPayday = payday.coerceIn(1, 31),
@@ -1892,7 +1921,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val cleanCvc = cvc.filter { it.isDigit() }.take(4)
         val cleanBankStyle = com.example.data.AlgerianBankCardCatalog.findById(bankStyle).id
 
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 classicCardBankStyle = cleanBankStyle,
                 classicCardHolderName = cleanName,
@@ -1937,7 +1966,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val cleanCvc = cvc.filter { it.isDigit() }.take(4)
         val cleanBalance = balance.takeIf { it.isFinite() && it >= 0.0 } ?: settings.value.visaCardBalance
 
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 visaCardProvider = cleanProvider,
                 visaCardHolderName = cleanName,
@@ -1989,7 +2018,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val cleanCvc = cvc.filter { it.isDigit() }.take(4)
         val cleanBalance = balance.takeIf { it.isFinite() && it >= 0.0 } ?: settings.value.thirdCardBalance
 
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 thirdCardEnabled = true,
                 thirdCardProvider = cleanProvider,
@@ -2016,7 +2045,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun removeThirdCard() {
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 thirdCardEnabled = false,
                 thirdCardNumber = "",
@@ -2035,7 +2064,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateCardHubOrder(order: List<com.example.data.CardHubSlot>) {
         val encoded = com.example.data.CardHubOrder.encode(order)
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(cardHubOrderJson = encoded)
         }
     }
@@ -2070,12 +2099,16 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 if (appDirty) hasLocalCloudAppearanceEdits = true
                 hasLocalCloudSettingEdits = true
                 lastPendingCacheSaveAtMillis = System.currentTimeMillis()
+                val snapshotDirty = synchronized(pendingDirtyFieldsLock) {
+                    pendingDirtySettingFields.toSet()
+                }
                 CloudPendingSyncCache.savePending(
                     context = getApplication(),
                     uid = uid,
                     settings = currentCfg,
                     markAppearanceDirty = appDirty,
-                    commitSync = true
+                    commitSync = true,
+                    dirtyFields = snapshotDirty
                 )
             }
         }
@@ -2149,11 +2182,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleCcpHidden(accountId: String) {
-        _hiddenCcpIds.value = if (accountId in _hiddenCcpIds.value) {
+        val next = if (accountId in _hiddenCcpIds.value) {
             _hiddenCcpIds.value - accountId
         } else {
             _hiddenCcpIds.value + accountId
         }
+        _hiddenCcpIds.value = next
+        VaultDisplayStateStore.setHiddenCcpIds(getApplication(), activeVaultSessionKey.value, next)
     }
 
     fun collapseAllVaultContainersForSecurity() {
@@ -2163,7 +2198,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setBiometricEnabled(enabled: Boolean) {
-        prefsManager.updateSettings { it.copy(biometricEnabled = enabled) }
+        prefsManager.updateSettings(commitSync = true) { it.copy(biometricEnabled = enabled) }
         val uid = _activeCloudUid.value
         if (_storageRealm.value == StorageRealm.CLOUD_MEMORY && uid.isNotBlank()) {
             SessionMetaStore.setCloudBiometricGate(getApplication(), uid, enabled)
@@ -2175,7 +2210,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             -1, 0, 30, 60, 300 -> seconds
             else -> 30
         }
-        prefsManager.updateSettings { it.copy(autoLockTimeoutSeconds = normalized) }
+        prefsManager.updateSettings(commitSync = true) { it.copy(autoLockTimeoutSeconds = normalized) }
     }
 
     fun unlockAppByBiometrics() {
@@ -2183,7 +2218,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         backgroundedAtMillis = 0L
         val cfg = settings.value
         if (cfg.stealthOnLaunch && !cfg.stealthMode) {
-            prefsManager.updateSettings { it.copy(stealthMode = true) }
+            prefsManager.updateSettings(commitSync = true) { it.copy(stealthMode = true) }
         }
         _isAppLocked.value = false
     }
@@ -2191,7 +2226,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun disableBiometricsAndUnlock() {
         userInteractedWithLockThisLaunch = true
         backgroundedAtMillis = 0L
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 biometricEnabled = false,
                 stealthMode = if (it.stealthOnLaunch) true else it.stealthMode
@@ -2364,7 +2399,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             VaultAppPresets.detectFromLabel(cleanLabel)?.id ?: "custom"
         }
         val now = System.currentTimeMillis()
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseVaultKeys(current.vaultKeysJson) + VaultKeyEntry(
                 label = cleanLabel,
                 username = username.trim(),
@@ -2397,7 +2432,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             VaultAppPresets.detectFromLabel(cleanLabel)?.id ?: "custom"
         }
         val now = System.currentTimeMillis()
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseVaultKeys(current.vaultKeysJson).map { item ->
                 if (item.id == keyId) {
                     item.copy(
@@ -2424,7 +2459,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun togglePinVaultKey(keyId: String) {
         val now = System.currentTimeMillis()
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseVaultKeys(current.vaultKeysJson).map { item ->
                 if (item.id == keyId) {
                     val nextPinned = !item.isPinned
@@ -2443,7 +2478,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun deleteVaultKey(keyId: String) {
         _expandedKeyIds.value = _expandedKeyIds.value - keyId
         _revealedKeyIds.value = _revealedKeyIds.value - keyId
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseVaultKeys(current.vaultKeysJson).filterNot { it.id == keyId }
             current.copy(vaultKeysJson = HubVaultCodec.encodeVaultKeys(updated))
         }
@@ -2483,7 +2518,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         val resolvedPreset = appPresetId.trim().ifBlank { "algerie_poste" }
         val now = System.currentTimeMillis()
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val currentList = HubVaultCodec.parseCcpAccounts(current.ccpAccountsJson)
             if (currentList.size >= HubVaultCodec.MAX_CCP_PROFILES) return@updateSettings current
             val updated = currentList + CcpAccountEntry(
@@ -2529,7 +2564,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val resolvedPreset = appPresetId.trim().ifBlank { "algerie_poste" }
         val now = System.currentTimeMillis()
 
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseCcpAccounts(current.ccpAccountsJson).map { item ->
                 if (item.id == accountId) {
                     item.copy(
@@ -2561,7 +2596,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun togglePinCcpAccount(accountId: String) {
         val now = System.currentTimeMillis()
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseCcpAccounts(current.ccpAccountsJson).map { item ->
                 if (item.id == accountId) {
                     val nextPinned = !item.isPinned
@@ -2579,8 +2614,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun deleteCcpAccount(accountId: String) {
         _expandedCcpIds.value = _expandedCcpIds.value - accountId
-        _hiddenCcpIds.value = _hiddenCcpIds.value - accountId
-        prefsManager.updateSettings { current ->
+        val nextHidden = _hiddenCcpIds.value - accountId
+        _hiddenCcpIds.value = nextHidden
+        VaultDisplayStateStore.setHiddenCcpIds(getApplication(), activeVaultSessionKey.value, nextHidden)
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = HubVaultCodec.parseCcpAccounts(current.ccpAccountsJson).filterNot { it.id == accountId }
             current.copy(ccpAccountsJson = HubVaultCodec.encodeCcpAccounts(updated))
         }
@@ -2591,7 +2628,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val current = settings.value.stealthMode
         val next = !current
         val isAr = settings.value.language == "ar"
-        prefsManager.updateSettings { it.copy(stealthMode = next) }
+        prefsManager.updateSettings(commitSync = true) { it.copy(stealthMode = next) }
         viewModelScope.launch {
             if (next) {
                 _toastEvent.emit(
@@ -2627,7 +2664,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             title = if (isAr) "إيداع إلى الادخار" else "Deposit to Savings",
             note = note
         )
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = current.savingsWalletBalance + amount
             current.copy(
                 savingsWalletBalance = updated,
@@ -2654,7 +2691,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             title = if (isAr) "سحب إلى الرصيد المتاح" else "Withdraw to Available",
             note = note
         )
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = (current.savingsWalletBalance - actualWithdraw).coerceAtLeast(0.0)
             current.copy(
                 savingsWalletBalance = updated,
@@ -2693,7 +2730,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         )
 
         // 1. Deduct directly from savings balance & record in history
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = (current.savingsWalletBalance - amount).coerceAtLeast(0.0)
             current.copy(
                 savingsWalletBalance = updated,
@@ -2730,11 +2767,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setSavingsGoal(goalAmount: Double) {
         val safe = goalAmount.coerceAtLeast(0.0)
-        prefsManager.updateSettings { it.copy(savingsGoalAmount = safe) }
+        prefsManager.updateSettings(commitSync = true) { it.copy(savingsGoalAmount = safe) }
     }
 
     fun clearSavingsHistory() {
-        prefsManager.updateSettings { it.copy(savingsHistoryJson = "[]") }
+        prefsManager.updateSettings(commitSync = true) { it.copy(savingsHistoryJson = "[]") }
     }
 
     // Keep vault aliases for dashboard compatibility
@@ -2823,7 +2860,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             payload.toJsonString(includeSensitiveCardFields = false)
         }
 
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(lastBackupTimestamp = System.currentTimeMillis())
         }
         return output
@@ -2858,7 +2895,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 salaryAmount = payload.salaryAmount,
                 salaryPayday = payload.salaryPayday,
@@ -3163,7 +3200,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     // First-Launch Luxury Permissions Onboarding
     fun completePermissionsOnboarding(enableSmsSyncIfGranted: Boolean = true) {
         val smsGranted = AlgPosteSmsInboxScanner.hasSmsPermissions(getApplication())
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 hasCompletedPermissionsOnboarding = true,
                 baridiMobSmsSyncEnabled = if (enableSmsSyncIfGranted && smsGranted) true else it.baridiMobSmsSyncEnabled
@@ -3204,6 +3241,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
         hasLocalCloudSettingEdits = false
         hasLocalCloudAppearanceEdits = false
+        synchronized(pendingDirtyFieldsLock) {
+            pendingDirtySettingFields.clear()
+        }
         initialCloudHandshakeDoneForUid = null
         needsInitialCloudPullBeforePushForUid = null
         lastSyncedSettingsHash = 0L
@@ -3271,6 +3311,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             SessionMetaStore.resetAuthUiPreferences(appCtx)
             _activeCloudUid.value = user.uid
             _storageRealm.value = StorageRealm.CLOUD_MEMORY
+            _hiddenCcpIds.value = VaultDisplayStateStore.getHiddenCcpIds(appCtx, "cloud_${user.uid}")
             prefsManager.switchToCloudMemoryMode(cleanCloudSettings)
             _cloudSyncState.value = CloudSyncUiState.Idle
             _lastCloudSyncMillis.value = 0L
@@ -3300,6 +3341,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_GUEST)
         _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.GUEST
+        _hiddenCcpIds.value = VaultDisplayStateStore.getHiddenCcpIds(appCtx, "guest_local")
         prefsManager.switchToGuestMode(activateAccount = null)
 
         val wasAlreadyActive = settings.value.hasLocalAccount
@@ -3318,7 +3360,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 uid = ""
             )
         }
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             val isDefaultClassic = it.classicCardHolderName.isBlank() ||
                 it.classicCardHolderName.equals("CARDHOLDER", ignoreCase = true) ||
                 it.classicCardHolderName.equals("CHARFEDDINE KA", ignoreCase = true)
@@ -3373,11 +3415,20 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             return@withLock
                         }
 
-                        val pendingCached = CloudPendingSyncCache.loadPending(appCtx, activeUser.uid)
+                        val pendingEnvelope = CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, activeUser.uid)
+                        val pendingCached = pendingEnvelope?.settings
+                        val dirtyFields = synchronized(pendingDirtyFieldsLock) {
+                            pendingDirtySettingFields + pendingEnvelope?.dirtyFields.orEmpty()
+                        }
                         val preferApp = hasLocalCloudAppearanceEdits ||
                             CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, activeUser.uid)
                         val dirtySettingsBeforePull = pendingCached?.let {
-                            CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it, preferLocalAppearance = preferApp)
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                cloud = settings.value,
+                                localPending = it,
+                                preferLocalAppearance = preferApp,
+                                dirtyFields = dirtyFields
+                            )
                         } ?: settings.value
                         val dirtyFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
                         val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
@@ -3411,13 +3462,19 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                                     pulled = pulled,
                                     preserveLocalOfflineEdits = hadOfflineEdits,
                                     pendingLocalSnapshot = dirtySettingsBeforePull,
-                                    preferLocalAppearance = preferApp
+                                    preferLocalAppearance = preferApp,
+                                    pendingDirtyFields = dirtyFields
                                 )
                             } else if (pendingCached != null) {
                                 isApplyingCloudPull = true
                                 try {
                                     prefsManager.updateSettings { current ->
-                                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferApp)
+                                        CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                            cloud = current,
+                                            localPending = pendingCached,
+                                            preferLocalAppearance = preferApp,
+                                            dirtyFields = dirtyFields
+                                        )
                                     }
                                 } finally {
                                     isApplyingCloudPull = false
@@ -3429,7 +3486,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             isApplyingCloudPull = true
                             try {
                                 prefsManager.updateSettings { current ->
-                                    CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferApp)
+                                    CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                        cloud = current,
+                                        localPending = pendingCached,
+                                        preferLocalAppearance = preferApp,
+                                        dirtyFields = dirtyFields
+                                    )
                                 }
                             } finally {
                                 isApplyingCloudPull = false
@@ -3467,6 +3529,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         if (pushOutcome != null && pushOutcome.isSuccess) {
                             hasLocalCloudSettingEdits = false
                             hasLocalCloudAppearanceEdits = false
+                            synchronized(pendingDirtyFieldsLock) {
+                                pendingDirtySettingFields.clear()
+                            }
                             CloudPendingSyncCache.clear(appCtx, liveUser.uid)
                             lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(freshSettings)
                             lastSyncedAppearanceHash = computeCloudSyncedAppearanceFingerprint(freshSettings)
@@ -3508,6 +3573,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             _lastCloudSyncMillis.value = 0L
                             SessionMetaStore.clearCloudBiometricGate(appCtx, liveUser.uid)
                             SessionMetaStore.clearCloudAppearanceMirror(appCtx, liveUser.uid)
+                            VaultDisplayStateStore.clearCloudRealm(appCtx, liveUser.uid)
                             DebtReminderScheduler.clearCloudReminderSnapshot(appCtx, liveUser.uid)
                             CloudPendingSyncCache.clearCloudSmsStorage(appCtx, liveUser.uid)
                             SessionMetaStore.setLastCloudSyncMillis(appCtx, 0L)
@@ -3614,7 +3680,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
 
-            prefsManager.updateSettings { current ->
+            prefsManager.updateSettings(commitSync = true) { current ->
                 current.copy(
                     firstName = cleanFirst,
                     lastName = cleanLast,
@@ -3828,7 +3894,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             if (activeUser.uid != uid || !settings.value.hasLocalAccount) return@withLock Result.success(Unit)
             if (isApplyingCloudPull && !forceSettingsAndSecrets) return@withLock Result.success(Unit)
 
-            val pendingCached = CloudPendingSyncCache.loadPending(appCtx, uid)
+            val pendingEnvelope = CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, uid)
+            val pendingCached = pendingEnvelope?.settings
+            val dirtyFields = synchronized(pendingDirtyFieldsLock) {
+                pendingDirtySettingFields + pendingEnvelope?.dirtyFields.orEmpty()
+            }
             val preferApp = hasLocalCloudAppearanceEdits ||
                 CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, uid)
             var forceOnce = forceSettingsAndSecrets || pendingCached != null
@@ -3837,7 +3907,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             // so we never overwrite existing Cloud vault data, while preserving any edits made offline this session.
             if (needsInitialCloudPullBeforePushForUid == uid || initialCloudHandshakeDoneForUid != uid) {
                 val dirtySettingsBeforePull = pendingCached?.let {
-                    CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it, preferLocalAppearance = preferApp)
+                    CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                        cloud = settings.value,
+                        localPending = it,
+                        preferLocalAppearance = preferApp,
+                        dirtyFields = dirtyFields
+                    )
                 } ?: settings.value
                 val dirtySettingsFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
                 val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
@@ -3855,7 +3930,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                         pulled = pulled,
                         preserveLocalOfflineEdits = hadOfflineEdits,
                         pendingLocalSnapshot = dirtySettingsBeforePull,
-                        preferLocalAppearance = preferApp
+                        preferLocalAppearance = preferApp,
+                        pendingDirtyFields = dirtyFields
                     )
                     if (hadOfflineEdits) {
                         forceOnce = true
@@ -3864,7 +3940,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     isApplyingCloudPull = true
                     try {
                         prefsManager.updateSettings { current ->
-                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferApp)
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                cloud = current,
+                                localPending = pendingCached,
+                                preferLocalAppearance = preferApp,
+                                dirtyFields = dirtyFields
+                            )
                         }
                     } finally {
                         isApplyingCloudPull = false
@@ -3877,7 +3958,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 isApplyingCloudPull = true
                 try {
                     prefsManager.updateSettings { current ->
-                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferApp)
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                            cloud = current,
+                            localPending = pendingCached,
+                            preferLocalAppearance = preferApp,
+                            dirtyFields = dirtyFields
+                        )
                     }
                 } finally {
                     isApplyingCloudPull = false
@@ -3962,6 +4048,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             if (allSyncedCleanly) {
                 hasLocalCloudSettingEdits = false
                 hasLocalCloudAppearanceEdits = false
+                synchronized(pendingDirtyFieldsLock) {
+                    pendingDirtySettingFields.clear()
+                }
                 CloudPendingSyncCache.clear(appCtx, uid)
             }
             Result.success(Unit)
@@ -4392,16 +4481,21 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val activeUser = runCatching { firebaseAuth?.currentUser }.getOrNull()
         val currentSettings = settings.value
         val repo = cloudRepository
-        val pendingCachedOnDisk = if (activeUser != null) {
-            CloudPendingSyncCache.loadPending(appCtx, activeUser.uid)
+        val pendingEnvelopeOnDisk = if (activeUser != null) {
+            CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, activeUser.uid)
         } else null
+        val pendingCachedOnDisk = pendingEnvelopeOnDisk?.settings
+        val dirtyFieldsSnapshot = synchronized(pendingDirtyFieldsLock) {
+            pendingDirtySettingFields + pendingEnvelopeOnDisk?.dirtyFields.orEmpty()
+        }
         val hadPendingAppearanceSnapshot = hasLocalCloudAppearanceEdits || (activeUser != null &&
             CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, activeUser.uid))
         val effectiveSettings = pendingCachedOnDisk?.let {
             CloudPendingSyncCache.mergeCloudAndLocalSettings(
-                currentSettings,
-                it,
-                preferLocalAppearance = hadPendingAppearanceSnapshot
+                cloud = currentSettings,
+                localPending = it,
+                preferLocalAppearance = hadPendingAppearanceSnapshot,
+                dirtyFields = dirtyFieldsSnapshot
             )
         } ?: currentSettings
         val hadLocalEditsSnapshot = hasLocalCloudSettingEdits || pendingCachedOnDisk != null
@@ -4431,9 +4525,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         _lastCloudSyncMillis.value = 0L
         hasLocalCloudSettingEdits = false
         hasLocalCloudAppearanceEdits = false
+        synchronized(pendingDirtyFieldsLock) {
+            pendingDirtySettingFields.clear()
+        }
         if (activeUser != null) {
             SessionMetaStore.clearCloudBiometricGate(appCtx, activeUser.uid)
             SessionMetaStore.clearCloudAppearanceMirror(appCtx, activeUser.uid)
+            VaultDisplayStateStore.clearCloudRealm(appCtx, activeUser.uid)
             DebtReminderScheduler.clearCloudReminderSnapshot(appCtx, activeUser.uid)
             CloudPendingSyncCache.clearCloudSmsStorage(appCtx, activeUser.uid)
         }
@@ -4487,7 +4585,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 val needsPush = hadLocalEditsSnapshot || sChanged || aChanged || tChanged || dChanged || sSmsChanged
 
                 if (needsPush && activeUser.uid.isNotBlank()) {
-                    CloudPendingSyncCache.savePending(appCtx, activeUser.uid, effectiveSettings)
+                    CloudPendingSyncCache.savePending(
+                        context = appCtx,
+                        uid = activeUser.uid,
+                        settings = effectiveSettings,
+                        commitSync = true,
+                        dirtyFields = dirtyFieldsSnapshot
+                    )
                 }
 
                 // Clear active Room/avatar files from RAM realm after snapshotting them cleanly above
@@ -4528,7 +4632,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                                     finalSettingsForPush = CloudPendingSyncCache.mergeCloudAndLocalSettings(
                                         cloud = cloudBase,
                                         localPending = effectiveSettings,
-                                        preferLocalAppearance = hadPendingAppearanceSnapshot
+                                        preferLocalAppearance = hadPendingAppearanceSnapshot,
+                                        dirtyFields = dirtyFieldsSnapshot
                                     )
                                     if (finalAvatar.isBlank()) {
                                         finalAvatar = pulled.secrets?.avatarBase64.orEmpty()
@@ -4654,13 +4759,24 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val isAr = settings.value.language == "ar"
         _cloudSyncState.value = CloudSyncUiState.Syncing
 
-        val (pendingCached, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
-            CloudPendingSyncCache.loadPending(appCtx, user.uid) to
+        val (pendingEnvelope, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
+            CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, user.uid) to
                 CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, user.uid)
+        }
+        val pendingCached = pendingEnvelope?.settings
+        val diskDirtyFields = pendingEnvelope?.dirtyFields.orEmpty()
+        val combinedDirtyAtStart = synchronized(pendingDirtyFieldsLock) {
+            pendingDirtySettingFields.addAll(diskDirtyFields)
+            pendingDirtySettingFields.toSet()
         }
         val preferLocalApp = hasLocalCloudAppearanceEdits || pendingAppearanceDirty
         val prePullSnapshot = pendingCached?.let {
-            CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it, preferLocalAppearance = preferLocalApp)
+            CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                cloud = settings.value,
+                localPending = it,
+                preferLocalAppearance = preferLocalApp,
+                dirtyFields = combinedDirtyAtStart
+            )
         } ?: settings.value
         val prePullSettingsHash = computeCloudSyncedSettingsFingerprint(prePullSnapshot)
 
@@ -4675,12 +4791,18 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             val userEditedAppearanceDuringPull = computeCloudSyncedAppearanceFingerprint(currentSettings) !=
                 computeCloudSyncedAppearanceFingerprint(prePullSnapshot)
             val effectivePreferApp = preferLocalApp || userEditedAppearanceDuringPull
+            val dirtyDuringPull = CloudPendingSyncCache.computeChangedSettingFields(prePullSnapshot, currentSettings)
+            val mergedDirtyFields = synchronized(pendingDirtyFieldsLock) {
+                pendingDirtySettingFields.addAll(dirtyDuringPull)
+                pendingDirtySettingFields.toSet()
+            }
             val localToPreserve = if (userEditedDuringPull) {
                 pendingCached?.let {
                     CloudPendingSyncCache.mergeCloudAndLocalSettings(
-                        it,
-                        currentSettings,
-                        preferLocalAppearance = userEditedAppearanceDuringPull
+                        cloud = it,
+                        localPending = currentSettings,
+                        preferLocalAppearance = userEditedAppearanceDuringPull,
+                        dirtyFields = mergedDirtyFields
                     )
                 } ?: currentSettings
             } else {
@@ -4694,7 +4816,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     pulled = pulled,
                     preserveLocalOfflineEdits = hadOfflineEdits,
                     pendingLocalSnapshot = localToPreserve,
-                    preferLocalAppearance = effectivePreferApp
+                    preferLocalAppearance = effectivePreferApp,
+                    pendingDirtyFields = mergedDirtyFields
                 )
             } else {
                 if (localToPreserve != null) {
@@ -4702,9 +4825,10 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     try {
                         prefsManager.updateSettings { current ->
                             CloudPendingSyncCache.mergeCloudAndLocalSettings(
-                                current,
-                                localToPreserve,
-                                preferLocalAppearance = effectivePreferApp
+                                cloud = current,
+                                localPending = localToPreserve,
+                                preferLocalAppearance = effectivePreferApp,
+                                dirtyFields = mergedDirtyFields
                             )
                         }
                     } finally {
@@ -4732,6 +4856,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 hasLocalCloudSettingEdits = false
                 hasLocalCloudAppearanceEdits = false
+                synchronized(pendingDirtyFieldsLock) {
+                    pendingDirtySettingFields.clear()
+                }
                 withContext(Dispatchers.IO) {
                     CloudPendingSyncCache.clear(appCtx, user.uid)
                 }
@@ -4761,8 +4888,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val isAr = settings.value.language == "ar"
         _cloudSyncState.value = CloudSyncUiState.Syncing
 
-        val pendingCached = withContext(Dispatchers.IO) {
-            CloudPendingSyncCache.loadPending(appCtx, user.uid)
+        val pendingEnvelope = withContext(Dispatchers.IO) {
+            CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, user.uid)
+        }
+        val pendingCached = pendingEnvelope?.settings
+        val cachedDirtyFields = synchronized(pendingDirtyFieldsLock) {
+            pendingDirtySettingFields + pendingEnvelope?.dirtyFields.orEmpty()
         }
 
         fun applyDefaultProfileFields() {
@@ -4808,7 +4939,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         val combinedLocalForMerge: UserSettings? = when {
             guestMigration != null && pendingCached != null ->
-                CloudPendingSyncCache.mergeCloudAndLocalSettings(guestMigration.settings, pendingCached)
+                CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                    cloud = guestMigration.settings,
+                    localPending = pendingCached,
+                    dirtyFields = cachedDirtyFields
+                )
             guestMigration != null -> guestMigration.settings
             else -> pendingCached
         }
@@ -4823,14 +4958,24 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     isApplyingCloudPull = true
                     try {
                         prefsManager.updateSettings { current ->
-                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, combinedLocalForMerge)
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                cloud = current,
+                                localPending = combinedLocalForMerge,
+                                dirtyFields = cachedDirtyFields
+                            )
                         }
                     } finally {
                         isApplyingCloudPull = false
                     }
                     hasLocalCloudSettingEdits = true
                     withContext(Dispatchers.IO) {
-                        CloudPendingSyncCache.savePending(appCtx, user.uid, settings.value)
+                        CloudPendingSyncCache.savePending(
+                            context = appCtx,
+                            uid = user.uid,
+                            settings = settings.value,
+                            commitSync = true,
+                            dirtyFields = cachedDirtyFields
+                        )
                     }
                 }
                 insertExtraGuestRecords(guestMigration)
@@ -4854,7 +4999,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     preserveLocalOfflineEdits = combinedLocalForMerge != null,
                     pendingLocalSnapshot = combinedLocalForMerge,
                     preferLocalAppearance = guestMigration != null ||
-                        CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, user.uid)
+                        CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, user.uid),
+                    pendingDirtyFields = cachedDirtyFields
                 )
                 if (pulled.settings == null) {
                     applyDefaultProfileFields()
@@ -4874,7 +5020,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 if (hasExtraLocalDataToPush) {
                     val latestSettings = settings.value
                     withContext(Dispatchers.IO) {
-                        CloudPendingSyncCache.savePending(appCtx, user.uid, latestSettings)
+                        CloudPendingSyncCache.savePending(
+                            context = appCtx,
+                            uid = user.uid,
+                            settings = latestSettings,
+                            commitSync = true,
+                            dirtyFields = cachedDirtyFields
+                        )
                     }
                     val (txList, debtList, smsList) = withContext(Dispatchers.IO) {
                         Triple(
@@ -4902,6 +5054,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     pushMergedRes.onSuccess { summary ->
                         hasLocalCloudSettingEdits = false
                         hasLocalCloudAppearanceEdits = false
+                        synchronized(pendingDirtyFieldsLock) {
+                            pendingDirtySettingFields.clear()
+                        }
                         withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                         lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
                         lastSyncedAppearanceHash = computeCloudSyncedAppearanceFingerprint(latestSettings)
@@ -4916,6 +5071,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 } else {
                     hasLocalCloudSettingEdits = false
                     hasLocalCloudAppearanceEdits = false
+                    synchronized(pendingDirtyFieldsLock) {
+                        pendingDirtySettingFields.clear()
+                    }
                     withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                 }
 
@@ -4955,7 +5113,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 isApplyingCloudPull = true
                 try {
                     prefsManager.updateSettings { current ->
-                        CloudPendingSyncCache.mergeCloudAndLocalSettings(current, combinedLocalForMerge)
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                            cloud = current,
+                            localPending = combinedLocalForMerge,
+                            dirtyFields = cachedDirtyFields
+                        )
                     }
                 } finally {
                     isApplyingCloudPull = false
@@ -4972,7 +5134,13 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
             withContext(Dispatchers.IO) {
-                CloudPendingSyncCache.savePending(appCtx, user.uid, latestSettings)
+                CloudPendingSyncCache.savePending(
+                    context = appCtx,
+                    uid = user.uid,
+                    settings = latestSettings,
+                    commitSync = true,
+                    dirtyFields = cachedDirtyFields
+                )
             }
             // Pull confirmed Firestore is empty, so allow future immediate auto-syncs even if initial push fails transiently
             initialCloudHandshakeDoneForUid = user.uid
@@ -4996,6 +5164,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             pushResult.onSuccess { summary ->
                 hasLocalCloudSettingEdits = false
                 hasLocalCloudAppearanceEdits = false
+                synchronized(pendingDirtyFieldsLock) {
+                    pendingDirtySettingFields.clear()
+                }
                 withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                 lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
                 lastSyncedAppearanceHash = computeCloudSyncedAppearanceFingerprint(latestSettings)
@@ -5045,14 +5216,23 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             cloudSyncPushMutex.withLock {
-                val (pendingCached, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
-                    CloudPendingSyncCache.loadPending(appCtx, user.uid) to
+                val (pendingEnvelope, pendingAppearanceDirty) = withContext(Dispatchers.IO) {
+                    CloudPendingSyncCache.loadPendingWithDirtyFields(appCtx, user.uid) to
                         CloudPendingSyncCache.hasPendingAppearanceDirty(appCtx, user.uid)
+                }
+                val pendingCached = pendingEnvelope?.settings
+                val dirtyFields = synchronized(pendingDirtyFieldsLock) {
+                    pendingDirtySettingFields + pendingEnvelope?.dirtyFields.orEmpty()
                 }
                 val preferLocalApp = hasLocalCloudAppearanceEdits || pendingAppearanceDirty
                 if (needsInitialCloudPullBeforePushForUid == user.uid || initialCloudHandshakeDoneForUid != user.uid) {
                     val dirtySettingsBeforePull = pendingCached?.let {
-                        CloudPendingSyncCache.mergeCloudAndLocalSettings(settings.value, it, preferLocalAppearance = preferLocalApp)
+                        CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                            cloud = settings.value,
+                            localPending = it,
+                            preferLocalAppearance = preferLocalApp,
+                            dirtyFields = dirtyFields
+                        )
                     } ?: settings.value
                     val dirtyFingerprint = computeCloudSyncedSettingsFingerprint(dirtySettingsBeforePull)
                     val hadOfflineEdits = hasLocalCloudSettingEdits || pendingCached != null ||
@@ -5077,13 +5257,19 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             pulled = pulled,
                             preserveLocalOfflineEdits = hadOfflineEdits,
                             pendingLocalSnapshot = dirtySettingsBeforePull,
-                            preferLocalAppearance = preferLocalApp
+                            preferLocalAppearance = preferLocalApp,
+                            pendingDirtyFields = dirtyFields
                         )
                     } else if (pendingCached != null) {
                         isApplyingCloudPull = true
                         try {
                             prefsManager.updateSettings { current ->
-                                CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferLocalApp)
+                                CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                    cloud = current,
+                                    localPending = pendingCached,
+                                    preferLocalAppearance = preferLocalApp,
+                                    dirtyFields = dirtyFields
+                                )
                             }
                         } finally {
                             isApplyingCloudPull = false
@@ -5095,7 +5281,12 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     isApplyingCloudPull = true
                     try {
                         prefsManager.updateSettings { current ->
-                            CloudPendingSyncCache.mergeCloudAndLocalSettings(current, pendingCached, preferLocalAppearance = preferLocalApp)
+                            CloudPendingSyncCache.mergeCloudAndLocalSettings(
+                                cloud = current,
+                                localPending = pendingCached,
+                                preferLocalAppearance = preferLocalApp,
+                                dirtyFields = dirtyFields
+                            )
                         }
                     } finally {
                         isApplyingCloudPull = false
@@ -5130,6 +5321,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 result.onSuccess { summary ->
                     hasLocalCloudSettingEdits = false
                     hasLocalCloudAppearanceEdits = false
+                    synchronized(pendingDirtyFieldsLock) {
+                        pendingDirtySettingFields.clear()
+                    }
                     withContext(Dispatchers.IO) { CloudPendingSyncCache.clear(appCtx, user.uid) }
                     lastSyncedSettingsHash = computeCloudSyncedSettingsFingerprint(latestSettings)
                     lastSyncedAppearanceHash = computeCloudSyncedAppearanceFingerprint(latestSettings)
@@ -5402,7 +5596,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         pulled: CloudPulledVault,
         preserveLocalOfflineEdits: Boolean,
         pendingLocalSnapshot: UserSettings?,
-        preferLocalAppearance: Boolean = false
+        preferLocalAppearance: Boolean = false,
+        pendingDirtyFields: Set<String> = emptySet()
     ): Pair<Int, Int> {
         val localForMerge = if (preserveLocalOfflineEdits) {
             pendingLocalSnapshot ?: settings.value
@@ -5418,11 +5613,17 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         if (localForMerge != null) {
             isApplyingCloudPull = true
             try {
+                val effectiveDirty = if (pendingDirtyFields.isNotEmpty()) {
+                    pendingDirtyFields
+                } else {
+                    synchronized(pendingDirtyFieldsLock) { pendingDirtySettingFields.toSet() }
+                }
                 prefsManager.updateSettings { pulledSettings ->
                     CloudPendingSyncCache.mergeCloudAndLocalSettings(
                         cloud = pulledSettings,
                         localPending = localForMerge,
-                        preferLocalAppearance = preferLocalAppearance
+                        preferLocalAppearance = preferLocalAppearance,
+                        dirtyFields = effectiveDirty
                     )
                 }
                 hasLocalCloudSettingEdits = true
@@ -5662,7 +5863,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     // BaridiMob / ALG Poste SMS & Alert Sync Actions
     fun setBaridiMobSmsSyncEnabled(enabled: Boolean) {
-        prefsManager.updateSettings { it.copy(baridiMobSmsSyncEnabled = enabled) }
+        prefsManager.updateSettings(commitSync = true) { it.copy(baridiMobSmsSyncEnabled = enabled) }
         if (enabled && AlgPosteSmsInboxScanner.hasSmsPermissions(getApplication())) {
             scanAlgPosteSmsInbox(getApplication(), showFeedback = false)
         }
@@ -5676,7 +5877,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun skipOldSmsAndStartFresh() {
         val now = System.currentTimeMillis()
         val hasPerm = AlgPosteSmsInboxScanner.hasSmsPermissions(getApplication())
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             current.copy(
                 smsSyncBaselineTimestampMillis = now,
                 baridiMobSmsSyncEnabled = if (hasPerm) true else current.baridiMobSmsSyncEnabled,
@@ -5694,7 +5895,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun resetSmsBaselineAndRescan(context: Context = getApplication()) {
-        prefsManager.updateSettings {
+        prefsManager.updateSettings(commitSync = true) {
             it.copy(
                 smsSyncBaselineTimestampMillis = 0L,
                 dismissedFailedSmsIdsJson = "[]"
@@ -6260,7 +6461,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         activationTimestampMillis: Long = System.currentTimeMillis()
     ) {
         val isAr = settings.value.language == "ar"
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             if (enabled) {
                 current.copy(
                     autoAddTaxesEnabled = true,
@@ -6339,7 +6540,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dismissTaxAnomaly(anomalyId: String) {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = AlgPosteSmsCodec.parseTaxAnomalies(current.detectedSmsTaxesJson)
                 .filterNot { it.id == anomalyId }
             current.copy(detectedSmsTaxesJson = AlgPosteSmsCodec.encodeTaxAnomalies(updated))
@@ -6347,7 +6548,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearAllTaxAnomalies() {
-        prefsManager.updateSettings { it.copy(detectedSmsTaxesJson = "[]") }
+        prefsManager.updateSettings(commitSync = true) { it.copy(detectedSmsTaxesJson = "[]") }
     }
 
     private fun findMatchingConflictingTransactions(
@@ -6379,7 +6580,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dismissFailedSmsTransaction(failedId: String) {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val updated = AlgPosteSmsCodec.parseFailedTransactions(current.detectedFailedSmsTransactionsJson)
                 .filterNot { it.id == failedId }
             val dismissed = AlgPosteSmsCodec.parseProcessedKeys(current.dismissedFailedSmsIdsJson) + failedId
@@ -6391,7 +6592,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearAllFailedSmsTransactions() {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val existingIds = AlgPosteSmsCodec.parseFailedTransactions(current.detectedFailedSmsTransactionsJson)
                 .map { it.id }
             val dismissed = AlgPosteSmsCodec.parseProcessedKeys(current.dismissedFailedSmsIdsJson) + existingIds
@@ -6415,7 +6616,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 for (tx in matches) {
                     activeDao().deleteTransaction(tx)
                 }
-                prefsManager.updateSettings { current ->
+                prefsManager.updateSettings(commitSync = true) { current ->
                     val updated = AlgPosteSmsCodec.parseFailedTransactions(current.detectedFailedSmsTransactionsJson)
                         .map { item -> if (item.id == failedId) item.copy(isResolved = true) else item }
                     current.copy(
@@ -6509,7 +6710,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 )
             )
 
-            prefsManager.updateSettings { current ->
+            prefsManager.updateSettings(commitSync = true) { current ->
                 val baseKey = suggestionId.removePrefix("bal_op_")
                 val remaining = AlgPosteSmsCodec.parseSuggestions(current.pendingSmsSuggestionsJson)
                     .filterNot { it.id == suggestionId || it.id.removePrefix("bal_op_") == baseKey }
@@ -6533,7 +6734,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dismissSmsSuggestion(suggestionId: String) {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val baseKey = suggestionId.removePrefix("bal_op_")
             val remaining = AlgPosteSmsCodec.parseSuggestions(current.pendingSmsSuggestionsJson)
                 .filterNot { it.id == suggestionId || it.id.removePrefix("bal_op_") == baseKey }
@@ -6547,7 +6748,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearAllSmsSuggestions() {
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val pendingKeys = AlgPosteSmsCodec.parseSuggestions(current.pendingSmsSuggestionsJson)
                 .flatMap { s ->
                     val base = s.id.removePrefix("bal_op_")
@@ -6619,7 +6820,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val isAr = settings.value.language == "ar"
         val now = System.currentTimeMillis()
 
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val currentList = BinanceCryptoCodec.parseHoldings(current.binanceHoldingsJson)
                 .toMutableList()
             if (holdingId.isNullOrBlank()) {
@@ -6690,7 +6891,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val isAr = settings.value.language == "ar"
         var removedSymbol: String? = null
 
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val currentList = BinanceCryptoCodec.parseHoldings(current.binanceHoldingsJson)
             val target = currentList.firstOrNull { it.id == holdingId }
             removedSymbol = target?.symbol
@@ -6747,7 +6948,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val now = System.currentTimeMillis()
         var convertedFully = false
 
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val mutable = BinanceCryptoCodec.parseHoldings(current.binanceHoldingsJson).toMutableList()
             val srcIdx = mutable.indexOfFirst { it.id == holdingId }
             if (srcIdx < 0) return@updateSettings current
@@ -6887,7 +7088,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSquareSyncIntervalMinutes(minutes: Int) {
         val safeMinutes = minutes.coerceIn(0, 1440)
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             current.copy(squareSyncIntervalMinutes = safeMinutes)
         }
         val isAr = settings.value.language == "ar"
@@ -6910,7 +7111,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun toggleSquarePinnedId(tickerId: String) {
         val cleanId = tickerId.trim()
         if (cleanId.isEmpty()) return
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val currentPins = SquareMarketCodec.parsePinnedIds(current.squarePinnedIdsJson).toMutableSet()
             if (!currentPins.add(cleanId)) {
                 currentPins.remove(cleanId)
@@ -6923,7 +7124,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val cleanIds = sourceIds.filter { it in SquareMarketCatalog.ALL_SOURCE_IDS }.toSet()
         if (cleanIds.isEmpty()) return
         val encoded = SquareMarketCodec.encodeEnabledSourceIds(cleanIds)
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             current.copy(squareEnabledSourceIdsJson = encoded)
         }
         val isAr = settings.value.language == "ar"
@@ -6940,7 +7141,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
     fun setIncludeAssetsInSavingsTotal(enabled: Boolean) {
         val isAr = settings.value.language == "ar"
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             current.copy(includeAssetsInSavingsTotal = enabled)
         }
         if (enabled) {
@@ -6999,7 +7200,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         val now = System.currentTimeMillis()
         val isAr = settings.value.language == "ar"
 
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val existingList = GoldAssetCodec.parseHoldings(current.goldAssetHoldingsJson)
             val updatedList = if (!existingId.isNullOrBlank() && existingList.any { it.id == existingId }) {
                 existingList.map { item ->
@@ -7045,7 +7246,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     fun removeGoldHolding(id: String) {
         if (id.isBlank()) return
         val isAr = settings.value.language == "ar"
-        prefsManager.updateSettings { current ->
+        prefsManager.updateSettings(commitSync = true) { current ->
             val filtered = GoldAssetCodec.parseHoldings(current.goldAssetHoldingsJson)
                 .filterNot { it.id == id }
             current.copy(goldAssetHoldingsJson = GoldAssetCodec.encodeHoldings(filtered))

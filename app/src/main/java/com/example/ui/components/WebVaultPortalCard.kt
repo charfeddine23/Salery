@@ -81,7 +81,7 @@ object WebVaultPortalHelper {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .remove(KEY_CUSTOM_URL)
-                .apply()
+                .commit()
             return Result.success(WEB_PORTAL_DEFAULT_URL)
         }
         val normalized = normalizeValidWebUrl(trimmed)
@@ -89,7 +89,7 @@ object WebVaultPortalHelper {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_CUSTOM_URL, normalized)
-            .apply()
+            .commit()
         return Result.success(normalized)
     }
 

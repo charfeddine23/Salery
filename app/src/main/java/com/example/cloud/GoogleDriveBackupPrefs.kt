@@ -113,7 +113,7 @@ object GoogleDriveBackupPrefs {
             .putLong(KEY_LAST_AUTO_TS, next.lastAutoBackupTimestamp.coerceAtLeast(0L))
             .putString(KEY_LAST_AUTO_STATUS, next.lastAutoBackupStatus.take(32))
             .putString(KEY_LAST_AUTO_ERROR, next.lastAutoBackupError.take(240))
-            .apply()
+            .commit()
         _configFlow.value = next
         initialized = true
         return next
@@ -127,11 +127,11 @@ object GoogleDriveBackupPrefs {
             val encrypted = VaultCryptoManager.encryptSensitive(clean)
             editor.putString(KEY_PASSPHRASE_ENC, encrypted)
                 .putBoolean(KEY_ENCRYPT_AUTO, true)
-                .apply()
+                .commit()
         } else {
             editor.remove(KEY_PASSPHRASE_ENC)
                 .putBoolean(KEY_ENCRYPT_AUTO, false)
-                .apply()
+                .commit()
         }
         return readConfig(context)
     }
@@ -141,7 +141,7 @@ object GoogleDriveBackupPrefs {
         prefs(context).edit()
             .remove(KEY_PASSPHRASE_ENC)
             .putBoolean(KEY_ENCRYPT_AUTO, false)
-            .apply()
+            .commit()
         return readConfig(context)
     }
 

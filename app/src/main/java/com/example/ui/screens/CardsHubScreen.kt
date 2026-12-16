@@ -101,6 +101,7 @@ import com.example.data.CardHubSlot
 import com.example.data.TransactionEntity
 import com.example.data.TransactionType
 import com.example.data.UserSettings
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.AnimatedHeroBalanceDisplay
 import com.example.ui.components.CardHubHeroTopBar
 import com.example.ui.components.CardHubQuickActionsRow
@@ -142,6 +143,35 @@ import kotlin.math.abs
  * Features the collapsible royal-indigo Hero Header, live animated balance, horizontal swipeable card deck,
  * Deposit / Transfer / Withdraw quick actions, and swipe-to-edit/delete recent transactions.
  */
+internal fun computeCardRevealSettleTarget(
+    currentVal: Float,
+    velocityY: Float,
+    isCardSettledOpen: Boolean,
+    revealDistancePx: Float,
+    openFlingVelocityPx: Float,
+    foldFlingVelocityPx: Float
+): Float {
+    val safeDist = revealDistancePx.coerceAtLeast(1f)
+    val projected = currentVal + (velocityY / safeDist) * 0.14f
+    return if (!isCardSettledOpen) {
+        val strongEnoughFling = velocityY > openFlingVelocityPx &&
+            (currentVal >= 0.14f || velocityY > openFlingVelocityPx * 1.45f)
+        when {
+            strongEnoughFling -> 1f
+            velocityY < -foldFlingVelocityPx -> 0f
+            projected >= 0.45f -> 1f
+            else -> 0f
+        }
+    } else {
+        when {
+            velocityY < -foldFlingVelocityPx -> 0f
+            velocityY > openFlingVelocityPx -> 1f
+            projected <= 0.72f -> 0f
+            else -> 1f
+        }
+    }
+}
+
 @Composable
 fun CardsHubScreen(
     summary: FinancialSummary,
@@ -186,6 +216,7 @@ fun CardsHubScreen(
     val font = hubDisplayFont(isArabic)
 
     val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -336,13 +367,29 @@ fun CardsHubScreen(
         transactions.sortedByDescending { it.dateMillis }.take(30)
     }
 
-    var savedPageIndex by rememberSaveable { mutableIntStateOf(0) }
+    var savedPageIndex by remember(realmKey) {
+        mutableIntStateOf(
+            if (realmKey.isNotEmpty()) VaultDisplayStateStore.getCardHubPageIndex(context, realmKey) else 0
+        )
+    }
     val pagerState = rememberPagerState(
         initialPage = savedPageIndex.coerceIn(0, (orderedSlots.size - 1).coerceAtLeast(0)),
         pageCount = { orderedSlots.size }
     )
-    LaunchedEffect(pagerState.currentPage) {
+    LaunchedEffect(realmKey, orderedSlots.size) {
+        val target = (if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.getCardHubPageIndex(context, realmKey)
+        } else 0).coerceIn(0, (orderedSlots.size - 1).coerceAtLeast(0))
+        savedPageIndex = target
+        if (pagerState.currentPage != target) {
+            pagerState.scrollToPage(target)
+        }
+    }
+    LaunchedEffect(realmKey, pagerState.currentPage) {
         savedPageIndex = pagerState.currentPage
+        if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.setCardHubPageIndex(context, realmKey, pagerState.currentPage)
+        }
     }
     val listState = rememberLazyListState()
     val localOuterPadding = LocalEdgeFadeOuterPadding.current
@@ -364,10 +411,14 @@ fun CardsHubScreen(
             258.dp
         }
         val reduceMotion = LocalReduceMotionEnabled.current || LocalPowerSavingMode.current
-        var savedCardRevealed by rememberSaveable { mutableStateOf(false) }
+        var savedCardRevealed by remember(realmKey) {
+            mutableStateOf(
+                if (realmKey.isNotEmpty()) VaultDisplayStateStore.getCardHubRevealed(context, realmKey) else false
+            )
+        }
         val cardRevealAnim = remember { Animatable(if (savedCardRevealed) 1f else 0f) }
-        val revealDistancePx = with(density) { 176.dp.toPx() }
-        val openFlingVelocityPx = with(density) { 210.dp.toPx() }
+        val revealDistancePx = with(density) { 248.dp.toPx() }
+        val openFlingVelocityPx = with(density) { 620.dp.toPx() }
         val foldFlingVelocityPx = with(density) { 250.dp.toPx() }
         val collapseFlingVelocityPx = with(density) { 240.dp.toPx() }
         val revealFraction = cardRevealAnim.value
@@ -384,6 +435,22 @@ fun CardsHubScreen(
         }
         var isCardSettledOpen by remember { mutableStateOf(savedCardRevealed) }
         var crossedRevealThreshold by remember { mutableStateOf(savedCardRevealed) }
+        LaunchedEffect(realmKey) {
+            val revealed = if (realmKey.isNotEmpty()) {
+                VaultDisplayStateStore.getCardHubRevealed(context, realmKey)
+            } else {
+                false
+            }
+            savedCardRevealed = revealed
+            isCardSettledOpen = revealed
+            crossedRevealThreshold = revealed
+            cardRevealAnim.snapTo(if (revealed) 1f else 0f)
+        }
+        LaunchedEffect(realmKey, savedCardRevealed) {
+            if (realmKey.isNotEmpty()) {
+                VaultDisplayStateStore.setCardHubRevealed(context, realmKey, savedCardRevealed)
+            }
+        }
 
         fun applyRubberBandReveal(raw: Float): Float {
             return if (raw > 1f) {
@@ -427,8 +494,9 @@ fun CardsHubScreen(
                 }
                 val collapseAfter = (currentCollapse - consumed).coerceAtLeast(0f)
                 if (allowRevealOpen && remaining > 0.25f && collapseAfter <= 0.5f) {
-                    val nextVal = applyRubberBandReveal(cardRevealAnim.value + (remaining / revealDistancePx))
-                    if (!isCardSettledOpen && !crossedRevealThreshold && nextVal >= 0.24f) {
+                    val dampedDy = if (!isCardSettledOpen) remaining * 0.72f else remaining
+                    val nextVal = applyRubberBandReveal(cardRevealAnim.value + (dampedDy / revealDistancePx))
+                    if (!isCardSettledOpen && !crossedRevealThreshold && nextVal >= 0.45f) {
                         crossedRevealThreshold = true
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -476,22 +544,14 @@ fun CardsHubScreen(
 
         fun settleCardReveal(velocityY: Float) {
             val currentVal = cardRevealAnim.value
-            val projected = currentVal + (velocityY / revealDistancePx) * 0.14f
-            val target = if (!isCardSettledOpen) {
-                when {
-                    velocityY > openFlingVelocityPx -> 1f
-                    velocityY < -foldFlingVelocityPx -> 0f
-                    projected >= 0.24f -> 1f
-                    else -> 0f
-                }
-            } else {
-                when {
-                    velocityY < -foldFlingVelocityPx -> 0f
-                    velocityY > openFlingVelocityPx -> 1f
-                    projected <= 0.72f -> 0f
-                    else -> 1f
-                }
-            }
+            val target = computeCardRevealSettleTarget(
+                currentVal = currentVal,
+                velocityY = velocityY,
+                isCardSettledOpen = isCardSettledOpen,
+                revealDistancePx = revealDistancePx,
+                openFlingVelocityPx = openFlingVelocityPx,
+                foldFlingVelocityPx = foldFlingVelocityPx
+            )
             val targetOpen = target > 0.5f
             if (targetOpen != isCardSettledOpen &&
                 ((targetOpen && !crossedRevealThreshold) || (!targetOpen && crossedRevealThreshold))

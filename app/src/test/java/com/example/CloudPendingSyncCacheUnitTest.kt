@@ -305,4 +305,90 @@ class CloudPendingSyncCacheUnitTest {
         assertEquals(localReset.liquidGlassLensZoom, merged.liquidGlassLensZoom, 0.001f)
         assertEquals(localReset.liquidGlassChromaticDispersion, merged.liquidGlassChromaticDispersion, 0.001f)
     }
+
+    @Test
+    fun serializeAndDeserializeEnvelopePreservesDirtyFieldsAndLegacyFallback() {
+        val settings = UserSettings(
+            hasLocalAccount = true,
+            salaryAmount = 95000.0,
+            autoLockTimeoutSeconds = 300,
+            squareSyncIntervalMinutes = 15,
+            baridiMobSmsSyncEnabled = true
+        )
+        val dirty = setOf("salaryAmount", "autoLockTimeoutSeconds", "squareSyncIntervalMinutes", "baridiMobSmsSyncEnabled")
+        val envelope = CloudPendingSyncCache.PendingCloudEnvelope(settings = settings, dirtyFields = dirty)
+
+        val serialized = CloudPendingSyncCache.serializeEnvelope(envelope)
+        val restored = CloudPendingSyncCache.deserializeEnvelope(serialized)
+
+        assertNotNull(restored)
+        assertEquals(settings, restored!!.settings)
+        assertEquals(dirty, restored.dirtyFields)
+
+        val legacyJson = CloudPendingSyncCache.serializeSettings(settings)
+        val legacyRestored = CloudPendingSyncCache.deserializeEnvelope(legacyJson)
+        assertNotNull(legacyRestored)
+        assertEquals(settings, legacyRestored!!.settings)
+        assertTrue(legacyRestored.dirtyFields.isEmpty())
+    }
+
+    @Test
+    fun computeChangedSettingFieldsDetectsNonAppearanceAndLiquidGlassDeltas() {
+        val base = UserSettings(hasLocalAccount = true)
+        val edited = base.copy(
+            salaryAmount = 120000.0,
+            autoLockTimeoutSeconds = 60,
+            biometricEnabled = true,
+            baridiMobSmsSyncEnabled = false,
+            squareSyncIntervalMinutes = 30,
+            liquidGlassEdgeFalloff = 0.41f
+        )
+
+        val changed = CloudPendingSyncCache.computeChangedSettingFields(base, edited)
+        assertEquals(
+            setOf(
+                "salaryAmount",
+                "autoLockTimeoutSeconds",
+                "biometricEnabled",
+                "baridiMobSmsSyncEnabled",
+                "squareSyncIntervalMinutes",
+                "liquidGlassEdgeFalloff"
+            ),
+            changed
+        )
+        assertTrue(CloudPendingSyncCache.computeChangedSettingFields(base, base).isEmpty())
+    }
+
+    @Test
+    fun mergeCloudAndLocalSettingsPreservesOfflineResetToDefaultsViaDirtyFields() {
+        val defaults = UserSettings(hasLocalAccount = true)
+        val cloudCustom = defaults.copy(
+            salaryAmount = 140000.0,
+            autoLockTimeoutSeconds = 600,
+            biometricEnabled = true,
+            baridiMobSmsSyncEnabled = false,
+            squareSyncIntervalMinutes = 30,
+            reduceMotionEnabled = true,
+            liquidGlassTintAlpha = 0.25f
+        )
+        // User turned settings back to default values while offline
+        val localReset = defaults
+        val dirty = CloudPendingSyncCache.computeChangedSettingFields(cloudCustom, localReset)
+
+        val merged = CloudPendingSyncCache.mergeCloudAndLocalSettings(
+            cloud = cloudCustom,
+            localPending = localReset,
+            preferLocalAppearance = false,
+            dirtyFields = dirty
+        )
+
+        assertEquals(defaults.salaryAmount, merged.salaryAmount, 0.001)
+        assertEquals(defaults.autoLockTimeoutSeconds, merged.autoLockTimeoutSeconds)
+        assertEquals(defaults.biometricEnabled, merged.biometricEnabled)
+        assertEquals(defaults.baridiMobSmsSyncEnabled, merged.baridiMobSmsSyncEnabled)
+        assertEquals(defaults.squareSyncIntervalMinutes, merged.squareSyncIntervalMinutes)
+        assertEquals(defaults.reduceMotionEnabled, merged.reduceMotionEnabled)
+        assertEquals(defaults.liquidGlassTintAlpha, merged.liquidGlassTintAlpha, 0.0001f)
+    }
 }
+

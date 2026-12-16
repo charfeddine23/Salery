@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.DebtEntity
 import com.example.data.DebtType
+import com.example.data.VaultDisplayStateStore
 import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddMoreDebtDialog
 import com.example.ui.components.DebtBreathingEmptyState
@@ -96,11 +98,34 @@ fun DebtScreen(
     val isDark = colors.isDark
     val isArabic = strings is ArabicStrings
 
-    var activeTab by remember { mutableStateOf(DebtType.OWED_BY_ME) }
-    var statusFilter by remember { mutableStateOf(DebtStatusFilter.ALL) }
-    var sortMode by remember { mutableStateOf(DebtSortMode.SOONEST) }
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
+    var activeTab by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getDebtActiveTab(context, realmKey), DebtType.OWED_BY_ME))
+    }
+    var statusFilter by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getDebtStatusFilter(context, realmKey), DebtStatusFilter.ALL))
+    }
+    var sortMode by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getDebtSortMode(context, realmKey), DebtSortMode.SOONEST))
+    }
     var searchQuery by remember { mutableStateOf("") }
-    var expandedDebtIds by remember { mutableStateOf(setOf<Long>()) }
+    var expandedDebtIds by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getDebtExpandedIds(context, realmKey))
+    }
+
+    LaunchedEffect(realmKey, activeTab) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setDebtActiveTab(context, realmKey, activeTab.name)
+    }
+    LaunchedEffect(realmKey, statusFilter) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setDebtStatusFilter(context, realmKey, statusFilter.name)
+    }
+    LaunchedEffect(realmKey, sortMode) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setDebtSortMode(context, realmKey, sortMode.name)
+    }
+    LaunchedEffect(realmKey, expandedDebtIds) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setDebtExpandedIds(context, realmKey, expandedDebtIds)
+    }
     val phoneListState = rememberLazyListState()
     val tabletRightListState = rememberLazyListState()
 

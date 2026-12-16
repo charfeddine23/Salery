@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.VaultDisplayStateStore
 import com.example.market.SquareMarketCatalog
 import com.example.market.SquareMarketCodec
 import com.example.market.SquareMarketSnapshot
@@ -172,20 +174,73 @@ fun SquareScreen(
         }
     }
 
-    var primaryTab by remember { mutableStateOf(SquarePrimaryTab.ALL) }
-    var venueFilter by remember { mutableStateOf(SquareVenueFilter.ALL) }
-    var sortColumn by remember { mutableStateOf(SquareSortColumn.DEFAULT) }
-    var sortDirection by remember { mutableStateOf(SquareSortDirection.NONE) }
+    val context = LocalContext.current
+    val realmKey = LocalVaultRealmKey.current
+    var primaryTab by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSquarePrimaryTab(context, realmKey), SquarePrimaryTab.ALL))
+    }
+    var venueFilter by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSquareVenueFilter(context, realmKey), SquareVenueFilter.ALL))
+    }
+    var sortColumn by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSquareSortColumn(context, realmKey), SquareSortColumn.DEFAULT))
+    }
+    var sortDirection by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.resolveEnum(VaultDisplayStateStore.getSquareSortDirection(context, realmKey), SquareSortDirection.NONE))
+    }
     var searchExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var expandedRowId by remember { mutableStateOf<String?>(null) }
+    var expandedRowId by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSquareExpandedRowId(context, realmKey))
+    }
 
     // Converter state
-    var converterIsGold by remember { mutableStateOf(true) }
-    var converterUsedGold by remember { mutableStateOf(false) }
-    var converterInput by remember { mutableStateOf("10") }
-    var selectedKarat by remember { mutableIntStateOf(18) }
-    var selectedCurrencyCode by remember { mutableStateOf("EUR") }
+    var converterIsGold by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSquareConverterIsGold(context, realmKey))
+    }
+    var converterUsedGold by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSquareConverterUsedGold(context, realmKey))
+    }
+    var converterInput by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSquareConverterInput(context, realmKey))
+    }
+    var selectedKarat by remember(realmKey) {
+        mutableIntStateOf(VaultDisplayStateStore.getSquareSelectedKarat(context, realmKey))
+    }
+    var selectedCurrencyCode by remember(realmKey) {
+        mutableStateOf(VaultDisplayStateStore.getSquareSelectedCurrencyCode(context, realmKey))
+    }
+
+    LaunchedEffect(realmKey, primaryTab) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquarePrimaryTab(context, realmKey, primaryTab.name)
+    }
+    LaunchedEffect(realmKey, venueFilter) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareVenueFilter(context, realmKey, venueFilter.name)
+    }
+    LaunchedEffect(realmKey, sortColumn) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareSortColumn(context, realmKey, sortColumn.name)
+    }
+    LaunchedEffect(realmKey, sortDirection) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareSortDirection(context, realmKey, sortDirection.name)
+    }
+    LaunchedEffect(realmKey, expandedRowId) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareExpandedRowId(context, realmKey, expandedRowId)
+    }
+    LaunchedEffect(realmKey, converterIsGold) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareConverterIsGold(context, realmKey, converterIsGold)
+    }
+    LaunchedEffect(realmKey, converterUsedGold) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareConverterUsedGold(context, realmKey, converterUsedGold)
+    }
+    LaunchedEffect(realmKey, converterInput) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareConverterInput(context, realmKey, converterInput)
+    }
+    LaunchedEffect(realmKey, selectedKarat) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareSelectedKarat(context, realmKey, selectedKarat)
+    }
+    LaunchedEffect(realmKey, selectedCurrencyCode) {
+        if (realmKey.isNotEmpty()) VaultDisplayStateStore.setSquareSelectedCurrencyCode(context, realmKey, selectedCurrencyCode)
+    }
 
     val pinnedIds = remember(pinnedIdsJson) {
         SquareMarketCodec.parsePinnedIds(pinnedIdsJson)
