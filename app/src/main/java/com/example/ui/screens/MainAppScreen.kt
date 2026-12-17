@@ -163,10 +163,10 @@ import com.example.data.VaultDisplayStateStore
 import com.example.data.VaultKeyEntry
 import com.example.ui.components.AddDebtDialog
 import com.example.ui.components.AddTransactionDialog
-import com.example.ui.components.DynamicMoneyBag
 import com.example.ui.components.GlassBackground
 import com.example.ui.components.LiquidGlassBackdropRecorder
 import com.example.ui.components.LiquidGlassEdgeFadeOverlay
+import com.example.ui.components.WalletTopBarGlassButton
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassSurface
@@ -748,6 +748,8 @@ private fun AuthenticatedVaultContent(
     )
     val isInOpaqueSettingsRoute = currentRoute in allSettingsRoutes
 
+    var insightsReturnRoute by rememberSaveable { mutableStateOf("dashboard_details") }
+
     val navigateBack: () -> Unit = {
         when (currentRoute) {
             "gold_asset_editor" -> {
@@ -756,7 +758,12 @@ private fun AuthenticatedVaultContent(
                 currentRoute = "assets_vault"
             }
             "assets_vault" -> currentRoute = "insights"
-            "income", "expenses", "debts", "baridimob_sync", "insights" -> currentRoute = "dashboard_details"
+            "insights" -> {
+                val target = insightsReturnRoute
+                insightsReturnRoute = "dashboard_details"
+                currentRoute = target
+            }
+            "income", "expenses", "debts", "baridimob_sync" -> currentRoute = "dashboard_details"
             "settings_backups_restore" -> currentRoute = "settings_account"
             "theme_engine" -> currentRoute = "settings_appearance"
             "liquid_glass_demo" -> currentRoute = "settings_appearance"
@@ -1098,7 +1105,10 @@ private fun AuthenticatedVaultContent(
                                                             totalBalance = summary.totalBalance,
                                                             showMoneyBag = isInsideCard,
                                                             onOpenInsights = {
-                                                                if (classicTopBarInteractionsEnabled) currentRoute = "insights"
+                                                                if (classicTopBarInteractionsEnabled) {
+                                                                    insightsReturnRoute = "dashboard_details"
+                                                                    currentRoute = "insights"
+                                                                }
                                                             },
                                                             showScreenshotShield = currentRoute == "cards",
                                                             isScreenshotProtected = userSettings.screenshotProtectionEnabled,
@@ -1343,6 +1353,10 @@ private fun AuthenticatedVaultContent(
                                     } else null,
                                     pendingSmsCount = pendingSmsSuggestions.size,
                                     onOpenBaridiMobSync = { currentRoute = "baridimob_sync" },
+                                    onOpenInsights = {
+                                        insightsReturnRoute = "cards"
+                                        currentRoute = "insights"
+                                    },
                                     onOpenDrawer = {
                                         scope.launch {
                                             if (drawerState.isClosed) drawerState.open() else drawerState.close()
@@ -2531,13 +2545,14 @@ fun MainTopAppBar(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (showMoneyBag) {
-                            DynamicMoneyBag(
-                                totalBalance = totalBalance,
+                            WalletTopBarGlassButton(
+                                isArabic = isArabic,
                                 onClick = onOpenInsights,
-                                size = (dimens.buttonHeight - 4.dp).coerceAtLeast(44.dp)
+                                darkSurface = colors.isDark || forceLightForeground,
+                                contentTag = "top_bar_assets_saving_button"
                             )
 
-                            Spacer(modifier = Modifier.width(dimens.spacingXs + 2.dp))
+                            Spacer(modifier = Modifier.width(dimens.spacingXs))
                         }
 
                         AnimatedVisibility(

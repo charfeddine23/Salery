@@ -195,6 +195,7 @@ fun CardsHubScreen(
     latestSmsBalance: Double? = null,
     pendingSmsCount: Int = 0,
     onOpenBaridiMobSync: () -> Unit = {},
+    onOpenInsights: () -> Unit = {},
     onOpenDrawer: () -> Unit = {},
     onOpenUpdateDialog: () -> Unit = {},
     onToggleStealth: () -> Unit = {},
@@ -988,11 +989,10 @@ fun CardsHubScreen(
                 avatarUrl = userAvatarUrl,
                 displayName = userDisplayName,
                 isArabic = isArabic,
-                isReorderMode = showManageCardsDialog,
                 pendingAlertsCount = pendingSmsCount,
                 hasUpdateAvailable = hasAppUpdateAvailable,
                 onAvatarClick = onOpenDrawer,
-                onCardsManageClick = { showManageCardsDialog = true },
+                onOpenInsightsClick = onOpenInsights,
                 onNotificationsClick = { onOpenBaridiMobSync() },
                 onUpdateClick = onOpenUpdateDialog
             )

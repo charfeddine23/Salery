@@ -220,15 +220,71 @@ internal fun rememberCardHubPalette(isDark: Boolean): CardHubSurfacePalette {
 }
 
 @Composable
+fun WalletTopBarGlassButton(
+    isArabic: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    darkSurface: Boolean = com.example.ui.theme.LiquidGlassTheme.colors.isDark,
+    contentTag: String = "top_bar_assets_saving_button"
+) {
+    val colors = com.example.ui.theme.LiquidGlassTheme.colors
+    val fillColor = if (darkSurface) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        colors.textPrimary.copy(alpha = 0.06f)
+    }
+    val borderColor = if (darkSurface) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        colors.textPrimary.copy(alpha = 0.14f)
+    }
+    val iconTint = if (darkSurface) {
+        Color.White.copy(alpha = 0.92f)
+    } else {
+        colors.textPrimary.copy(alpha = 0.88f)
+    }
+    val rippleColor = if (darkSurface) Color.White else colors.primaryNeon
+    val desc = if (isArabic) "الأصول والادخار" else "Assets & Saving"
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = false, radius = 24.dp, color = rippleColor),
+                onClick = onClick
+            )
+            .testTag(contentTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(fillColor)
+                .border(1.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AccountBalanceWallet,
+                contentDescription = desc,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
 internal fun CardHubHeroTopBar(
     avatarUrl: String?,
     displayName: String,
     isArabic: Boolean,
-    isReorderMode: Boolean,
     pendingAlertsCount: Int,
     hasUpdateAvailable: Boolean,
     onAvatarClick: () -> Unit,
-    onCardsManageClick: () -> Unit,
+    onOpenInsightsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onUpdateClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -279,7 +335,7 @@ internal fun CardHubHeroTopBar(
             }
         }
 
-        // Right: Dark translucent utility buttons (Wallet, optional Update, Bell)
+        // Right: Dark translucent utility buttons (Assets & Saving Wallet, optional Update, Bell)
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -323,27 +379,19 @@ internal fun CardHubHeroTopBar(
                     .size(42.dp)
                     .minimumInteractiveComponentSize()
                     .clip(CircleShape)
-                    .background(
-                        if (isReorderMode) Color.White.copy(alpha = 0.22f)
-                        else Color.White.copy(alpha = 0.08f)
-                    )
-                    .border(
-                        1.dp,
-                        if (isReorderMode) Color.White.copy(alpha = 0.55f)
-                        else Color.White.copy(alpha = 0.14f),
-                        CircleShape
-                    )
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = false, radius = 22.dp, color = Color.White),
-                        onClick = onCardsManageClick
+                        onClick = onOpenInsightsClick
                     )
-                    .testTag("cards_hub_reorder_toggle"),
+                    .testTag("cards_hub_assets_saving_button"),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = if (isArabic) "إدارة وترتيب البطاقات" else "Manage & reorder cards",
+                    contentDescription = if (isArabic) "الأصول والادخار" else "Assets & Saving",
                     tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(20.dp)
                 )
