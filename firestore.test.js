@@ -228,6 +228,7 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
     autoLockTimeoutSeconds: 60,
     hasCompletedPermissionsOnboarding: true,
     savingsWalletBalance: 10000,
+    savingsExternalBalance: 5000,
     savingsGoalAmount: 50000,
     savingsHistoryJson: "[]",
     includeAssetsInSavingsTotal: true,
@@ -333,6 +334,12 @@ test("Debts & vault_settings & encrypted_backups: strict schema and secret exclu
   await assertFails(
     aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
       visaCardBalance: -5,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("vault_settings").doc("primary").update({
+      savingsExternalBalance: -100,
       updatedAt: new Date(Date.now() - 1000),
     })
   );

@@ -326,26 +326,39 @@ object GoogleDriveBackupManager {
         try {
             val query = "trashed = false and appProperties has { key='vaultixBackup' and value='true' }"
             val encodedQ = URLEncoder.encode(query, "UTF-8")
-            val url = "$DRIVE_FILES_URL?q=$encodedQ&spaces=drive&orderBy=modifiedTime%20desc&pageSize=25&fields=files(id,name,modifiedTime,size,appProperties)"
-            val req = Request.Builder()
-                .url(url)
-                .header("Authorization", "Bearer $accessToken")
-                .get()
-                .build()
+            val entries = ArrayList<DriveBackupFileEntry>(64)
+            var nextPageToken: String? = null
+            var pagesFetched = 0
 
-            httpClient.newCall(req).execute().use { resp ->
-                val bodyStr = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    throwForDriveHttpError("Google Drive list failed", resp.code, bodyStr)
+            do {
+                val pageParam = nextPageToken
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { "&pageToken=${URLEncoder.encode(it, "UTF-8")}" }
+                    .orEmpty()
+                val url = "$DRIVE_FILES_URL?q=$encodedQ&spaces=drive&orderBy=modifiedTime%20desc&pageSize=100&fields=nextPageToken,files(id,name,modifiedTime,size,appProperties)$pageParam"
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Authorization", "Bearer $accessToken")
+                    .get()
+                    .build()
+
+                httpClient.newCall(req).execute().use { resp ->
+                    val bodyStr = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        throwForDriveHttpError("Google Drive list failed", resp.code, bodyStr)
+                    }
+                    val root = JSONObject(bodyStr)
+                    val arr = root.optJSONArray("files") ?: JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        parseDriveFileEntry(obj)?.let { entries.add(it) }
+                    }
+                    nextPageToken = root.optString("nextPageToken").takeIf { it.isNotBlank() }
                 }
-                val arr = JSONObject(bodyStr).optJSONArray("files") ?: JSONArray()
-                val entries = ArrayList<DriveBackupFileEntry>(arr.length())
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    parseDriveFileEntry(obj)?.let { entries.add(it) }
-                }
-                Result.success(entries.sortedByDescending { it.modifiedTimeMillis })
-            }
+                pagesFetched++
+            } while (nextPageToken != null && pagesFetched < 10)
+
+            Result.success(entries.distinctBy { it.id }.sortedByDescending { it.modifiedTimeMillis })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -453,9 +466,10 @@ object GoogleDriveBackupManager {
                 } else {
                     baseSettings
                 }
+                val seenTxIds = HashSet<Long>(pulled.transactions.size.coerceAtLeast(8))
                 transactions = pulled.transactions.map { ct ->
                     TransactionEntity(
-                        id = ct.id.hashCode().toLong().let { val a = kotlin.math.abs(it); if (a == 0L) 1L else a },
+                        id = VaultCryptoManager.stablePositiveEntityId(ct.id, "tx_", seenTxIds),
                         type = if (ct.type == "INCOME") TransactionType.INCOME else TransactionType.EXPENSE,
                         amount = ct.amount,
                         category = ct.category,
@@ -466,9 +480,10 @@ object GoogleDriveBackupManager {
                         isPaidFromSavings = ct.paidFromSavings
                     )
                 }
+                val seenDebtIds = HashSet<Long>(pulled.debts.size.coerceAtLeast(8))
                 debts = pulled.debts.map { cd ->
                     DebtEntity(
-                        id = cd.id.hashCode().toLong().let { val a = kotlin.math.abs(it); if (a == 0L) 1L else a },
+                        id = VaultCryptoManager.stablePositiveEntityId(cd.id, "debt_", seenDebtIds),
                         type = if (cd.type == "OWED_TO_ME") DebtType.OWED_TO_ME else DebtType.OWED_BY_ME,
                         personName = cd.personName,
                         amount = cd.amount,

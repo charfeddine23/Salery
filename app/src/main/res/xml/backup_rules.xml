@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <exclude domain="sharedpref" path="vaultix_guest_prefs.xml" />
+    <exclude domain="sharedpref" path="vaultix_session_meta.xml" />
+    <exclude domain="sharedpref" path="vaultix_auth_ui_prefs.xml" />
+    <exclude domain="sharedpref" path="vaultix_cloud_appearance_mirror.xml" />
+    <exclude domain="sharedpref" path="vaultix_cloud_pending_v1.xml" />
+    <exclude domain="sharedpref" path="vaultix_display_containers_v1.xml" />
+    <exclude domain="sharedpref" path="vaultix_gdrive_auto_backup_v1.xml" />
+    <exclude domain="sharedpref" path="vaultix_cloud_debt_reminders_v1.xml" />
+    <exclude domain="sharedpref" path="vaultix_web_portal_prefs.xml" />
     <exclude domain="sharedpref" path="salerypelse_prefs.xml" />
+    <exclude domain="database" path="vaultix_guest_database" />
     <exclude domain="database" path="salerypelse_database" />
-    <exclude domain="file" path="updates/" />
+    <exclude domain="file" path="." />
 </full-backup-content>

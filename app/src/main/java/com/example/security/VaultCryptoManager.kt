@@ -1,12 +1,15 @@
 package com.example.security
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.nio.charset.StandardCharsets
+import java.security.InvalidKeyException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -39,19 +42,36 @@ object VaultCryptoManager {
     var lastCryptoWarning: String? = null
         private set
 
+    @Volatile
+    var isPlaintextFallbackActive: Boolean = false
+        private set
+
     fun encryptSensitive(plaintext: String): String {
         if (plaintext.isEmpty()) return ""
         if (plaintext.startsWith(ENC_PREFIX)) return plaintext
-        val secretKey = getOrCreateAesKey() ?: return plaintext
+        val secretKey = getOrCreateAesKey() ?: run {
+            isPlaintextFallbackActive = true
+            return plaintext
+        }
         return try {
-            encryptWithKey(plaintext, secretKey)
+            encryptWithKey(plaintext, secretKey).also { isPlaintextFallbackActive = false }
         } catch (firstError: Exception) {
-            // Retry once with refreshed Keystore key in case cached key was invalidated
             cachedAesKey = null
+            if (firstError is KeyPermanentlyInvalidatedException ||
+                firstError is InvalidKeyException ||
+                firstError is UnrecoverableKeyException
+            ) {
+                deleteAesKeyEntry()
+            }
             try {
-                val refreshedKey = getOrCreateAesKey() ?: return plaintext
-                encryptWithKey(plaintext, refreshedKey)
+                val refreshedKey = getOrCreateAesKey(forceRegenerate = firstError is KeyPermanentlyInvalidatedException)
+                    ?: run {
+                        isPlaintextFallbackActive = true
+                        return plaintext
+                    }
+                encryptWithKey(plaintext, refreshedKey).also { isPlaintextFallbackActive = false }
             } catch (retryError: Exception) {
+                isPlaintextFallbackActive = true
                 recordCryptoWarning("Encryption failed, keeping plaintext fallback", retryError)
                 plaintext
             }
@@ -101,14 +121,35 @@ object VaultCryptoManager {
         return String(cipher.doFinal(ct), StandardCharsets.UTF_8)
     }
 
-    private fun getOrCreateAesKey(): SecretKey? {
-        cachedAesKey?.let { return it }
+    private fun deleteAesKeyEntry() {
+        cachedAesKey = null
+        runCatching {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+            keyStore.load(null)
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                keyStore.deleteEntry(KEY_ALIAS)
+            }
+        }
+    }
+
+    private fun getOrCreateAesKey(forceRegenerate: Boolean = false): SecretKey? {
+        if (!forceRegenerate) {
+            cachedAesKey?.let { return it }
+        } else {
+            deleteAesKeyEntry()
+        }
         return try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
             keyStore.load(null)
-            (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let {
-                cachedAesKey = it
-                return it
+            if (!forceRegenerate) {
+                try {
+                    (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let {
+                        cachedAesKey = it
+                        return it
+                    }
+                } catch (_: UnrecoverableKeyException) {
+                    keyStore.deleteEntry(KEY_ALIAS)
+                }
             }
 
             val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
@@ -172,6 +213,37 @@ object VaultCryptoManager {
     fun sha256Hex(input: String): String {
         val md = MessageDigest.getInstance("SHA-256")
         return md.digest(input.toByteArray(StandardCharsets.UTF_8)).toHex()
+    }
+
+    /**
+     * Converts a cloud document ID (either `tx_123` / `debt_123` or an arbitrary Web string/UUID)
+     * into a deterministic positive 63-bit Room primary key without 32-bit hash collisions.
+     */
+    fun stablePositiveEntityId(
+        rawId: String,
+        prefix: String,
+        seenIds: MutableSet<Long>
+    ): Long {
+        val clean = rawId.trim()
+        val numeric = clean.removePrefix(prefix).toLongOrNull()
+        if (numeric != null && numeric > 0L && seenIds.add(numeric)) {
+            return numeric
+        }
+        val md = MessageDigest.getInstance("SHA-256")
+        var attempt = 0
+        while (true) {
+            val seed = if (attempt == 0) clean else "$clean#$attempt"
+            val digest = md.digest(seed.toByteArray(StandardCharsets.UTF_8))
+            var value = 0L
+            for (i in 0 until 8) {
+                value = (value shl 8) or (digest[i].toLong() and 0xFFL)
+            }
+            val positive = (value and Long.MAX_VALUE).let { if (it == 0L) 1L else it }
+            if (seenIds.add(positive)) {
+                return positive
+            }
+            attempt++
+        }
     }
 
     fun isEncryptedBackupEnvelope(rawText: String): Boolean {

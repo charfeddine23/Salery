@@ -49,12 +49,16 @@ object CloudPendingSyncCache {
 
     data class PendingCloudEnvelope(
         val settings: UserSettings,
-        val dirtyFields: Set<String> = emptySet()
+        val dirtyFields: Set<String> = emptySet(),
+        val deletedVaultKeyIds: Set<String> = emptySet(),
+        val deletedCcpIds: Set<String> = emptySet()
     )
 
     private data class StoredPendingPayload(
         val settings: UserSettings? = null,
-        val dirtyFields: List<String> = emptyList()
+        val dirtyFields: List<String> = emptyList(),
+        val deletedVaultKeyIds: List<String> = emptyList(),
+        val deletedCcpIds: List<String> = emptyList()
     )
 
     private val storedPayloadAdapter by lazy {
@@ -72,6 +76,7 @@ object CloudPendingSyncCache {
 
     private const val SMS_CFG_PREFIX = "cloud_sms_cfg_"
     private const val SMS_QUEUE_PREFIX = "cloud_sms_queue_"
+    private const val MAX_CLOUD_QUEUED_SMS = 250
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -88,7 +93,9 @@ object CloudPendingSyncCache {
         storedPayloadAdapter.toJson(
             StoredPendingPayload(
                 settings = envelope.settings,
-                dirtyFields = envelope.dirtyFields.sorted()
+                dirtyFields = envelope.dirtyFields.sorted(),
+                deletedVaultKeyIds = envelope.deletedVaultKeyIds.sorted(),
+                deletedCcpIds = envelope.deletedCcpIds.sorted()
             )
         )
 
@@ -98,11 +105,29 @@ object CloudPendingSyncCache {
         if (wrapped?.settings != null) {
             return PendingCloudEnvelope(
                 settings = wrapped.settings,
-                dirtyFields = wrapped.dirtyFields.toSet()
+                dirtyFields = wrapped.dirtyFields.toSet(),
+                deletedVaultKeyIds = wrapped.deletedVaultKeyIds.toSet(),
+                deletedCcpIds = wrapped.deletedCcpIds.toSet()
             )
         }
         val legacy = deserializeSettings(json) ?: return null
         return PendingCloudEnvelope(settings = legacy, dirtyFields = emptySet())
+    }
+
+    fun computeDeletedVaultKeyIds(prevJson: String, nextJson: String): Set<String> {
+        if (prevJson == nextJson) return emptySet()
+        val prevIds = HubVaultCodec.parseVaultKeys(prevJson).mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        if (prevIds.isEmpty()) return emptySet()
+        val nextIds = HubVaultCodec.parseVaultKeys(nextJson).mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        return prevIds - nextIds
+    }
+
+    fun computeDeletedCcpIds(prevJson: String, nextJson: String): Set<String> {
+        if (prevJson == nextJson) return emptySet()
+        val prevIds = HubVaultCodec.parseCcpAccounts(prevJson).mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        if (prevIds.isEmpty()) return emptySet()
+        val nextIds = HubVaultCodec.parseCcpAccounts(nextJson).mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+        return prevIds - nextIds
     }
 
     fun computeChangedSettingFields(prev: UserSettings, next: UserSettings): Set<String> {
@@ -216,14 +241,33 @@ object CloudPendingSyncCache {
         settings: UserSettings,
         markAppearanceDirty: Boolean = false,
         commitSync: Boolean = false,
-        dirtyFields: Set<String> = emptySet()
+        dirtyFields: Set<String> = emptySet(),
+        deletedVaultKeyIds: Set<String> = emptySet(),
+        deletedCcpIds: Set<String> = emptySet()
     ) {
         val cleanUid = uid.trim()
         if (cleanUid.isEmpty()) return
         runCatching {
-            val existingDirty = loadPendingWithDirtyFields(context, cleanUid)?.dirtyFields.orEmpty()
+            val existing = loadPendingWithDirtyFields(context, cleanUid)
+            val existingDirty = existing?.dirtyFields.orEmpty()
             val mergedDirty = if (existingDirty.isEmpty()) dirtyFields else (existingDirty + dirtyFields)
-            val plainJson = serializeEnvelope(PendingCloudEnvelope(settings = settings, dirtyFields = mergedDirty))
+
+            val currentKeyIds = HubVaultCodec.parseVaultKeys(settings.vaultKeysJson)
+                .mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+            val currentCcpIds = HubVaultCodec.parseCcpAccounts(settings.ccpAccountsJson)
+                .mapNotNull { it.id.takeIf(String::isNotBlank) }.toSet()
+
+            val mergedDeletedKeys = (existing?.deletedVaultKeyIds.orEmpty() + deletedVaultKeyIds) - currentKeyIds
+            val mergedDeletedCcps = (existing?.deletedCcpIds.orEmpty() + deletedCcpIds) - currentCcpIds
+
+            val plainJson = serializeEnvelope(
+                PendingCloudEnvelope(
+                    settings = settings,
+                    dirtyFields = mergedDirty,
+                    deletedVaultKeyIds = mergedDeletedKeys,
+                    deletedCcpIds = mergedDeletedCcps
+                )
+            )
             val encrypted = VaultCryptoManager.encryptCloudVaultSecrets(plainJson, cleanUid)
             val editor = prefs(context).edit().putString("$KEY_PREFIX$cleanUid", encrypted)
             if (markAppearanceDirty) {
@@ -304,7 +348,7 @@ object CloudPendingSyncCache {
             val existing = loadCloudQueuedSmsLocked(context, cleanUid)
             val merged = (existing + newItems)
                 .distinctBy { "${it.sender.trim()}|${it.timestampMillis}|${it.body.trim()}" }
-                .takeLast(80)
+                .takeLast(MAX_CLOUD_QUEUED_SMS)
             val json = smsQueueAdapter.toJson(merged)
             val encrypted = VaultCryptoManager.encryptCloudVaultSecrets(json, cleanUid)
             prefs(context).edit().putString("$SMS_QUEUE_PREFIX$cleanUid", encrypted).commit()
@@ -344,8 +388,12 @@ object CloudPendingSyncCache {
         return trimmed.isEmpty() || trimmed.equals("CARDHOLDER", ignoreCase = true)
     }
 
-    internal fun mergeVaultKeysJson(cloudJson: String, localJson: String): String {
-        val cloudList = HubVaultCodec.parseVaultKeys(cloudJson)
+    internal fun mergeVaultKeysJson(
+        cloudJson: String,
+        localJson: String,
+        deletedIds: Set<String> = emptySet()
+    ): String {
+        val cloudList = HubVaultCodec.parseVaultKeys(cloudJson).filterNot { it.id in deletedIds }
         val localList = HubVaultCodec.parseVaultKeys(localJson)
         if (localList.isEmpty()) return if (cloudList.isEmpty()) "[]" else HubVaultCodec.encodeVaultKeys(cloudList)
         if (cloudList.isEmpty()) return HubVaultCodec.encodeVaultKeys(localList)
@@ -372,8 +420,12 @@ object CloudPendingSyncCache {
         return HubVaultCodec.encodeVaultKeys(mergedById.values.toList())
     }
 
-    internal fun mergeCcpAccountsJson(cloudJson: String, localJson: String): String {
-        val cloudList = HubVaultCodec.parseCcpAccounts(cloudJson)
+    internal fun mergeCcpAccountsJson(
+        cloudJson: String,
+        localJson: String,
+        deletedIds: Set<String> = emptySet()
+    ): String {
+        val cloudList = HubVaultCodec.parseCcpAccounts(cloudJson).filterNot { it.id in deletedIds }
         val localList = HubVaultCodec.parseCcpAccounts(localJson)
         if (localList.isEmpty()) return if (cloudList.isEmpty()) "[]" else HubVaultCodec.encodeCcpAccounts(cloudList)
         if (cloudList.isEmpty()) return HubVaultCodec.encodeCcpAccounts(localList)
@@ -409,7 +461,9 @@ object CloudPendingSyncCache {
         cloud: UserSettings,
         localPending: UserSettings,
         preferLocalAppearance: Boolean = false,
-        dirtyFields: Set<String> = emptySet()
+        dirtyFields: Set<String> = emptySet(),
+        deletedVaultKeyIds: Set<String> = emptySet(),
+        deletedCcpIds: Set<String> = emptySet()
     ): UserSettings {
         val mergedClassicHolder = if ("classicCardHolderName" in dirtyFields || !isDefaultCardHolder(localPending.classicCardHolderName)) {
             localPending.classicCardHolderName
@@ -427,8 +481,16 @@ object CloudPendingSyncCache {
             cloud.thirdCardHolderName
         }
 
-        val mergedVaultKeys = mergeVaultKeysJson(cloud.vaultKeysJson, localPending.vaultKeysJson)
-        val mergedCcpAccounts = mergeCcpAccountsJson(cloud.ccpAccountsJson, localPending.ccpAccountsJson)
+        val mergedVaultKeys = mergeVaultKeysJson(
+            cloudJson = cloud.vaultKeysJson,
+            localJson = localPending.vaultKeysJson,
+            deletedIds = deletedVaultKeyIds
+        )
+        val mergedCcpAccounts = mergeCcpAccountsJson(
+            cloudJson = cloud.ccpAccountsJson,
+            localJson = localPending.ccpAccountsJson,
+            deletedIds = deletedCcpIds
+        )
 
         val defaultPrefs = UserSettings()
         fun pickString(fieldKey: String, cloudVal: String, localVal: String, defaultVal: String): String =

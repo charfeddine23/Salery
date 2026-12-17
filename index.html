@@ -1341,6 +1341,7 @@
     const STORAGE_KEYS = {
       CONFIG_OVERRIDE: "vaultix_web_firebase_config_v1",
       LOCAL_STATE: "vaultix_web_state_v1",
+      CLOUD_CACHE_PREFIX: "vaultix_web_cloud_cache_v1_",
       SESSION_SECRET_KEY: "vaultix_web_session_v1",
       DISPLAY_CONTAINERS: "vaultix_web_display_containers_v1",
       GUEST_ACTIVE: "vaultix_web_guest_active_v1"
@@ -2051,6 +2052,47 @@
     const tr = (en, ar) => (S.primary.language === "ar" ? ar : en);
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
     const uidGen = () => (crypto.randomUUID ? crypto.randomUUID() : "id_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10));
+    let __lastSeqRecordId = 0;
+    const nextNumericRecordId = () => {
+      const candidate = Math.floor(Date.now() * 100 + Math.random() * 100);
+      __lastSeqRecordId = candidate > __lastSeqRecordId ? candidate : (__lastSeqRecordId + 1);
+      return __lastSeqRecordId;
+    };
+    const docIdForTx = (rawId) => {
+      const s = String(rawId || "").trim();
+      if (/^\d+$/.test(s)) return `tx_${s}`;
+      return s.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120) || `tx_${nextNumericRecordId()}`;
+    };
+    const docIdForDebt = (rawId) => {
+      const s = String(rawId || "").trim();
+      if (/^\d+$/.test(s)) return `debt_${s}`;
+      return s.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120) || `debt_${nextNumericRecordId()}`;
+    };
+    const cloudSnapshotKey = (uid) => {
+      const clean = String(uid || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128);
+      return clean ? `${STORAGE_KEYS.CLOUD_CACHE_PREFIX}${clean}` : null;
+    };
+    const clearCloudSnapshotCache = (uid) => {
+      const key = cloudSnapshotKey(uid);
+      if (key) {
+        try { localStorage.removeItem(key); } catch {}
+      }
+    };
+    const clearAllCloudSnapshotCaches = () => {
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(STORAGE_KEYS.CLOUD_CACHE_PREFIX)) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch {}
+    };
+    const activeSnapshotStorageKey = () => {
+      if (S.user && !S.isGuest) return cloudSnapshotKey(S.user.uid);
+      if (S.isGuest) return STORAGE_KEYS.LOCAL_STATE;
+      return null;
+    };
     const safeJsonParse = (str, fallback) => {
       if (!str || typeof str !== "string") return fallback;
       try { return JSON.parse(str); } catch { return fallback; }
@@ -2550,13 +2592,19 @@
     }
 
     function saveLocalSnapshot() {
+      const targetKey = activeSnapshotStorageKey();
+      if (!targetKey) return Promise.resolve();
+      const isCloudSession = Boolean(S.user && !S.isGuest);
+
       let existingGuestPinEnv = null;
       let existingGuestIdbEnv = null;
-      try {
-        const prev = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAL_STATE) || "{}");
-        existingGuestPinEnv = prev.guestPinSecretsEnvelope || null;
-        existingGuestIdbEnv = prev.guestIdbSecrets || null;
-      } catch {}
+      if (!isCloudSession) {
+        try {
+          const prev = JSON.parse(localStorage.getItem(targetKey) || "{}");
+          existingGuestPinEnv = prev.guestPinSecretsEnvelope || null;
+          existingGuestIdbEnv = prev.guestIdbSecrets || null;
+        } catch {}
+      }
 
       const writeObj = (guestPinEnv, guestIdbEnv) => {
         try {
@@ -2568,16 +2616,19 @@
             transactions: S.transactions,
             debts: S.debts,
             webPinEnvelope: S.webPinEnvelope,
-            guestPinSecretsEnvelope: S.isGuest ? guestPinEnv : null,
-            guestIdbSecrets: (S.isGuest && !S.webPinEnvelope) ? guestIdbEnv : null
+            guestPinSecretsEnvelope: !isCloudSession ? guestPinEnv : null,
+            guestIdbSecrets: (!isCloudSession && !S.webPinEnvelope) ? guestIdbEnv : null
           };
-          localStorage.setItem(STORAGE_KEYS.LOCAL_STATE, JSON.stringify(snapshot));
+          localStorage.setItem(targetKey, JSON.stringify(snapshot));
         } catch {}
       };
 
-      writeObj(S.webPinEnvelope ? existingGuestPinEnv : null, S.webPinEnvelope ? null : existingGuestIdbEnv);
+      writeObj(
+        !isCloudSession && S.webPinEnvelope ? existingGuestPinEnv : null,
+        !isCloudSession && !S.webPinEnvelope ? existingGuestIdbEnv : null
+      );
 
-      if (!S.user && (S.isGuest || S.webPinEnvelope)) {
+      if (!isCloudSession && (S.isGuest || S.webPinEnvelope)) {
         return (async () => {
           try {
             if (S.webPinEnvelope && S.pinUnlocked && S.sessionPin) {
@@ -2595,10 +2646,19 @@
       return Promise.resolve();
     }
 
-    async function loadLocalSnapshot() {
+    async function loadLocalSnapshot(overrideKey = null) {
+      const targetKey = overrideKey || activeSnapshotStorageKey();
+      if (!targetKey) {
+        rebuildParsedCaches();
+        return false;
+      }
+      let loadedAny = false;
       try {
-        const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_STATE);
-        if (!raw) return;
+        const raw = localStorage.getItem(targetKey);
+        if (!raw) {
+          rebuildParsedCaches();
+          return false;
+        }
         const d = JSON.parse(raw);
         if (d.primary) S.primary = { ...defaultPrimarySettings(), ...d.primary };
         if (d.assets) S.assets = { ...defaultAssetsSettings(), ...d.assets };
@@ -2610,22 +2670,25 @@
           S.webPinEnvelope = d.webPinEnvelope;
           S.pinUnlocked = false;
           S.secrets = defaultSecrets();
-        } else if (d.guestIdbSecrets) {
+        } else if (d.guestIdbSecrets && targetKey === STORAGE_KEYS.LOCAL_STATE) {
           try {
             const dec = await idbKeyStore.decrypt(d.guestIdbSecrets);
             if (dec) S.secrets = { ...defaultSecrets(), ...dec };
           } catch (e) {
             console.warn("Guest IDB secrets decrypt failed:", e);
           }
-        } else if (d.secrets) {
+        } else if (d.secrets && targetKey === STORAGE_KEYS.LOCAL_STATE) {
           // One-time migration away from legacy plaintext localStorage secrets
           S.secrets = { ...defaultSecrets(), ...d.secrets };
+          const wasGuest = S.isGuest;
           S.isGuest = true;
           await saveLocalSnapshot();
-          S.isGuest = false;
+          S.isGuest = wasGuest;
         }
+        loadedAny = true;
       } catch {}
       rebuildParsedCaches();
+      return loadedAny;
     }
 
     // ------------------------------------------------------------------
@@ -3182,7 +3245,7 @@
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
         S.syncStatus = "Syncing";
-        const cleanId = String(tx.id).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        const cleanId = docIdForTx(tx.id);
         const ref = doc(S.fbDb, "users", S.user.uid, "transactions", cleanId);
         await writeWithMeta(ref, {
           userId: S.user.uid,
@@ -3206,7 +3269,7 @@
       saveLocalSnapshot();
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
-        const cleanId = String(txId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        const cleanId = docIdForTx(txId);
         await deleteDoc(doc(S.fbDb, "users", S.user.uid, "transactions", cleanId));
       } catch (e) {
         console.warn("deleteTransactionDoc error:", e);
@@ -3218,7 +3281,7 @@
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
         S.syncStatus = "Syncing";
-        const cleanId = String(d.id).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        const cleanId = docIdForDebt(d.id);
         const ref = doc(S.fbDb, "users", S.user.uid, "debts", cleanId);
         const payload = {
           userId: S.user.uid,
@@ -3249,7 +3312,7 @@
       saveLocalSnapshot();
       if (!S.user || !S.fbDb || S.isGuest) return;
       try {
-        const cleanId = String(debtId).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        const cleanId = docIdForDebt(debtId);
         await deleteDoc(doc(S.fbDb, "users", S.user.uid, "debts", cleanId));
       } catch (e) {
         console.warn("deleteDebtDoc error:", e);
@@ -7052,7 +7115,7 @@
       if (act === "credit-salary-now") {
         if (S.primary.salaryAmount > 0) {
           const tx = {
-            id: uidGen(), type: "INCOME", amount: Number(S.primary.salaryAmount),
+            id: docIdForTx(nextNumericRecordId()), type: "INCOME", amount: Number(S.primary.salaryAmount),
             category: "salary", title: S.primary.salaryEmployer || tr("Monthly Salary", "الراتب الشهري"),
             note: tr("Credited via Salary Scheduler", "أضيف من مجدول الراتب"),
             dateMillis: Date.now(), salaryCredit: true, paidFromSavings: false
@@ -7259,7 +7322,7 @@
           const s = S.pendingSms.splice(idx, 1)[0];
           S.smsSync.pendingSmsSuggestionsJson = JSON.stringify(S.pendingSms);
           const tx = {
-            id: uidGen(), type: s.isExpense ? "EXPENSE" : "INCOME", amount: Number(s.amount || 0),
+            id: docIdForTx(nextNumericRecordId()), type: s.isExpense ? "EXPENSE" : "INCOME", amount: Number(s.amount || 0),
             category: s.suggestedCategory || "other", title: tr(s.suggestedTitleEn || "BaridiMob", s.suggestedTitleAr || "بريدي موب"),
             note: s.rawBody || "", dateMillis: Number(s.receivedAtMillis || Date.now()), salaryCredit: false, paidFromSavings: false
           };
@@ -7327,6 +7390,7 @@
           localStorage.removeItem(STORAGE_KEYS.LOCAL_STATE);
           localStorage.removeItem(STORAGE_KEYS.DISPLAY_CONTAINERS);
           localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE);
+          clearAllCloudSnapshotCaches();
           showToast(tr("Local cache cleared", "تم مسح التخزين المحلي"));
         });
         return;
@@ -7336,8 +7400,10 @@
         location.reload(); return;
       }
       if (act === "sign-out") {
-        const prevCloudRealm = S.user?.uid ? `cloud_${String(S.user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
+        const signedOutUid = S.user?.uid || null;
+        const prevCloudRealm = signedOutUid ? `cloud_${String(signedOutUid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
         if (prevCloudRealm) clearDisplayRealmState(prevCloudRealm);
+        if (signedOutUid) clearCloudSnapshotCache(signedOutUid);
         try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
         resetSessionState(true);
         S.user = null; S.isGuest = false;
@@ -7529,7 +7595,7 @@
       const id = e.target.id;
 
       if (id === "modalTxForm") {
-        const txId = e.target.dataset.txId || uidGen();
+        const txId = e.target.dataset.txId || docIdForTx(nextNumericRecordId());
         const existing = S.transactions.find((x) => x.id === txId);
         const tx = {
           id: txId,
@@ -7551,7 +7617,7 @@
         const amt = Number(document.getElementById("mdbAmount").value || 0);
         const dueStr = document.getElementById("mdbDue").value;
         const d = {
-          id: uidGen(),
+          id: docIdForDebt(nextNumericRecordId()),
           type: document.getElementById("mdbType").value,
           personName: document.getElementById("mdbPerson").value.trim(),
           amount: amt,
@@ -7690,7 +7756,7 @@
           });
           S.primary.savingsHistoryJson = JSON.stringify(S.savingsHistory);
           if (mode === "SPEND") {
-            const tx = { id: uidGen(), type: "EXPENSE", amount: amt, category: "savings_expense", title: note || tr("Spent from Savings", "صرف من الادخار"), note: "", dateMillis: Date.now(), salaryCredit: false, paidFromSavings: true };
+            const tx = { id: docIdForTx(nextNumericRecordId()), type: "EXPENSE", amount: amt, category: "savings_expense", title: note || tr("Spent from Savings", "صرف من الادخار"), note: "", dateMillis: Date.now(), salaryCredit: false, paidFromSavings: true };
             S.transactions.unshift(tx);
             await pushTransactionDoc(tx);
           }
@@ -7894,12 +7960,15 @@
       }
     });
     document.getElementById("authEmailOpenBtn")?.addEventListener("click", () => openModal("emailAuth"));
-    document.getElementById("authGuestBtn")?.addEventListener("click", () => {
+    document.getElementById("authGuestBtn")?.addEventListener("click", async () => {
+      resetSessionState(true);
       S.isGuest = true;
       S.syncStatus = "Local";
       try { localStorage.setItem(STORAGE_KEYS.GUEST_ACTIVE, "1"); } catch {}
+      await loadLocalSnapshot(STORAGE_KEYS.LOCAL_STATE);
       loadDisplayContainerState("guest_local");
       S.__activeDisplayRealmLoaded = "guest_local";
+      applyTheme();
       render();
     });
     document.getElementById("lockSubmitBtn")?.addEventListener("click", async () => {
@@ -7973,8 +8042,10 @@
       document.getElementById("topInstallBtn")?.classList.add("hidden");
     });
     document.getElementById("lockSignOutBtn")?.addEventListener("click", async () => {
-      const prevCloudRealm = S.user?.uid ? `cloud_${String(S.user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
+      const signedOutUid = S.user?.uid || null;
+      const prevCloudRealm = signedOutUid ? `cloud_${String(signedOutUid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
       if (prevCloudRealm) clearDisplayRealmState(prevCloudRealm);
+      if (signedOutUid) clearCloudSnapshotCache(signedOutUid);
       try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
       resetSessionState(true);
       S.user = null; S.isGuest = false;
@@ -8062,14 +8133,16 @@
     // ------------------------------------------------------------------
     let lastAuthUid = null;
     async function boot() {
-      await loadLocalSnapshot();
+      let guestWasActive = false;
       try {
-        if (localStorage.getItem(STORAGE_KEYS.GUEST_ACTIVE) === "1") {
-          S.isGuest = true;
-          loadDisplayContainerState("guest_local");
-          S.__activeDisplayRealmLoaded = "guest_local";
-        }
+        guestWasActive = localStorage.getItem(STORAGE_KEYS.GUEST_ACTIVE) === "1";
       } catch {}
+      if (guestWasActive) {
+        S.isGuest = true;
+        await loadLocalSnapshot(STORAGE_KEYS.LOCAL_STATE);
+        loadDisplayContainerState("guest_local");
+        S.__activeDisplayRealmLoaded = "guest_local";
+      }
       applyTheme();
       initFirebase();
       if ("serviceWorker" in navigator) {
@@ -8097,6 +8170,10 @@
           const nextUid = user?.uid || null;
           if (lastAuthUid && lastAuthUid !== nextUid) {
             clearDisplayRealmState(`cloud_${String(lastAuthUid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}`);
+            clearCloudSnapshotCache(lastAuthUid);
+            resetSessionState(true);
+          } else if (user && S.isGuest) {
+            // Signing into a Cloud account from Guest mode: reset RAM so Guest records never leak into Cloud
             resetSessionState(true);
           }
           lastAuthUid = nextUid;
@@ -8104,21 +8181,26 @@
           if (user) {
             S.isGuest = false;
             try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
+            const uidCacheKey = cloudSnapshotKey(user.uid);
+            await loadLocalSnapshot(uidCacheKey);
             const cloudRealm = `cloud_${String(user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}`;
             if (S.__activeDisplayRealmLoaded !== cloudRealm) {
               loadDisplayContainerState(cloudRealm);
               S.__activeDisplayRealmLoaded = cloudRealm;
             }
+            applyTheme();
             await setupCloudSync(user);
             scheduleSquareAutoRefresh();
             refreshAllMarkets(false);
           } else {
             clearCloudSubs();
             if (S.isGuest) {
+              await loadLocalSnapshot(STORAGE_KEYS.LOCAL_STATE);
               if (S.__activeDisplayRealmLoaded !== "guest_local") {
                 loadDisplayContainerState("guest_local");
                 S.__activeDisplayRealmLoaded = "guest_local";
               }
+              applyTheme();
               runAutoSalaryCheck();
               runAutoAddSmsTaxes();
               scheduleSquareAutoRefresh();

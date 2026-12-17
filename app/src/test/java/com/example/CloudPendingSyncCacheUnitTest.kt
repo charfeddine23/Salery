@@ -390,5 +390,76 @@ class CloudPendingSyncCacheUnitTest {
         assertEquals(defaults.reduceMotionEnabled, merged.reduceMotionEnabled)
         assertEquals(defaults.liquidGlassTintAlpha, merged.liquidGlassTintAlpha, 0.0001f)
     }
+
+    @Test
+    fun mergeCloudAndLocalSettingsHonorsOfflineDeletionsWithoutResurrection() {
+        val cloudKeys = HubVaultCodec.encodeVaultKeys(
+            listOf(
+                VaultKeyEntry(id = "key-deleted", label = "Old Service", secretValue = "old"),
+                VaultKeyEntry(id = "key-remote-new", label = "Remote New", secretValue = "new")
+            )
+        )
+        val cloudCcps = HubVaultCodec.encodeCcpAccounts(
+            listOf(
+                CcpAccountEntry(id = "ccp-deleted", holderName = "OLD", ccpNumber = "0011223344", ripFull = "00799999001122334411"),
+                CcpAccountEntry(id = "ccp-remote-new", holderName = "REMOTE", ccpNumber = "0099887766", ripFull = "00799999009988776622")
+            )
+        )
+
+        val cloud = UserSettings(
+            hasLocalAccount = true,
+            vaultKeysJson = cloudKeys,
+            ccpAccountsJson = cloudCcps
+        )
+        // User deleted both their local key and last CCP offline
+        val localOffline = UserSettings(
+            hasLocalAccount = true,
+            vaultKeysJson = "[]",
+            ccpAccountsJson = "[]"
+        )
+
+        val envelope = CloudPendingSyncCache.PendingCloudEnvelope(
+            settings = localOffline,
+            dirtyFields = setOf("vaultKeysJson", "ccpAccountsJson"),
+            deletedVaultKeyIds = setOf("key-deleted"),
+            deletedCcpIds = setOf("ccp-deleted")
+        )
+        val roundTripped = CloudPendingSyncCache.deserializeEnvelope(CloudPendingSyncCache.serializeEnvelope(envelope))
+        assertNotNull(roundTripped)
+        assertEquals(setOf("key-deleted"), roundTripped!!.deletedVaultKeyIds)
+        assertEquals(setOf("ccp-deleted"), roundTripped.deletedCcpIds)
+
+        val merged = CloudPendingSyncCache.mergeCloudAndLocalSettings(
+            cloud = cloud,
+            localPending = roundTripped.settings,
+            dirtyFields = roundTripped.dirtyFields,
+            deletedVaultKeyIds = roundTripped.deletedVaultKeyIds,
+            deletedCcpIds = roundTripped.deletedCcpIds
+        )
+
+        val mergedKeys = HubVaultCodec.parseVaultKeys(merged.vaultKeysJson)
+        assertEquals(1, mergedKeys.size)
+        assertEquals("key-remote-new", mergedKeys[0].id)
+
+        val mergedCcps = HubVaultCodec.parseCcpAccounts(merged.ccpAccountsJson)
+        assertEquals(1, mergedCcps.size)
+        assertEquals("ccp-remote-new", mergedCcps[0].id)
+    }
+
+    @Test
+    fun stablePositiveEntityIdPreservesNumericIdsAndProducesUniquePositiveHashes() {
+        val seen = HashSet<Long>()
+        val id1 = com.example.security.VaultCryptoManager.stablePositiveEntityId("tx_42", "tx_", seen)
+        val id2 = com.example.security.VaultCryptoManager.stablePositiveEntityId("debt_99", "debt_", HashSet())
+        val uuidA = com.example.security.VaultCryptoManager.stablePositiveEntityId("f47ac10b-58cc-4372-a567-0e02b2c3d479", "tx_", seen)
+        val uuidB = com.example.security.VaultCryptoManager.stablePositiveEntityId("f47ac10b-58cc-4372-a567-0e02b2c3d479", "tx_", seen)
+
+        assertEquals(42L, id1)
+        assertEquals(99L, id2)
+        assertTrue(uuidA > 0L)
+        assertTrue(uuidB > 0L)
+        assertTrue(uuidA != uuidB) // duplicate collision resolved cleanly in same seen set
+    }
 }
+
 

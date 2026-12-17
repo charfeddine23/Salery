@@ -98,6 +98,7 @@ service cloud.firestore {
              autoLock is int && autoLock >= -1 && autoLock <= 3600 &&
              d.get('hasCompletedPermissionsOnboarding', false) is bool &&
              d.savingsWalletBalance is number && d.savingsWalletBalance >= 0 &&
+             d.get('savingsExternalBalance', 0) is number && d.get('savingsExternalBalance', 0) >= 0 &&
              d.savingsGoalAmount is number && d.savingsGoalAmount >= 0 &&
              d.savingsHistoryJson is string && d.savingsHistoryJson.size() <= 200000 &&
              d.includeAssetsInSavingsTotal is bool &&
@@ -426,7 +427,7 @@ service cloud.firestore {
                            'userId', 'salaryAmount', 'salaryPayday', 'salaryEmployer', 'salaryAutoCredit',
                            'lastCreditedMonthYear', 'biometricEnabled', 'autoLockTimeoutSeconds',
                            'hasCompletedPermissionsOnboarding',
-                           'savingsWalletBalance', 'savingsGoalAmount', 'savingsHistoryJson',
+                           'savingsWalletBalance', 'savingsExternalBalance', 'savingsGoalAmount', 'savingsHistoryJson',
                            'includeAssetsInSavingsTotal', 'goldAssetHoldingsJson', 'binanceHoldingsJson',
                            'cardHubOrderJson', 'classicCardBankStyle', 'classicCardHolderName',
                            'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry', 'visaCardBalance',
@@ -455,7 +456,7 @@ service cloud.firestore {
                            'userId', 'salaryAmount', 'salaryPayday', 'salaryEmployer', 'salaryAutoCredit',
                            'lastCreditedMonthYear', 'biometricEnabled', 'autoLockTimeoutSeconds',
                            'hasCompletedPermissionsOnboarding',
-                           'savingsWalletBalance', 'savingsGoalAmount', 'savingsHistoryJson',
+                           'savingsWalletBalance', 'savingsExternalBalance', 'savingsGoalAmount', 'savingsHistoryJson',
                            'includeAssetsInSavingsTotal', 'goldAssetHoldingsJson', 'binanceHoldingsJson',
                            'cardHubOrderJson', 'classicCardBankStyle', 'classicCardHolderName',
                            'classicCardExpiry', 'visaCardProvider', 'visaCardHolderName', 'visaCardExpiry', 'visaCardBalance',
