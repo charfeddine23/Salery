@@ -121,6 +121,7 @@ object CloudPendingSyncCache {
         if (prev.lastBackupTimestamp != next.lastBackupTimestamp) dirty.add("lastBackupTimestamp")
         if (prev.stealthMode != next.stealthMode) dirty.add("stealthMode")
         if (prev.savingsWalletBalance != next.savingsWalletBalance) dirty.add("savingsWalletBalance")
+        if (prev.savingsExternalBalance != next.savingsExternalBalance) dirty.add("savingsExternalBalance")
         if (prev.savingsGoalAmount != next.savingsGoalAmount) dirty.add("savingsGoalAmount")
         if (prev.savingsHistoryJson != next.savingsHistoryJson) dirty.add("savingsHistoryJson")
         if (prev.includeAssetsInSavingsTotal != next.includeAssetsInSavingsTotal) dirty.add("includeAssetsInSavingsTotal")
@@ -554,6 +555,11 @@ object CloudPendingSyncCache {
             } else {
                 cloud.savingsWalletBalance
             },
+            savingsExternalBalance = if ("savingsExternalBalance" in dirtyFields || (cloud.savingsExternalBalance == 0.0 && localPending.savingsExternalBalance > 0.0)) {
+                localPending.savingsExternalBalance
+            } else {
+                cloud.savingsExternalBalance
+            },
             savingsGoalAmount = if ("savingsGoalAmount" in dirtyFields || (cloud.savingsGoalAmount == 0.0 && localPending.savingsGoalAmount > 0.0)) {
                 localPending.savingsGoalAmount
             } else {
@@ -730,7 +736,7 @@ object CloudPendingSyncCache {
         if (settings.thirdCardEnabled || settings.thirdCardNumber.isNotBlank() || settings.thirdCardCvc.isNotBlank() || settings.thirdCardBalance > 0.0) return true
         if (HubVaultCodec.parseVaultKeys(settings.vaultKeysJson).isNotEmpty()) return true
         if (HubVaultCodec.parseCcpAccounts(settings.ccpAccountsJson).isNotEmpty()) return true
-        if (settings.savingsWalletBalance > 0.0 || settings.savingsGoalAmount > 0.0) return true
+        if (settings.savingsWalletBalance > 0.0 || settings.savingsExternalBalance > 0.0 || settings.savingsGoalAmount > 0.0) return true
         if (settings.goldAssetHoldingsJson != "[]" && settings.goldAssetHoldingsJson.isNotBlank()) return true
         if (settings.binanceHoldingsJson != "[]" && settings.binanceHoldingsJson.isNotBlank()) return true
         return false

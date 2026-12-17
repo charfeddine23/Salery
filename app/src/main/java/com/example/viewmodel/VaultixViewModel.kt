@@ -246,6 +246,8 @@ internal fun applyCloudVaultSettingsSafely(
         hasCompletedPermissionsOnboarding = cloud.hasCompletedPermissionsOnboarding || current.hasCompletedPermissionsOnboarding,
         savingsWalletBalance = cloud.savingsWalletBalance.takeIf { it.isFinite() && it >= 0.0 }
             ?: current.savingsWalletBalance,
+        savingsExternalBalance = cloud.savingsExternalBalance.takeIf { it.isFinite() && it >= 0.0 }
+            ?: current.savingsExternalBalance,
         savingsGoalAmount = cloud.savingsGoalAmount.takeIf { it.isFinite() && it >= 0.0 }
             ?: current.savingsGoalAmount,
         savingsHistoryJson = cloud.savingsHistoryJson.ifBlank { current.savingsHistoryJson },
@@ -366,6 +368,7 @@ internal fun computeCloudSyncedSettingsFingerprint(s: UserSettings): Long {
     mix(s.lastBackupTimestamp)
     mix(s.stealthMode)
     mix(s.savingsWalletBalance)
+    mix(s.savingsExternalBalance)
     mix(s.savingsGoalAmount)
     mix(s.savingsHistoryJson)
     mix(s.includeAssetsInSavingsTotal)
@@ -589,9 +592,11 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         }
 
         val savings = userSettings.savingsWalletBalance
+        val externalSavings = userSettings.savingsExternalBalance.coerceAtLeast(0.0)
         val grossBalance = totalInc - totalExp
-        // Dashboard Balance reflects available spendable funds after Savings Wallet
-        val availableBalance = grossBalance - savings
+        // Dashboard Balance reflects available spendable funds after wallet-funded Savings;
+        // outside-wallet deposits offset savings without reducing Wallet balance or adding Income.
+        val availableBalance = grossBalance - savings + externalSavings
 
         FinancialSummary(
             totalBalance = availableBalance,
@@ -2646,35 +2651,56 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     }
 
     // Savings Wallet (محفظة الادخار) Actions
-    fun transferToSavings(amount: Double, note: String = "") {
+    fun transferToSavings(amount: Double, note: String = "") =
+        depositToSavings(amount = amount, note = note, fromExternal = false)
+
+    fun depositToSavings(amount: Double, note: String = "", fromExternal: Boolean = false) {
         if (!amount.isFinite() || amount <= 0.0) return
         val isAr = settings.value.language == "ar"
-        val currentAvailable = financialSummary.value.totalBalance
-        if (amount > currentAvailable && currentAvailable > 0) {
-            viewModelScope.launch {
-                _toastEvent.emit(
-                    if (isAr) "تنبيه: المبلغ المراد تحويله أكبر من الرصيد المتاح (${formatDzdAmount(currentAvailable)} دج)"
-                    else "Notice: Amount exceeds available balance (${formatDzdAmount(currentAvailable)} DZD)"
-                )
+        if (!fromExternal) {
+            val currentAvailable = financialSummary.value.totalBalance
+            if (amount > currentAvailable && currentAvailable > 0) {
+                viewModelScope.launch {
+                    _toastEvent.emit(
+                        if (isAr) "تنبيه: المبلغ المراد تحويله أكبر من الرصيد المتاح (${formatDzdAmount(currentAvailable)} دج)"
+                        else "Notice: Amount exceeds available balance (${formatDzdAmount(currentAvailable)} DZD)"
+                    )
+                }
             }
         }
         val entry = SavingsMovementEntry(
             type = SavingsMovementType.DEPOSIT,
             amount = amount,
-            title = if (isAr) "إيداع إلى الادخار" else "Deposit to Savings",
-            note = note
+            title = if (fromExternal) {
+                if (isAr) "إيداع خارجي إلى الادخار" else "External Deposit to Savings"
+            } else {
+                if (isAr) "إيداع إلى الادخار" else "Deposit to Savings"
+            },
+            note = note,
+            fromExternal = fromExternal
         )
         prefsManager.updateSettings(commitSync = true) { current ->
             val updated = current.savingsWalletBalance + amount
+            val updatedExternal = if (fromExternal) {
+                current.savingsExternalBalance.coerceAtLeast(0.0) + amount
+            } else {
+                current.savingsExternalBalance.coerceAtLeast(0.0)
+            }
             current.copy(
                 savingsWalletBalance = updated,
+                savingsExternalBalance = updatedExternal,
                 savingsHistoryJson = SavingsHistoryCodec.prepend(current.savingsHistoryJson, entry)
             )
         }
         viewModelScope.launch {
             _toastEvent.emit(
-                if (isAr) "تم تحويل ${formatDzdAmount(amount)} دج إلى محفظة الادخار بنجاح 💰"
-                else "Savings Wallet: ${formatDzdAmount(amount)} DZD transferred to savings 💰"
+                if (fromExternal) {
+                    if (isAr) "تمت إضافة ${formatDzdAmount(amount)} دج من خارج المحفظة إلى الادخار دون المساس برصيدك أو الدخل 💰"
+                    else "Savings Wallet: +${formatDzdAmount(amount)} DZD added from outside wallet (balance & Income unchanged) 💰"
+                } else {
+                    if (isAr) "تم تحويل ${formatDzdAmount(amount)} دج إلى محفظة الادخار بنجاح 💰"
+                    else "Savings Wallet: ${formatDzdAmount(amount)} DZD transferred to savings 💰"
+                }
             )
         }
     }
@@ -2817,6 +2843,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             vaultKeysJson = userConfig.vaultKeysJson,
             ccpAccountsJson = userConfig.ccpAccountsJson,
             savingsWalletBalance = userConfig.savingsWalletBalance,
+            savingsExternalBalance = userConfig.savingsExternalBalance,
             savingsGoalAmount = userConfig.savingsGoalAmount,
             savingsHistoryJson = userConfig.savingsHistoryJson,
             includeAssetsInSavingsTotal = userConfig.includeAssetsInSavingsTotal,
@@ -2921,6 +2948,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 vaultKeysJson = if (payload.vaultKeysJson != "[]" && payload.vaultKeysJson.isNotBlank()) payload.vaultKeysJson else it.vaultKeysJson,
                 ccpAccountsJson = if (payload.ccpAccountsJson != "[]" && payload.ccpAccountsJson.isNotBlank()) payload.ccpAccountsJson else it.ccpAccountsJson,
                 savingsWalletBalance = payload.savingsWalletBalance ?: it.savingsWalletBalance,
+                savingsExternalBalance = payload.savingsExternalBalance ?: it.savingsExternalBalance,
                 savingsGoalAmount = payload.savingsGoalAmount ?: it.savingsGoalAmount,
                 savingsHistoryJson = payload.savingsHistoryJson?.ifBlank { null } ?: it.savingsHistoryJson,
                 includeAssetsInSavingsTotal = payload.includeAssetsInSavingsTotal ?: it.includeAssetsInSavingsTotal,

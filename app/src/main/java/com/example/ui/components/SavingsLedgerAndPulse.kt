@@ -402,10 +402,11 @@ private fun SavingsMovementRow(
     val dimens = LocalAdaptiveDimens.current
     val typo = LocalAdaptiveTypography.current
 
-    val accent = when (entry.type) {
-        SavingsMovementType.DEPOSIT -> colors.successColor
-        SavingsMovementType.WITHDRAW -> colors.warningColor
-        SavingsMovementType.SPEND -> colors.errorColor
+    val accent = when {
+        entry.type == SavingsMovementType.DEPOSIT && entry.fromExternal -> colors.adaptiveCyan
+        entry.type == SavingsMovementType.DEPOSIT -> colors.successColor
+        entry.type == SavingsMovementType.WITHDRAW -> colors.warningColor
+        else -> colors.errorColor
     }
     val icon = when (entry.type) {
         SavingsMovementType.DEPOSIT -> Icons.Default.ArrowDownward
@@ -417,12 +418,20 @@ private fun SavingsMovementRow(
         SavingsMovementType.WITHDRAW, SavingsMovementType.SPEND -> "-"
     }
     val displayTitle = entry.title.ifBlank {
-        when (entry.type) {
-            SavingsMovementType.DEPOSIT -> if (isArabic) "إيداع للادخار" else "Deposit"
-            SavingsMovementType.WITHDRAW -> if (isArabic) "سحب للمتاح" else "Withdraw"
-            SavingsMovementType.SPEND -> if (isArabic) "صرف من الادخار" else "Expense"
+        when {
+            entry.type == SavingsMovementType.DEPOSIT && entry.fromExternal ->
+                if (isArabic) "إيداع خارجي للادخار" else "External Deposit"
+            entry.type == SavingsMovementType.DEPOSIT ->
+                if (isArabic) "إيداع للادخار" else "Deposit"
+            entry.type == SavingsMovementType.WITHDRAW ->
+                if (isArabic) "سحب للمتاح" else "Withdraw"
+            else ->
+                if (isArabic) "صرف من الادخار" else "Expense"
         }
     }
+    val externalTag = if (entry.fromExternal) {
+        if (isArabic) "من خارج المحفظة" else "Outside Wallet"
+    } else ""
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -452,9 +461,14 @@ private fun SavingsMovementRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            val metaParts = buildList {
+                add(isolateLtr(formattedDate))
+                if (externalTag.isNotEmpty()) add(externalTag)
+                if (entry.note.isNotBlank()) add(entry.note)
+            }
             Text(
-                text = if (entry.note.isNotBlank()) "${isolateLtr(formattedDate)} • ${entry.note}" else isolateLtr(formattedDate),
-                color = colors.textMuted,
+                text = metaParts.joinToString(" • "),
+                color = if (entry.fromExternal) colors.adaptiveCyan.copy(alpha = 0.86f) else colors.textMuted,
                 fontSize = typo.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

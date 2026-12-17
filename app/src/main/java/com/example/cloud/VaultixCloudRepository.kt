@@ -459,6 +459,7 @@ class VaultixCloudRepository(
                 put("autoLockTimeoutSeconds", settings.autoLockTimeoutSeconds.coerceIn(-1, 3600))
                 put("hasCompletedPermissionsOnboarding", settings.hasCompletedPermissionsOnboarding)
                 put("savingsWalletBalance", settings.savingsWalletBalance.coerceAtLeast(0.0).let { if (it.isFinite()) it else 0.0 })
+                put("savingsExternalBalance", settings.savingsExternalBalance.coerceAtLeast(0.0).let { if (it.isFinite()) it else 0.0 })
                 put("savingsGoalAmount", settings.savingsGoalAmount.coerceAtLeast(0.0).let { if (it.isFinite()) it else 0.0 })
                 put("savingsHistoryJson", boundedJson(settings.savingsHistoryJson, 200_000, "[]"))
                 put("includeAssetsInSavingsTotal", settings.includeAssetsInSavingsTotal)

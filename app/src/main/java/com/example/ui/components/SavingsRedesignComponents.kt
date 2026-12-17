@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -639,7 +640,7 @@ fun SavingsTransferDialog(
     isArabic: Boolean,
     isStealth: Boolean,
     onDismiss: () -> Unit,
-    onDeposit: (Double) -> Unit,
+    onDeposit: (amount: Double, fromExternal: Boolean) -> Unit,
     onWithdraw: (Double) -> Unit,
     onSpend: (amount: Double, title: String, category: String, note: String) -> Unit
 ) {
@@ -672,8 +673,8 @@ fun SavingsTransferDialog(
                             initialMode = initialMode,
                             containerBackgroundColor = modalColors.dialogBackground,
                             onDismiss = onDismiss,
-                            onDeposit = {
-                                onDeposit(it)
+                            onDeposit = { amount, fromExternal ->
+                                onDeposit(amount, fromExternal)
                                 onDismiss()
                             },
                             onWithdraw = {
@@ -704,7 +705,7 @@ fun InstantSavingsTransferStudio(
     savingsBalance: Double,
     isArabic: Boolean,
     isStealth: Boolean,
-    onDeposit: (Double) -> Unit,
+    onDeposit: (amount: Double, fromExternal: Boolean) -> Unit,
     onWithdraw: (Double) -> Unit,
     onSpend: (amount: Double, title: String, category: String, note: String) -> Unit,
     initialMode: SavingsTransferMode = SavingsTransferMode.DEPOSIT,
@@ -719,6 +720,7 @@ fun InstantSavingsTransferStudio(
     val studioBg = containerBackgroundColor ?: colors.glassCard
 
     var activeMode by remember(initialMode) { mutableStateOf(initialMode) }
+    var depositFromExternal by remember(initialMode) { mutableStateOf(false) }
     var amountInput by remember { mutableStateOf("") }
     var spendTitle by remember { mutableStateOf("") }
     var spendCategory by remember { mutableStateOf("shopping") }
@@ -728,19 +730,21 @@ fun InstantSavingsTransferStudio(
     val categories = remember { ExpenseCategories.getExpenseCategories() }
 
     val modeColor by animateColorAsState(
-        targetValue = when (activeMode) {
-            SavingsTransferMode.DEPOSIT -> colors.successColor
-            SavingsTransferMode.WITHDRAW -> colors.warningColor
-            SavingsTransferMode.SPEND -> colors.errorColor
+        targetValue = when {
+            activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal -> colors.adaptiveCyan
+            activeMode == SavingsTransferMode.DEPOSIT -> colors.successColor
+            activeMode == SavingsTransferMode.WITHDRAW -> colors.warningColor
+            else -> colors.errorColor
         },
         animationSpec = tween(260),
         label = "transfer_mode_color"
     )
 
-    // Source balance for percentage & slider calculations
-    val sourceMax = when (activeMode) {
-        SavingsTransferMode.DEPOSIT -> availableBalance.coerceAtLeast(0.0)
-        SavingsTransferMode.WITHDRAW, SavingsTransferMode.SPEND -> savingsBalance.coerceAtLeast(0.0)
+    // Source balance for percentage & slider calculations (disabled for outside-wallet deposits)
+    val sourceMax = when {
+        activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal -> 0.0
+        activeMode == SavingsTransferMode.DEPOSIT -> availableBalance.coerceAtLeast(0.0)
+        else -> savingsBalance.coerceAtLeast(0.0)
     }
 
     val sliderFraction = if (sourceMax > 0.0) {
@@ -794,10 +798,15 @@ fun InstantSavingsTransferStudio(
                             maxLines = 1
                         )
                         Text(
-                            text = when (activeMode) {
-                                SavingsTransferMode.DEPOSIT -> if (isArabic) "من المتاح إلى محفظة الادخار" else "Available ➜ Savings Vault"
-                                SavingsTransferMode.WITHDRAW -> if (isArabic) "من الادخار إلى الرصيد المتاح" else "Savings Vault ➜ Available"
-                                SavingsTransferMode.SPEND -> if (isArabic) "صرف وتسجيل مباشر كمصروف" else "Pay & log directly to Expenses"
+                            text = when {
+                                activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal ->
+                                    if (isArabic) "من خارج المحفظة ➜ محفظة الادخار" else "Outside Wallet ➜ Savings Vault"
+                                activeMode == SavingsTransferMode.DEPOSIT ->
+                                    if (isArabic) "من المتاح إلى محفظة الادخار" else "Available ➜ Savings Vault"
+                                activeMode == SavingsTransferMode.WITHDRAW ->
+                                    if (isArabic) "من الادخار إلى الرصيد المتاح" else "Savings Vault ➜ Available"
+                                else ->
+                                    if (isArabic) "صرف وتسجيل مباشر كمصروف" else "Pay & log directly to Expenses"
                             },
                             color = colors.textMuted,
                             fontSize = typo.caption,
@@ -873,11 +882,59 @@ fun InstantSavingsTransferStudio(
                 )
             }
 
+            // Deposit Source Selector (From Wallet Balance vs Outside Wallet)
+            AnimatedVisibility(
+                visible = activeMode == SavingsTransferMode.DEPOSIT,
+                enter = fadeIn(tween(200)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(160)) + shrinkVertically(tween(180))
+            ) {
+                Column(modifier = Modifier.padding(top = dimens.spacingSm)) {
+                    Text(
+                        text = if (isArabic) "مصدر الإيداع" else "Deposit Source",
+                        color = colors.textMuted,
+                        fontSize = typo.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(dimens.cornerRadiusMd))
+                            .background(colors.glassSurface)
+                            .border(1.dp, colors.glassBorderSubtle, RoundedCornerShape(dimens.cornerRadiusMd))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        TransferModeSegmentTab(
+                            label = if (isArabic) "من المحفظة" else "From Wallet",
+                            icon = Icons.Default.AccountBalanceWallet,
+                            selected = !depositFromExternal,
+                            accent = colors.successColor,
+                            onClick = { depositFromExternal = false },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("savings_deposit_source_wallet")
+                        )
+                        TransferModeSegmentTab(
+                            label = if (isArabic) "من خارج المحفظة" else "Outside Wallet",
+                            icon = Icons.Default.Public,
+                            selected = depositFromExternal,
+                            accent = colors.adaptiveCyan,
+                            onClick = { depositFromExternal = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("savings_deposit_source_external")
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(dimens.spacingMd))
 
             // Live Before -> After Flow Preview Bridge
             TransferFlowPreviewStrip(
                 mode = activeMode,
+                fromExternal = activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal,
                 availableBalance = availableBalance,
                 savingsBalance = savingsBalance,
                 transferAmount = parsedAmount,
@@ -1149,6 +1206,18 @@ fun InstantSavingsTransferStudio(
                     fontSize = typo.bodyXs,
                     fontWeight = FontWeight.Medium
                 )
+            } else if (activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal) {
+                Spacer(modifier = Modifier.height(dimens.spacingSm))
+                Text(
+                    text = if (isArabic) {
+                        "سيُضاف للادخار مباشرة من خارج المحفظة ولن يتأثر رصيدك المتاح أو سجل الدخل (Incomes)."
+                    } else {
+                        "Added from outside your wallet — your available balance and Income ledger will remain unchanged."
+                    },
+                    color = colors.adaptiveCyan,
+                    fontSize = typo.bodyXs,
+                    fontWeight = FontWeight.Medium
+                )
             } else if (activeMode == SavingsTransferMode.DEPOSIT && parsedAmount > availableBalance && availableBalance > 0) {
                 Spacer(modifier = Modifier.height(dimens.spacingSm))
                 Text(
@@ -1167,17 +1236,27 @@ fun InstantSavingsTransferStudio(
 
             // Primary Confirm Button (minimum 50dp touch height)
             val confirmLabel = when {
-                parsedAmount <= 0.0 -> when (activeMode) {
-                    SavingsTransferMode.DEPOSIT -> if (isArabic) "أدخل مبلغ الإيداع" else "Enter Deposit Amount"
-                    SavingsTransferMode.WITHDRAW -> if (isArabic) "أدخل مبلغ السحب" else "Enter Withdraw Amount"
-                    SavingsTransferMode.SPEND -> if (isArabic) "أدخل مبلغ الصرف" else "Enter Spend Amount"
+                parsedAmount <= 0.0 -> when {
+                    activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal ->
+                        if (isArabic) "أدخل مبلغ الإيداع الخارجي" else "Enter External Deposit"
+                    activeMode == SavingsTransferMode.DEPOSIT ->
+                        if (isArabic) "أدخل مبلغ الإيداع" else "Enter Deposit Amount"
+                    activeMode == SavingsTransferMode.WITHDRAW ->
+                        if (isArabic) "أدخل مبلغ السحب" else "Enter Withdraw Amount"
+                    else ->
+                        if (isArabic) "أدخل مبلغ الصرف" else "Enter Spend Amount"
                 }
                 else -> {
                     val amtText = isolateLtr("${formatDzdAmount(parsedAmount)} ${strings.currencyCode}")
-                    when (activeMode) {
-                        SavingsTransferMode.DEPOSIT -> if (isArabic) "تحويل $amtText للادخار" else "Deposit $amtText to Savings"
-                        SavingsTransferMode.WITHDRAW -> if (isArabic) "سحب $amtText للمتاح" else "Withdraw $amtText to Available"
-                        SavingsTransferMode.SPEND -> if (isArabic) "صرف $amtText من الادخار" else "Spend $amtText from Savings"
+                    when {
+                        activeMode == SavingsTransferMode.DEPOSIT && depositFromExternal ->
+                            if (isArabic) "إيداع خارجي $amtText للادخار" else "External Deposit $amtText"
+                        activeMode == SavingsTransferMode.DEPOSIT ->
+                            if (isArabic) "تحويل $amtText للادخار" else "Deposit $amtText to Savings"
+                        activeMode == SavingsTransferMode.WITHDRAW ->
+                            if (isArabic) "سحب $amtText للمتاح" else "Withdraw $amtText to Available"
+                        else ->
+                            if (isArabic) "صرف $amtText من الادخار" else "Spend $amtText from Savings"
                     }
                 }
             }
@@ -1198,7 +1277,7 @@ fun InstantSavingsTransferStudio(
                     )
                     .clickable(enabled = canConfirm) {
                         when (activeMode) {
-                            SavingsTransferMode.DEPOSIT -> onDeposit(parsedAmount)
+                            SavingsTransferMode.DEPOSIT -> onDeposit(parsedAmount, depositFromExternal)
                             SavingsTransferMode.WITHDRAW -> onWithdraw(parsedAmount)
                             SavingsTransferMode.SPEND -> {
                                 val resolvedTitle = spendTitle.ifBlank { strings.categoryName(spendCategory) }
@@ -1259,7 +1338,7 @@ private fun TransferModeSegmentTab(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(dimens.cornerRadiusSm))
             .background(bgColor)
             .then(
@@ -1297,6 +1376,7 @@ private fun TransferModeSegmentTab(
 @Composable
 private fun TransferFlowPreviewStrip(
     mode: SavingsTransferMode,
+    fromExternal: Boolean = false,
     availableBalance: Double,
     savingsBalance: Double,
     transferAmount: Double,
@@ -1310,10 +1390,10 @@ private fun TransferFlowPreviewStrip(
     val typo = LocalAdaptiveTypography.current
 
     val isDeposit = mode == SavingsTransferMode.DEPOSIT
-    val fromLabel = if (isDeposit) {
-        if (isArabic) "من المتاح" else "From Available"
-    } else {
-        if (isArabic) "من الادخار" else "From Savings"
+    val fromLabel = when {
+        isDeposit && fromExternal -> if (isArabic) "الرصيد المتاح (ثابت)" else "Wallet (Unchanged)"
+        isDeposit -> if (isArabic) "من المتاح" else "From Available"
+        else -> if (isArabic) "من الادخار" else "From Savings"
     }
     val toLabel = when (mode) {
         SavingsTransferMode.DEPOSIT -> if (isArabic) "إلى الادخار" else "To Savings"
@@ -1322,7 +1402,13 @@ private fun TransferFlowPreviewStrip(
     }
 
     val fromBefore = if (isDeposit) availableBalance else savingsBalance
-    val fromAfter = if (transferAmount > 0.0) (fromBefore - transferAmount) else fromBefore
+    val fromAfter = if (isDeposit && fromExternal) {
+        availableBalance
+    } else if (transferAmount > 0.0) {
+        (fromBefore - transferAmount)
+    } else {
+        fromBefore
+    }
     val toBefore = when (mode) {
         SavingsTransferMode.DEPOSIT -> savingsBalance
         SavingsTransferMode.WITHDRAW -> availableBalance
@@ -1342,20 +1428,26 @@ private fun TransferFlowPreviewStrip(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = fromLabel,
-                color = colors.textMuted,
+                color = if (isDeposit && fromExternal) colors.adaptiveCyan else colors.textMuted,
                 fontSize = typo.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = isolateLtr(
-                    if (transferAmount > 0.0) {
+                    if (isDeposit && fromExternal) {
+                        formatDzd(availableBalance, currencyCode, isStealth)
+                    } else if (transferAmount > 0.0) {
                         formatDzd(fromAfter, currencyCode, isStealth)
                     } else {
                         formatDzd(fromBefore, currencyCode, isStealth)
                     }
                 ),
-                color = if (transferAmount > 0.0) colors.textPrimary else colors.textSecondary,
+                color = when {
+                    isDeposit && fromExternal -> colors.adaptiveCyan
+                    transferAmount > 0.0 -> colors.textPrimary
+                    else -> colors.textSecondary
+                },
                 fontSize = typo.bodySm,
                 fontWeight = FontWeight.Bold,
                 style = TextStyle(fontFeatureSettings = "tnum"),

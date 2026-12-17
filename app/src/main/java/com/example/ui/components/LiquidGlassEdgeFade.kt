@@ -127,9 +127,9 @@ fun LiquidGlassEdgeFadeOverlay(
     val mistColor = colors.bgStart
     val isDark = colors.isDark
     val density = LocalDensity.current
-    val bottomBlurPx = with(density) { blurRadius.toPx().coerceIn(0f, 36f) }
+    val bottomBlurPx = with(density) { blurRadius.toPx().coerceIn(0f, 48f) }
     val topBlurPx = if (applyTopLabOptics) {
-        with(density) { optics.blurRadiusDp.dp.toPx().coerceIn(0f, 36f) }
+        with(density) { (optics.blurRadiusDp * 1.15f).dp.toPx().coerceIn(0f, 54f) }
     } else {
         bottomBlurPx
     }
@@ -178,6 +178,7 @@ fun LiquidGlassEdgeFadeOverlay(
                 isDark = isDark,
                 backdropState = activeBackdrop,
                 blurEffect = cachedBottomBlurEffect,
+                accentGlowColor = colors.primaryNeon,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
@@ -198,29 +199,41 @@ private fun EdgeFadeBlurBand(
 ) {
     val bandOriginInRoot = remember { mutableStateOf(Offset.Zero) }
     val hasHardwareBlur = backdropState != null && blurEffect != null
-    val falloff = optics?.edgeFalloff?.coerceIn(0.15f, 1.0f) ?: 0.58f
+    val falloff = optics?.edgeFalloff?.coerceIn(0.15f, 1.0f) ?: 0.54f
     val peakMistAlpha = if (optics != null) {
         val baseTint = if (isDark) {
-            optics.tintAlpha.coerceIn(0.10f, 0.85f)
+            (optics.tintAlpha + 0.05f).coerceIn(0.14f, 0.88f)
         } else {
-            (optics.tintAlpha + 0.16f).coerceIn(0.24f, 0.88f)
+            (optics.tintAlpha + 0.20f).coerceIn(0.28f, 0.90f)
         }
-        if (hasHardwareBlur) baseTint else (baseTint + 0.16f).coerceAtMost(0.84f)
+        if (hasHardwareBlur) baseTint else (baseTint + 0.16f).coerceAtMost(0.86f)
     } else {
         when {
-            hasHardwareBlur && isDark -> 0.34f
-            hasHardwareBlur && !isDark -> 0.38f
-            isDark -> 0.56f
-            else -> 0.62f
+            hasHardwareBlur && isDark -> 0.40f
+            hasHardwareBlur && !isDark -> 0.46f
+            isDark -> 0.60f
+            else -> 0.66f
         }
     }
     val accentGlowAlpha = if (optics != null && isTop) {
-        (optics.accentGlowAlpha.coerceIn(0f, 1f) * 0.36f).coerceIn(0f, 0.36f)
+        (optics.accentGlowAlpha.coerceIn(0f, 1f) * 0.46f).coerceIn(0f, 0.44f)
+    } else if (hasHardwareBlur && accentGlowColor != Color.Transparent) {
+        if (isTop) {
+            if (isDark) 0.09f else 0.07f
+        } else {
+            if (isDark) 0.06f else 0.045f
+        }
     } else {
         0f
     }
     val specularAlpha = if (optics != null && isTop) {
-        (optics.specularStrength.coerceIn(0f, 1f) * if (isDark) 0.16f else 0.28f).coerceIn(0f, 0.30f)
+        (optics.specularStrength.coerceIn(0f, 1f) * if (isDark) 0.24f else 0.36f).coerceIn(0f, 0.38f)
+    } else if (hasHardwareBlur) {
+        if (isTop) {
+            if (isDark) 0.11f else 0.20f
+        } else {
+            if (isDark) 0.07f else 0.13f
+        }
     } else {
         0f
     }
@@ -248,27 +261,27 @@ private fun EdgeFadeBlurBand(
                     .drawWithCache {
                         val maskBrush = if (isTop) {
                             if (optics != null) {
-                                val peakMask = (0.76f + (1f - falloff) * 0.12f + optics.tintAlpha * 0.12f)
-                                    .coerceIn(0.72f, 0.96f)
-                                val midStop = (0.34f + falloff * 0.24f).coerceIn(0.28f, 0.60f)
-                                val lowStop = (0.62f + falloff * 0.24f).coerceIn(0.56f, 0.88f)
-                                val tailStop = (0.85f + falloff * 0.11f).coerceIn(0.82f, 0.96f)
+                                val peakMask = (0.84f + (1f - falloff) * 0.12f + optics.tintAlpha * 0.10f)
+                                    .coerceIn(0.78f, 0.98f)
+                                val midStop = (0.38f + falloff * 0.22f).coerceIn(0.32f, 0.62f)
+                                val lowStop = (0.66f + falloff * 0.22f).coerceIn(0.60f, 0.90f)
+                                val tailStop = (0.87f + falloff * 0.09f).coerceIn(0.84f, 0.97f)
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
                                         0.00f to Color.Black.copy(alpha = peakMask),
-                                        midStop to Color.Black.copy(alpha = peakMask * 0.78f),
-                                        lowStop to Color.Black.copy(alpha = peakMask * 0.38f),
-                                        tailStop to Color.Black.copy(alpha = 0.10f),
+                                        midStop to Color.Black.copy(alpha = peakMask * 0.84f),
+                                        lowStop to Color.Black.copy(alpha = peakMask * 0.45f),
+                                        tailStop to Color.Black.copy(alpha = 0.14f),
                                         1.00f to Color.Transparent
                                     )
                                 )
                             } else {
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
-                                        0.00f to Color.Black.copy(alpha = 0.90f),
-                                        0.44f to Color.Black.copy(alpha = 0.72f),
-                                        0.72f to Color.Black.copy(alpha = 0.36f),
-                                        0.89f to Color.Black.copy(alpha = 0.11f),
+                                        0.00f to Color.Black.copy(alpha = 0.95f),
+                                        0.48f to Color.Black.copy(alpha = 0.79f),
+                                        0.75f to Color.Black.copy(alpha = 0.44f),
+                                        0.91f to Color.Black.copy(alpha = 0.14f),
                                         1.00f to Color.Transparent
                                     )
                                 )
@@ -277,10 +290,10 @@ private fun EdgeFadeBlurBand(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0.00f to Color.Transparent,
-                                    0.11f to Color.Black.copy(alpha = 0.11f),
-                                    0.28f to Color.Black.copy(alpha = 0.36f),
-                                    0.56f to Color.Black.copy(alpha = 0.72f),
-                                    1.00f to Color.Black.copy(alpha = 0.90f)
+                                    0.09f to Color.Black.copy(alpha = 0.14f),
+                                    0.25f to Color.Black.copy(alpha = 0.44f),
+                                    0.52f to Color.Black.copy(alpha = 0.79f),
+                                    1.00f to Color.Black.copy(alpha = 0.95f)
                                 )
                             )
                         }
@@ -318,14 +331,14 @@ private fun EdgeFadeBlurBand(
             modifier = Modifier
                 .matchParentSize()
                 .drawWithCache {
-                    val midMistStop = if (optics != null) (0.36f + falloff * 0.22f).coerceIn(0.32f, 0.62f) else 0.46f
-                    val lowMistStop = if (optics != null) (0.68f + falloff * 0.20f).coerceIn(0.62f, 0.90f) else 0.76f
+                    val midMistStop = if (optics != null) (0.38f + falloff * 0.22f).coerceIn(0.34f, 0.64f) else 0.48f
+                    val lowMistStop = if (optics != null) (0.70f + falloff * 0.19f).coerceIn(0.64f, 0.90f) else 0.78f
                     val mistBrush = if (isTop) {
                         Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.00f to mistColor.copy(alpha = peakMistAlpha),
-                                midMistStop to mistColor.copy(alpha = peakMistAlpha * 0.58f),
-                                lowMistStop to mistColor.copy(alpha = peakMistAlpha * 0.22f),
+                                midMistStop to mistColor.copy(alpha = peakMistAlpha * 0.62f),
+                                lowMistStop to mistColor.copy(alpha = peakMistAlpha * 0.25f),
                                 1.00f to Color.Transparent
                             )
                         )
@@ -333,29 +346,49 @@ private fun EdgeFadeBlurBand(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
                                 0.00f to Color.Transparent,
-                                0.24f to mistColor.copy(alpha = peakMistAlpha * 0.22f),
-                                0.54f to mistColor.copy(alpha = peakMistAlpha * 0.58f),
+                                0.22f to mistColor.copy(alpha = peakMistAlpha * 0.25f),
+                                0.52f to mistColor.copy(alpha = peakMistAlpha * 0.62f),
                                 1.00f to mistColor.copy(alpha = peakMistAlpha)
                             )
                         )
                     }
                     val glowBrush = if (accentGlowAlpha > 0.004f) {
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.00f to accentGlowColor.copy(alpha = accentGlowAlpha),
-                                midMistStop to accentGlowColor.copy(alpha = accentGlowAlpha * 0.34f),
-                                1.00f to Color.Transparent
+                        if (isTop) {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to accentGlowColor.copy(alpha = accentGlowAlpha),
+                                    midMistStop to accentGlowColor.copy(alpha = accentGlowAlpha * 0.36f),
+                                    1.00f to Color.Transparent
+                                )
                             )
-                        )
+                        } else {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.Transparent,
+                                    (1f - midMistStop) to accentGlowColor.copy(alpha = accentGlowAlpha * 0.34f),
+                                    1.00f to accentGlowColor.copy(alpha = accentGlowAlpha)
+                                )
+                            )
+                        }
                     } else null
                     val specularBrush = if (specularAlpha > 0.004f) {
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.00f to Color.White.copy(alpha = specularAlpha),
-                                0.28f to Color.White.copy(alpha = specularAlpha * 0.28f),
-                                0.55f to Color.Transparent
+                        if (isTop) {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = specularAlpha),
+                                    0.28f to Color.White.copy(alpha = specularAlpha * 0.30f),
+                                    0.58f to Color.Transparent
+                                )
                             )
-                        )
+                        } else {
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.44f to Color.Transparent,
+                                    0.74f to Color.White.copy(alpha = specularAlpha * 0.28f),
+                                    1.00f to Color.White.copy(alpha = specularAlpha)
+                                )
+                            )
+                        }
                     } else null
                     onDrawBehind {
                         drawRect(brush = mistBrush)

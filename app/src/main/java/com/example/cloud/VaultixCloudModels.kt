@@ -87,6 +87,7 @@ data class CloudVaultSettings(
     val autoLockTimeoutSeconds: Int = 30,
     val hasCompletedPermissionsOnboarding: Boolean = false,
     val savingsWalletBalance: Double = 0.0,
+    val savingsExternalBalance: Double = 0.0,
     val savingsGoalAmount: Double = 0.0,
     val savingsHistoryJson: String = "[]",
     val includeAssetsInSavingsTotal: Boolean = false,

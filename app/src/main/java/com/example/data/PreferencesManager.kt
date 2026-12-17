@@ -21,6 +21,7 @@ data class UserSettings(
     val lastBackupTimestamp: Long = 0L,
     val stealthMode: Boolean = false,
     val savingsWalletBalance: Double = 0.0,
+    val savingsExternalBalance: Double = 0.0,
     val savingsGoalAmount: Double = 0.0,
     val savingsHistoryJson: String = "[]",
     val includeAssetsInSavingsTotal: Boolean = false,
@@ -718,6 +719,7 @@ class PreferencesManager(context: Context) {
             lastBackupTimestamp = safeLong(all, "last_backup_time", 0L),
             stealthMode = safeBoolean(all, "stealth_mode", false),
             savingsWalletBalance = savedSavings,
+            savingsExternalBalance = safeDouble(all, "savings_external_balance", 0.0).coerceAtLeast(0.0),
             savingsGoalAmount = safeDouble(all, "savings_goal_amount", 0.0),
             savingsHistoryJson = safeString(all, "savings_history_json", "[]"),
             includeAssetsInSavingsTotal = safeBoolean(all, "include_assets_in_savings_total", false),
@@ -908,6 +910,7 @@ class PreferencesManager(context: Context) {
                 .putLong("last_backup_time", finalUpdated.lastBackupTimestamp)
                 .putBoolean("stealth_mode", finalUpdated.stealthMode)
                 .putString("savings_wallet_balance", finalUpdated.savingsWalletBalance.toString())
+                .putString("savings_external_balance", finalUpdated.savingsExternalBalance.coerceAtLeast(0.0).toString())
                 .putString("savings_goal_amount", finalUpdated.savingsGoalAmount.toString())
                 .putString("savings_history_json", finalUpdated.savingsHistoryJson)
                 .putBoolean("include_assets_in_savings_total", finalUpdated.includeAssetsInSavingsTotal)

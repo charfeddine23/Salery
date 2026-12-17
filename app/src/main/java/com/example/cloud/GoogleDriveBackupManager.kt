@@ -525,6 +525,7 @@ object GoogleDriveBackupManager {
                 vaultKeysJson = userConfig.vaultKeysJson,
                 ccpAccountsJson = userConfig.ccpAccountsJson,
                 savingsWalletBalance = userConfig.savingsWalletBalance,
+                savingsExternalBalance = userConfig.savingsExternalBalance,
                 savingsGoalAmount = userConfig.savingsGoalAmount,
                 savingsHistoryJson = userConfig.savingsHistoryJson,
                 includeAssetsInSavingsTotal = userConfig.includeAssetsInSavingsTotal,

@@ -60,7 +60,7 @@ fun FinancialInsightsScreen(
     binanceHoldings: List<CryptoHoldingEntry> = emptyList(),
     binancePrices: Map<String, CryptoMarketPriceEntry> = emptyMap(),
     onBackClick: () -> Unit,
-    onTransferToSavings: (Double) -> Unit = {},
+    onTransferToSavings: (Double, Boolean) -> Unit = { _, _ -> },
     onWithdrawFromSavings: (Double) -> Unit = {},
     onSpendFromSavings: (Double, String, String, String) -> Unit = { _, _, _, _ -> },
     onSetSavingsGoal: (Double) -> Unit = {},

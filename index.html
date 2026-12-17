@@ -1341,8 +1341,20 @@
     const STORAGE_KEYS = {
       CONFIG_OVERRIDE: "vaultix_web_firebase_config_v1",
       LOCAL_STATE: "vaultix_web_state_v1",
-      SESSION_SECRET_KEY: "vaultix_web_session_v1"
+      SESSION_SECRET_KEY: "vaultix_web_session_v1",
+      DISPLAY_CONTAINERS: "vaultix_web_display_containers_v1",
+      GUEST_ACTIVE: "vaultix_web_guest_active_v1"
     };
+
+    const VALID_DISPLAY_ROUTES = new Set([
+      "cards_hub", "dashboard", "income", "expenses", "debts", "insights",
+      "assets_vault", "gold_asset_editor", "binance_wallet", "visa_coming_soon",
+      "keys", "ccps", "square", "baridimob_sync", "settings_account",
+      "settings_authorisation", "settings_appearance", "theme_engine",
+      "liquid_glass_demo", "settings_security", "settings_language", "settings_developer"
+    ]);
+    const VALID_TX_SORTS = new Set(["DATE_DESC", "DATE_ASC", "AMT_DESC", "AMT_ASC"]);
+    const VALID_DEBT_SORTS = new Set(["DUE_ASC", "AMT_DESC", "CREATED_DESC"]);
 
     const PRIMARY_GLASS_DEFAULTS = {
       liquidGlassLabEnabled: false,
@@ -2140,6 +2152,7 @@
         autoLockTimeoutSeconds: 30,
         hasCompletedPermissionsOnboarding: true,
         savingsWalletBalance: 0,
+        savingsExternalBalance: 0,
         savingsGoalAmount: 0,
         savingsHistoryJson: "[]",
         includeAssetsInSavingsTotal: true,
@@ -2272,20 +2285,33 @@
       dismissedFailedIds: [],
       vaultKeys: [],
       ccpAccounts: [],
-      // UI filter/tab states
+      // UI filter/tab/container states
       txTab: "EXPENSE",
       txSearchIncome: "",
       txSearchExpense: "",
+      txCatIncome: "ALL",
+      txCatExpense: "ALL",
+      txSortIncome: "DATE_DESC",
+      txSortExpense: "DATE_DESC",
       debtTab: "OWED_BY_ME",
       debtShowPaid: false,
+      debtSort: "DUE_ASC",
+      insightsShowAllHistory: false,
       smsTab: 0,
+      smsArchiveSearch: "",
+      smsShowAllArchive: false,
       keyCatFilter: "ALL",
       keySearch: "",
       ccpSearch: "",
       squareSearch: "",
       squareGoldUsed: false,
+      squareCalcAmt: 100,
+      squareCalcCur: "EUR",
       themeCatFilter: "ALL",
       flippedCardSlot: null,
+      scrollTop: 0,
+      __pendingRestoreScrollTop: null,
+      __activeDisplayRealmLoaded: null,
       revealedCardSecrets: {},
       revealedKeyIds: {},
       refreshingMarkets: false,
@@ -2295,6 +2321,211 @@
       pendingImportText: null,
       confirmAction: null
     };
+
+    function activeDisplayRealmId() {
+      if (S.user && S.user.uid && !S.isGuest) {
+        return `cloud_${String(S.user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}`;
+      }
+      if (S.isGuest) return "guest_local";
+      return null;
+    }
+
+    function defaultDisplayContainerState() {
+      return {
+        route: "cards_hub",
+        routeHistory: [],
+        activeCardSlot: "CLASSIC",
+        flippedCardSlot: null,
+        txSearchIncome: "",
+        txSearchExpense: "",
+        txCatIncome: "ALL",
+        txCatExpense: "ALL",
+        txSortIncome: "DATE_DESC",
+        txSortExpense: "DATE_DESC",
+        debtTab: "OWED_BY_ME",
+        debtShowPaid: false,
+        debtSort: "DUE_ASC",
+        insightsShowAllHistory: false,
+        smsTab: 0,
+        smsArchiveSearch: "",
+        smsShowAllArchive: false,
+        keyCatFilter: "ALL",
+        keySearch: "",
+        ccpSearch: "",
+        squareSearch: "",
+        squareGoldUsed: false,
+        squareCalcAmt: 100,
+        squareCalcCur: "EUR",
+        themeCatFilter: "ALL",
+        scrollTop: 0,
+        updatedAtMillis: 0
+      };
+    }
+
+    function sanitizeDisplayContainerState(raw) {
+      const def = defaultDisplayContainerState();
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return def;
+      const route = VALID_DISPLAY_ROUTES.has(raw.route) ? raw.route : def.route;
+      const routeHistory = Array.isArray(raw.routeHistory)
+        ? raw.routeHistory.filter((r) => typeof r === "string" && VALID_DISPLAY_ROUTES.has(r)).slice(-24)
+        : [];
+      const activeCardSlot = normalizeCardSlot(raw.activeCardSlot) || def.activeCardSlot;
+      const flippedCardSlot = raw.flippedCardSlot ? (normalizeCardSlot(raw.flippedCardSlot) || null) : null;
+      const incCatIds = new Set(INCOME_CATEGORIES.map((c) => c.id));
+      const expCatIds = new Set(EXPENSE_CATEGORIES.map((c) => c.id));
+      const curCodes = new Set(SQUARE_CURRENCIES.map((c) => c.code));
+      const themeCats = new Set(THEME_CATEGORIES.map((c) => c.id));
+      const calcAmtNum = Number(raw.squareCalcAmt);
+      return {
+        route,
+        routeHistory,
+        activeCardSlot,
+        flippedCardSlot,
+        txSearchIncome: String(raw.txSearchIncome || "").slice(0, 120),
+        txSearchExpense: String(raw.txSearchExpense || "").slice(0, 120),
+        txCatIncome: (raw.txCatIncome === "ALL" || incCatIds.has(raw.txCatIncome)) ? raw.txCatIncome : "ALL",
+        txCatExpense: (raw.txCatExpense === "ALL" || expCatIds.has(raw.txCatExpense)) ? raw.txCatExpense : "ALL",
+        txSortIncome: VALID_TX_SORTS.has(raw.txSortIncome) ? raw.txSortIncome : "DATE_DESC",
+        txSortExpense: VALID_TX_SORTS.has(raw.txSortExpense) ? raw.txSortExpense : "DATE_DESC",
+        debtTab: raw.debtTab === "OWED_TO_ME" ? "OWED_TO_ME" : "OWED_BY_ME",
+        debtShowPaid: Boolean(raw.debtShowPaid),
+        debtSort: VALID_DEBT_SORTS.has(raw.debtSort) ? raw.debtSort : "DUE_ASC",
+        insightsShowAllHistory: Boolean(raw.insightsShowAllHistory),
+        smsTab: clamp(Math.round(Number(raw.smsTab ?? 0)), 0, 3),
+        smsArchiveSearch: String(raw.smsArchiveSearch || "").slice(0, 120),
+        smsShowAllArchive: Boolean(raw.smsShowAllArchive),
+        keyCatFilter: ["ALL", "APP", "BANK", "EMAIL", "PIN"].includes(raw.keyCatFilter) ? raw.keyCatFilter : "ALL",
+        keySearch: String(raw.keySearch || "").slice(0, 120),
+        ccpSearch: String(raw.ccpSearch || "").slice(0, 120),
+        squareSearch: String(raw.squareSearch || "").slice(0, 120),
+        squareGoldUsed: Boolean(raw.squareGoldUsed),
+        squareCalcAmt: (Number.isFinite(calcAmtNum) && calcAmtNum >= 0 && calcAmtNum <= 1e12) ? calcAmtNum : 100,
+        squareCalcCur: curCodes.has(raw.squareCalcCur) ? raw.squareCalcCur : "EUR",
+        themeCatFilter: themeCats.has(raw.themeCatFilter) ? raw.themeCatFilter : "ALL",
+        scrollTop: clamp(Math.round(Number(raw.scrollTop || 0)), 0, 50000),
+        updatedAtMillis: Math.max(0, Math.round(Number(raw.updatedAtMillis || 0)))
+      };
+    }
+
+    function readDisplayStoreMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.DISPLAY_CONTAINERS);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function writeDisplayStoreMap(map) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.DISPLAY_CONTAINERS, JSON.stringify(map));
+      } catch {}
+    }
+
+    function getCurrentStageScrollTop() {
+      if (typeof window === "undefined" || typeof document === "undefined") return Number(S.scrollTop || 0);
+      const stageEl = document.getElementById("screenHost");
+      return clamp(Math.round(Math.max(
+        Number(window.scrollY || 0),
+        Number(document.documentElement?.scrollTop || 0),
+        Number(stageEl?.scrollTop || 0)
+      )), 0, 50000);
+    }
+
+    function collectDisplayContainerState() {
+      return sanitizeDisplayContainerState({
+        route: S.route,
+        routeHistory: S.routeHistory,
+        activeCardSlot: S.activeCardSlot,
+        flippedCardSlot: S.flippedCardSlot,
+        txSearchIncome: S.txSearchIncome,
+        txSearchExpense: S.txSearchExpense,
+        txCatIncome: S.txCatIncome,
+        txCatExpense: S.txCatExpense,
+        txSortIncome: S.txSortIncome,
+        txSortExpense: S.txSortExpense,
+        debtTab: S.debtTab,
+        debtShowPaid: S.debtShowPaid,
+        debtSort: S.debtSort,
+        insightsShowAllHistory: S.insightsShowAllHistory,
+        smsTab: S.smsTab,
+        smsArchiveSearch: S.smsArchiveSearch,
+        smsShowAllArchive: S.smsShowAllArchive,
+        keyCatFilter: S.keyCatFilter,
+        keySearch: S.keySearch,
+        ccpSearch: S.ccpSearch,
+        squareSearch: S.squareSearch,
+        squareGoldUsed: S.squareGoldUsed,
+        squareCalcAmt: S.squareCalcAmt,
+        squareCalcCur: S.squareCalcCur,
+        themeCatFilter: S.themeCatFilter,
+        scrollTop: getCurrentStageScrollTop(),
+        updatedAtMillis: Date.now()
+      });
+    }
+
+    function saveDisplayContainerState(realmOverride = null) {
+      const realm = realmOverride || activeDisplayRealmId();
+      if (!realm) return null;
+      const clean = collectDisplayContainerState();
+      S.scrollTop = clean.scrollTop;
+      const map = readDisplayStoreMap();
+      map[realm] = clean;
+      writeDisplayStoreMap(map);
+      return clean;
+    }
+
+    function applyDisplayContainerState(raw) {
+      const clean = sanitizeDisplayContainerState(raw);
+      S.route = clean.route;
+      S.routeHistory = [...clean.routeHistory];
+      S.activeCardSlot = clean.activeCardSlot;
+      S.flippedCardSlot = clean.flippedCardSlot;
+      S.txSearchIncome = clean.txSearchIncome;
+      S.txSearchExpense = clean.txSearchExpense;
+      S.txCatIncome = clean.txCatIncome;
+      S.txCatExpense = clean.txCatExpense;
+      S.txSortIncome = clean.txSortIncome;
+      S.txSortExpense = clean.txSortExpense;
+      S.debtTab = clean.debtTab;
+      S.debtShowPaid = clean.debtShowPaid;
+      S.debtSort = clean.debtSort;
+      S.insightsShowAllHistory = clean.insightsShowAllHistory;
+      S.smsTab = clean.smsTab;
+      S.smsArchiveSearch = clean.smsArchiveSearch;
+      S.smsShowAllArchive = clean.smsShowAllArchive;
+      S.keyCatFilter = clean.keyCatFilter;
+      S.keySearch = clean.keySearch;
+      S.ccpSearch = clean.ccpSearch;
+      S.squareSearch = clean.squareSearch;
+      S.squareGoldUsed = clean.squareGoldUsed;
+      S.squareCalcAmt = clean.squareCalcAmt;
+      S.squareCalcCur = clean.squareCalcCur;
+      S.themeCatFilter = clean.themeCatFilter;
+      S.scrollTop = clean.scrollTop;
+      S.__pendingRestoreScrollTop = clean.scrollTop;
+      return clean;
+    }
+
+    function loadDisplayContainerState(realmOverride = null) {
+      const realm = realmOverride || activeDisplayRealmId();
+      if (!realm) return false;
+      const map = readDisplayStoreMap();
+      if (!map[realm]) return false;
+      applyDisplayContainerState(map[realm]);
+      return true;
+    }
+
+    function clearDisplayRealmState(realmId) {
+      if (!realmId) return;
+      const map = readDisplayStoreMap();
+      if (Object.prototype.hasOwnProperty.call(map, realmId)) {
+        delete map[realmId];
+        writeDisplayStoreMap(map);
+      }
+    }
 
     function rebuildParsedCaches() {
       S.savingsHistory = safeJsonParse(S.primary.savingsHistoryJson, []);
@@ -2550,9 +2781,10 @@
         else if (tx.type === "EXPENSE") totalExpense += amt;
       }
       const savingsWallet = Number(S.primary.savingsWalletBalance || 0);
+      const savingsExternal = Math.max(0, Number(S.primary.savingsExternalBalance || 0));
       const baseBal = S.hasCloudPrimaryDoc ? 0 : Number(S.baseBalance || 0);
       const grossBalance = baseBal + totalIncome - totalExpense;
-      const availableLiquidity = grossBalance - savingsWallet;
+      const availableLiquidity = grossBalance - savingsWallet + savingsExternal;
       let owedByMe = 0, owedToMe = 0;
       for (const d of S.debts) {
         if (d.paid) continue;
@@ -2771,6 +3003,7 @@
         autoLockTimeoutSeconds: clamp(Math.round(Number(p.autoLockTimeoutSeconds ?? 30)), -1, 3600),
         hasCompletedPermissionsOnboarding: Boolean(p.hasCompletedPermissionsOnboarding),
         savingsWalletBalance: Math.max(0, Number(p.savingsWalletBalance || 0)),
+        savingsExternalBalance: Math.max(0, Number(p.savingsExternalBalance || 0)),
         savingsGoalAmount: Math.max(0, Number(p.savingsGoalAmount || 0)),
         savingsHistoryJson: String(p.savingsHistoryJson || "[]").slice(0, 199000),
         includeAssetsInSavingsTotal: Boolean(p.includeAssetsInSavingsTotal),
@@ -3089,15 +3322,10 @@
       S.confirmAction = null;
       S.revealedCardSecrets = {};
       S.revealedKeyIds = {};
-      S.flippedCardSlot = null;
-      S.txSearchIncome = "";
-      S.txSearchExpense = "";
-      S.keySearch = "";
-      S.ccpSearch = "";
-      S.squareSearch = "";
+      applyDisplayContainerState(defaultDisplayContainerState());
+      S.__pendingRestoreScrollTop = null;
+      S.__activeDisplayRealmLoaded = null;
       S.smsTestInput = "";
-      S.route = "cards_hub";
-      S.routeHistory = [];
       S.drawerOpen = false;
       S.syncStatus = "Local";
       S.lastSyncMillis = 0;
@@ -3423,11 +3651,15 @@
     }
 
     function navigate(route, addHistory = true) {
-      if (S.route === route) { S.drawerOpen = false; render(); return; }
+      const targetRoute = VALID_DISPLAY_ROUTES.has(route) ? route : "cards_hub";
+      if (S.route === targetRoute) { S.drawerOpen = false; saveDisplayContainerState(); render(); return; }
       if (addHistory) S.routeHistory.push(S.route);
       if (S.routeHistory.length > 24) S.routeHistory.shift();
-      S.route = route;
+      S.route = targetRoute;
       S.drawerOpen = false;
+      S.scrollTop = 0;
+      S.__pendingRestoreScrollTop = null;
+      saveDisplayContainerState();
       render();
       const stage = document.getElementById("screenHost");
       if (stage) stage.scrollTop = 0;
@@ -3447,10 +3679,19 @@
       if (subBack[S.route]) { navigate(subBack[S.route], false); return; }
       if (S.routeHistory.length) {
         S.route = S.routeHistory.pop();
+        S.scrollTop = 0;
+        S.__pendingRestoreScrollTop = null;
+        saveDisplayContainerState();
         render();
         return;
       }
-      if (S.route !== "cards_hub") { S.route = "cards_hub"; render(); }
+      if (S.route !== "cards_hub") {
+        S.route = "cards_hub";
+        S.scrollTop = 0;
+        S.__pendingRestoreScrollTop = null;
+        saveDisplayContainerState();
+        render();
+      }
     }
 
     function normalizeCardSlot(slot) {
@@ -4744,11 +4985,28 @@
       `;
     }
 
-    function renderTxListHtml(type) {
+    function getFilteredSortedTransactions(type) {
       const items = S.transactions.filter((t) => t.type === type);
       const qVal = type === "INCOME" ? (S.txSearchIncome || "") : (S.txSearchExpense || "");
+      const catFilter = type === "INCOME" ? (S.txCatIncome || "ALL") : (S.txCatExpense || "ALL");
+      const sortMode = type === "INCOME" ? (S.txSortIncome || "DATE_DESC") : (S.txSortExpense || "DATE_DESC");
       const q = qVal.trim().toLowerCase();
-      const filtered = q ? items.filter((t) => `${t.title} ${t.note} ${t.category}`.toLowerCase().includes(q)) : items;
+      let filtered = items.filter((t) => {
+        if (catFilter !== "ALL" && (t.category || "other") !== catFilter) return false;
+        if (q && !`${t.title} ${t.note} ${t.category}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      filtered.sort((a, b) => {
+        if (sortMode === "DATE_ASC") return Number(a.dateMillis || 0) - Number(b.dateMillis || 0);
+        if (sortMode === "AMT_DESC") return Number(b.amount || 0) - Number(a.amount || 0);
+        if (sortMode === "AMT_ASC") return Number(a.amount || 0) - Number(b.amount || 0);
+        return Number(b.dateMillis || 0) - Number(a.dateMillis || 0);
+      });
+      return filtered;
+    }
+
+    function renderTxListHtml(type) {
+      const filtered = getFilteredSortedTransactions(type);
       return filtered.length ? `
         <div class="list-stack">
           ${filtered.map((tx) => renderTxRow(tx)).join("")}
@@ -4761,10 +5019,10 @@
     }
 
     function renderTransactionsScreen(type) {
-      const items = S.transactions.filter((t) => t.type === type);
+      const filtered = getFilteredSortedTransactions(type);
       const qVal = type === "INCOME" ? (S.txSearchIncome || "") : (S.txSearchExpense || "");
-      const q = qVal.trim().toLowerCase();
-      const filtered = q ? items.filter((t) => `${t.title} ${t.note} ${t.category}`.toLowerCase().includes(q)) : items;
+      const activeCat = type === "INCOME" ? (S.txCatIncome || "ALL") : (S.txCatExpense || "ALL");
+      const sortMode = type === "INCOME" ? (S.txSortIncome || "DATE_DESC") : (S.txSortExpense || "DATE_DESC");
       const total = filtered.reduce((acc, t) => acc + Number(t.amount || 0), 0);
       const cats = type === "INCOME" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
@@ -4824,7 +5082,21 @@
           ` : ""}
 
           <div class="glass-card col-gap" style="gap:12px;">
-            <input id="txSearchInput" data-tx-type="${type}" type="search" placeholder="${esc(tr("Search transactions...", "ابحث في المعاملات..."))}" value="${esc(qVal)}" style="width:100%;" />
+            <div class="row-between" style="gap:10px;flex-wrap:wrap;">
+              <input id="txSearchInput" data-tx-type="${type}" type="search" placeholder="${esc(tr("Search transactions...", "ابحث في المعاملات..."))}" value="${esc(qVal)}" style="flex:1;min-width:190px;" />
+              <select id="txSortSelect" data-tx-type="${type}" style="min-width:155px;">
+                <option value="DATE_DESC" ${sortMode === "DATE_DESC" ? "selected" : ""}>${tr("Newest First", "الأحدث أولاً")}</option>
+                <option value="DATE_ASC" ${sortMode === "DATE_ASC" ? "selected" : ""}>${tr("Oldest First", "الأقدم أولاً")}</option>
+                <option value="AMT_DESC" ${sortMode === "AMT_DESC" ? "selected" : ""}>${tr("Highest Amount", "الأعلى مبلغاً")}</option>
+                <option value="AMT_ASC" ${sortMode === "AMT_ASC" ? "selected" : ""}>${tr("Lowest Amount", "الأقل مبلغاً")}</option>
+              </select>
+            </div>
+            <div class="row-wrap" style="gap:6px;">
+              <button class="btn btn-sm ${activeCat === "ALL" ? "btn-primary" : ""}" data-action="tx-cat-filter" data-tx-type="${type}" data-cat="ALL">${tr("All", "الكل")}</button>
+              ${cats.map((c) => `
+                <button class="btn btn-sm ${activeCat === c.id ? "btn-primary" : ""}" data-action="tx-cat-filter" data-tx-type="${type}" data-cat="${c.id}">${c.icon} ${esc(tr(c.en, c.ar))}</button>
+              `).join("")}
+            </div>
             <div id="txListHost">${renderTxListHtml(type)}</div>
           </div>
         </div>
@@ -4835,6 +5107,15 @@
       const all = S.debts;
       const sum = computeFinancialSummary();
       const filtered = all.filter((d) => d.type === S.debtTab && (S.debtShowPaid || !d.paid));
+      filtered.sort((a, b) => {
+        if (S.debtSort === "AMT_DESC") {
+          const rA = Number(a.remainingAmount != null ? a.remainingAmount : a.amount || 0);
+          const rB = Number(b.remainingAmount != null ? b.remainingAmount : b.amount || 0);
+          return rB - rA;
+        }
+        if (S.debtSort === "CREATED_DESC") return Number(b.createdDateMillis || 0) - Number(a.createdDateMillis || 0);
+        return Number(a.dueDateMillis || 0) - Number(b.dueDateMillis || 0);
+      });
       const netDebt = sum.owedToMe - sum.owedByMe;
 
       return `
@@ -4869,6 +5150,11 @@
               <button class="seg-tab ${S.debtTab === "OWED_TO_ME" ? "active" : ""}" data-action="debt-tab" data-tab="OWED_TO_ME">${tr("Owed To Me", "لي")}</button>
             </div>
             <div class="row-wrap">
+              <select id="debtSortSelect" style="min-width:130px;">
+                <option value="DUE_ASC" ${S.debtSort === "DUE_ASC" ? "selected" : ""}>${tr("Due Date", "الاستحقاق")}</option>
+                <option value="AMT_DESC" ${S.debtSort === "AMT_DESC" ? "selected" : ""}>${tr("Highest Amount", "الأعلى مبلغاً")}</option>
+                <option value="CREATED_DESC" ${S.debtSort === "CREATED_DESC" ? "selected" : ""}>${tr("Recently Added", "المضافة حديثاً")}</option>
+              </select>
               <button class="btn btn-sm" data-action="toggle-debt-paid">${S.debtShowPaid ? tr("Hide Settled", "إخفاء المسددة") : tr("Show Settled", "عرض المسددة")}</button>
               <button class="btn btn-sm" data-action="clear-settled-debts">${tr("Clear Settled", "مسح المسددة")}</button>
               <button class="btn btn-sm btn-primary" data-action="open-modal" data-modal="debt">${svgIcon("plus", 14)} ${tr("Add Debt", "إضافة دين")}</button>
@@ -5033,19 +5319,24 @@
           </div>
 
           <div class="glass-card">
-            <div style="font-family:var(--font-display);font-weight:800;font-size:15.5px;margin-bottom:12px;">${tr("Savings Ledger History", "سجل عمليات الادخار")}</div>
+            <div class="row-between" style="margin-bottom:12px;">
+              <div style="font-family:var(--font-display);font-weight:800;font-size:15.5px;">${tr("Savings Ledger History", "سجل عمليات الادخار")}</div>
+              ${S.savingsHistory.length > 20 ? `
+                <button class="btn btn-sm" data-action="toggle-savings-history-all">${S.insightsShowAllHistory ? tr("Show Recent 20", "آخر 20 عملية") : `${tr("Show All", "عرض الكل")} (${S.savingsHistory.length})`}</button>
+              ` : ""}
+            </div>
             ${S.savingsHistory.length ? `
               <div class="list-stack">
-                ${S.savingsHistory.slice(0, 20).map((h) => `
+                ${(S.insightsShowAllHistory ? S.savingsHistory : S.savingsHistory.slice(0, 20)).map((h) => `
                   <div class="tx-row">
                     <div style="display:flex;align-items:center;gap:10px;">
-                      <div class="kpi-ic" style="width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,${h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"} 16%,transparent);color:${h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"};">${svgIcon(h.type === "DEPOSIT" ? "trending-up" : "trending-down", 15)}</div>
+                      <div class="kpi-ic" style="width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,${h.fromExternal ? "var(--secondary)" : h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"} 16%,transparent);color:${h.fromExternal ? "var(--secondary)" : h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"};">${svgIcon(h.type === "DEPOSIT" ? "trending-up" : "trending-down", 15)}</div>
                       <div>
-                        <div style="font-weight:700;font-size:13.5px;">${esc(h.type || "DEPOSIT")} ${h.note ? `• ${esc(h.note)}` : ""}</div>
+                        <div style="font-weight:700;font-size:13.5px;">${esc(h.title || h.type || "DEPOSIT")}${h.fromExternal ? ` <span class="badge" style="font-size:10.5px;padding:2px 7px;margin-inline-start:6px;">${tr("Outside Wallet", "من خارج المحفظة")}</span>` : ""}${h.note ? ` • ${esc(h.note)}` : ""}</div>
                         <div style="font-size:11.5px;color:var(--text-muted);">${fmtDateTime(h.dateMillis || h.timestampMillis)}</div>
                       </div>
                     </div>
-                    <div class="tabular-nums" style="font-weight:800;color:${h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"};">${maskStealth(esc(fmtDzd(h.amount)))}</div>
+                    <div class="tabular-nums" style="font-weight:800;color:${h.fromExternal ? "var(--secondary)" : h.type === "DEPOSIT" ? "var(--success)" : "var(--warning)"};">${maskStealth(esc(fmtDzd(h.amount)))}</div>
                   </div>
                 `).join("")}
               </div>
@@ -5673,23 +5964,40 @@
               `).join("") : `<div class="glass-card" style="text-align:center;padding:28px;color:var(--text-muted);">${tr("No failed or reversed SMS operations.", "لا توجد عمليات فاشلة أو مستردة.")}</div>`}
             </div>
           ` : `
-            <div class="col-gap">
-              ${S.archivedSms.length ? S.archivedSms.slice(0, 50).map((a) => `
-                <div class="glass-card col-gap" style="gap:8px;">
-                  <div class="row-between">
-                    <div style="font-weight:800;display:flex;align-items:center;gap:8px;">
-                      <span style="color:var(--primary);display:inline-flex;">${svgIcon("lock", 14)}</span>
-                      <span>${esc(a.senderPlain || "ALG Poste")}</span>
-                      <span class="badge badge-primary">${esc(a.studyStatus || "ARCHIVED")}</span>
-                    </div>
-                    <span style="font-size:11px;color:var(--text-muted);">${fmtDateTime(a.receivedAtMillis)}</span>
-                  </div>
-                  <div style="font-size:12.5px;color:var(--text-secondary);">${esc(a.rawBodyPlain || "")}</div>
-                  ${a.extractedBalance != null ? `<div style="font-size:11.5px;color:var(--success);font-weight:700;">${tr("Extracted Balance", "الرصيد المستخرج")}: ${fmtDzd(a.extractedBalance)}</div>` : ""}
-                </div>
-              `).join("") : `<div class="glass-card" style="text-align:center;padding:28px;color:var(--text-muted);">${tr("Permanent encrypted archive is empty on cloud.", "الأرشيف المشفر فارغ حالياً.")}</div>`}
-            </div>
+            ${renderSmsArchiveSectionHtml()}
           `}
+        </div>
+      `;
+    }
+
+    function renderSmsArchiveSectionHtml() {
+      const q = (S.smsArchiveSearch || "").trim().toLowerCase();
+      const filtered = q
+        ? S.archivedSms.filter((a) => `${a.senderPlain || ""} ${a.rawBodyPlain || ""} ${a.studyStatus || ""}`.toLowerCase().includes(q))
+        : S.archivedSms;
+      const shown = S.smsShowAllArchive ? filtered : filtered.slice(0, 50);
+      return `
+        <div class="glass-card row-between" style="gap:10px;flex-wrap:wrap;">
+          <input id="smsArchiveSearchInput" type="search" placeholder="${esc(tr("Search archived SMS...", "ابحث في الأرشيف..."))}" value="${esc(S.smsArchiveSearch || "")}" style="flex:1;min-width:190px;" />
+          ${filtered.length > 50 ? `
+            <button class="btn btn-sm" data-action="toggle-sms-archive-all">${S.smsShowAllArchive ? tr("Show Recent 50", "أحدث 50 رسالة") : `${tr("Show All", "عرض الكل")} (${filtered.length})`}</button>
+          ` : ""}
+        </div>
+        <div id="smsArchiveHost" class="col-gap">
+          ${shown.length ? shown.map((a) => `
+            <div class="glass-card col-gap" style="gap:8px;">
+              <div class="row-between">
+                <div style="font-weight:800;display:flex;align-items:center;gap:8px;">
+                  <span style="color:var(--primary);display:inline-flex;">${svgIcon("lock", 14)}</span>
+                  <span>${esc(a.senderPlain || "ALG Poste")}</span>
+                  <span class="badge badge-primary">${esc(a.studyStatus || "ARCHIVED")}</span>
+                </div>
+                <span style="font-size:11px;color:var(--text-muted);">${fmtDateTime(a.receivedAtMillis)}</span>
+              </div>
+              <div style="font-size:12.5px;color:var(--text-secondary);">${esc(a.rawBodyPlain || "")}</div>
+              ${a.extractedBalance != null ? `<div style="font-size:11.5px;color:var(--success);font-weight:700;">${tr("Extracted Balance", "الرصيد المستخرج")}: ${fmtDzd(a.extractedBalance)}</div>` : ""}
+            </div>
+          `).join("") : `<div class="glass-card" style="text-align:center;padding:28px;color:var(--text-muted);">${tr("Permanent encrypted archive is empty on cloud.", "الأرشيف المشفر فارغ حالياً.")}</div>`}
         </div>
       `;
     }
@@ -6145,6 +6453,17 @@
       }
       host.innerHTML = `<div class="stage-inner">${html}</div>`;
 
+      if (S.__pendingRestoreScrollTop !== null && S.__pendingRestoreScrollTop !== undefined) {
+        const restoreY = S.__pendingRestoreScrollTop;
+        S.__pendingRestoreScrollTop = null;
+        requestAnimationFrame(() => {
+          if (restoreY > 0) {
+            window.scrollTo({ top: restoreY, behavior: "instant" });
+            if (host) host.scrollTop = restoreY;
+          }
+        });
+      }
+
       if (preserveId) {
         const nextEl = document.getElementById(preserveId);
         if (nextEl) {
@@ -6327,9 +6646,25 @@
         `;
       } else if (type === "savings") {
         const mode = ctx.mode || "DEPOSIT";
+        const fromExt = mode === "DEPOSIT" && ctx.source === "EXTERNAL";
         title = mode === "DEPOSIT" ? tr("Deposit to Savings", "إيداع في الادخار") : mode === "WITHDRAW" ? tr("Withdraw to Cash", "سحب للسيولة") : tr("Spend Directly from Savings", "صرف مباشر من الادخار");
         body = `
           <form id="modalSavingsForm" class="col-gap" data-mode="${mode}">
+            ${mode === "DEPOSIT" ? `
+              <div class="field">
+                <label>${tr("Deposit Source", "مصدر الإيداع")}</label>
+                <input type="hidden" id="msvSource" value="${fromExt ? "EXTERNAL" : "WALLET"}" />
+                <div class="pill-tabs" style="width:100%;">
+                  <button type="button" class="pill-tab ${!fromExt ? "active" : ""}" style="flex:1;" data-action="modal-switch-savings-source" data-source="WALLET">${tr("From Wallet Balance", "من رصيد المحفظة")}</button>
+                  <button type="button" class="pill-tab ${fromExt ? "active" : ""}" style="flex:1;" data-action="modal-switch-savings-source" data-source="EXTERNAL">${tr("Outside Wallet", "من خارج المحفظة")}</button>
+                </div>
+                <div id="msvSourceHint" style="font-size:12px;color:var(--text-muted);margin-top:6px;">
+                  ${fromExt
+                    ? tr("Added directly without reducing wallet balance or adding to Income.", "يُضاف للادخار مباشرة دون سحب من رصيدك أو إضافته للدخل.")
+                    : tr("Transfers from your available wallet balance into Savings.", "يُحوّل من رصيدك المتاح إلى محفظة الادخار.")}
+                </div>
+              </div>
+            ` : ""}
             <div class="field"><label>${tr("Amount (DZD)", "المبلغ (دج)")}</label><input id="msvAmt" type="number" step="0.01" min="1" required /></div>
             <div class="field"><label>${tr("Note / Purpose", "ملاحظة")}</label><input id="msvNote" /></div>
             <button type="submit" class="btn btn-primary">${tr("Confirm", "تأكيد")}</button>
@@ -6425,13 +6760,15 @@
       } else if (type === "squareCalc") {
         title = tr("Square DZD Converter", "حاسبة السكوار والذهب");
         const fxList = (S.squareSnapshot?.currencies?.length ? S.squareSnapshot.currencies : SQUARE_CURRENCIES.map((c) => ({ code: c.code, parallelSellDzd: c.defSell, bankRateDzd: c.defBank })));
+        const initAmt = Number.isFinite(Number(S.squareCalcAmt)) ? Number(S.squareCalcAmt) : 100;
+        const initCur = fxList.some((c) => c.code === S.squareCalcCur) ? S.squareCalcCur : fxList[0]?.code;
         body = `
           <div class="col-gap">
             <div class="grid-2">
-              <div class="field"><label>${tr("Amount", "المبلغ")}</label><input id="calcAmt" type="number" step="0.01" value="100" /></div>
+              <div class="field"><label>${tr("Amount", "المبلغ")}</label><input id="calcAmt" type="number" step="0.01" value="${esc(initAmt)}" /></div>
               <div class="field">
                 <label>${tr("Currency", "العملة")}</label>
-                <select id="calcCur">${fxList.map((c) => `<option value="${c.code}" data-sell="${c.parallelSellDzd}" data-bank="${c.bankRateDzd}">${c.code} (${c.parallelSellDzd} DZD)</option>`).join("")}</select>
+                <select id="calcCur">${fxList.map((c) => `<option value="${c.code}" data-sell="${c.parallelSellDzd}" data-bank="${c.bankRateDzd}" ${c.code === initCur ? "selected" : ""}>${c.code} (${c.parallelSellDzd} DZD)</option>`).join("")}</select>
               </div>
             </div>
             <div id="calcResult" class="glass-card" style="font-weight:800;font-size:16px;text-align:center;"></div>
@@ -6534,13 +6871,17 @@
     }
 
     function updateSquareCalc() {
-      const amt = Number(document.getElementById("calcAmt")?.value || 0);
+      const rawAmt = document.getElementById("calcAmt")?.value;
+      const amt = Number(rawAmt || 0);
       const sel = document.getElementById("calcCur");
       const out = document.getElementById("calcResult");
       if (!sel || !out) return;
       const opt = sel.options[sel.selectedIndex];
       const sell = Number(opt?.dataset.sell || 0);
       const bank = Number(opt?.dataset.bank || 0);
+      if (Number.isFinite(amt) && amt >= 0) S.squareCalcAmt = amt;
+      if (sel.value) S.squareCalcCur = sel.value;
+      saveDisplayContainerState();
       out.innerHTML = `
         <div>${tr("Square Parallel", "سعر السكوار")}: <span style="color:var(--primary);">${fmtDzd(amt * sell)}</span></div>
         <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">${tr("Official Bank", "السعر البنكي")}: ${fmtDzd(amt * bank)}</div>
@@ -6626,6 +6967,7 @@
       if (act === "flip-card") {
         const s = normalizeCardSlot(actEl.dataset.slot) || "CLASSIC";
         S.flippedCardSlot = S.flippedCardSlot === s ? null : s;
+        saveDisplayContainerState();
         render(); return;
       }
       if (act === "toggle-card-secret") {
@@ -6647,6 +6989,7 @@
       }
       if (act === "enter-card") {
         S.activeCardSlot = normalizeCardSlot(actEl.dataset.slot) || "CLASSIC";
+        saveDisplayContainerState();
         if (S.activeCardSlot === "CLASSIC") navigate("dashboard");
         else navigate("visa_coming_soon");
         return;
@@ -6654,6 +6997,7 @@
       if (act === "setup-third-card") {
         S.primary.thirdCardEnabled = true;
         S.activeCardSlot = "THIRD";
+        saveDisplayContainerState();
         await pushPrimarySettings();
         render();
         openModal("cardEdit", { slot: "THIRD" });
@@ -6667,7 +7011,10 @@
       if (act === "disable-third-card") {
         openConfirmModal(tr("Remove 3rd Card?", "إزالة البطاقة الثالثة؟"), tr("This hides the 3rd card slot until re-enabled.", "سيتم إخفاء البطاقة الثالثة حتى تعيد تفعيلها."), async () => {
           S.primary.thirdCardEnabled = false;
-          if (S.activeCardSlot === "THIRD") S.activeCardSlot = "CLASSIC";
+          if (S.activeCardSlot === "THIRD") {
+            S.activeCardSlot = "CLASSIC";
+            saveDisplayContainerState();
+          }
           await pushPrimarySettings();
           render();
         });
@@ -6675,6 +7022,7 @@
       }
       if (act === "select-intl-slot") {
         S.activeCardSlot = normalizeCardSlot(actEl.dataset.slot) === "THIRD" ? "THIRD" : "VISA";
+        saveDisplayContainerState();
         render(); return;
       }
       if (act === "move-card") {
@@ -6750,8 +7098,42 @@
         }
         return;
       }
-      if (act === "debt-tab") { S.debtTab = actEl.dataset.tab; render(); return; }
-      if (act === "toggle-debt-paid") { S.debtShowPaid = !S.debtShowPaid; render(); return; }
+      if (act === "modal-switch-savings-source") {
+        const nextSrc = actEl.dataset.source === "EXTERNAL" ? "EXTERNAL" : "WALLET";
+        const srcInp = document.getElementById("msvSource");
+        const hintEl = document.getElementById("msvSourceHint");
+        const form = document.getElementById("modalSavingsForm");
+        if (srcInp) {
+          srcInp.value = nextSrc;
+          form?.querySelectorAll('[data-action="modal-switch-savings-source"]').forEach((b) => b.classList.toggle("active", b.dataset.source === nextSrc));
+          if (hintEl) {
+            hintEl.textContent = nextSrc === "EXTERNAL"
+              ? tr("Added directly without reducing wallet balance or adding to Income.", "يُضاف للادخار مباشرة دون سحب من رصيدك أو إضافته للدخل.")
+              : tr("Transfers from your available wallet balance into Savings.", "يُحوّل من رصيدك المتاح إلى محفظة الادخار.");
+          }
+        }
+        return;
+      }
+      if (act === "tx-cat-filter") {
+        const t = actEl.dataset.txType === "INCOME" ? "INCOME" : "EXPENSE";
+        const cat = actEl.dataset.cat || "ALL";
+        if (t === "INCOME") S.txCatIncome = cat;
+        else S.txCatExpense = cat;
+        saveDisplayContainerState();
+        render(); return;
+      }
+      if (act === "toggle-savings-history-all") {
+        S.insightsShowAllHistory = !S.insightsShowAllHistory;
+        saveDisplayContainerState();
+        render(); return;
+      }
+      if (act === "toggle-sms-archive-all") {
+        S.smsShowAllArchive = !S.smsShowAllArchive;
+        saveDisplayContainerState();
+        render(); return;
+      }
+      if (act === "debt-tab") { S.debtTab = actEl.dataset.tab === "OWED_TO_ME" ? "OWED_TO_ME" : "OWED_BY_ME"; saveDisplayContainerState(); render(); return; }
+      if (act === "toggle-debt-paid") { S.debtShowPaid = !S.debtShowPaid; saveDisplayContainerState(); render(); return; }
       if (act === "settle-debt") {
         const d = S.debts.find((x) => x.id === actEl.dataset.id);
         if (d) {
@@ -6805,7 +7187,7 @@
         });
         return;
       }
-      if (act === "key-cat") { S.keyCatFilter = actEl.dataset.cat; render(); return; }
+      if (act === "key-cat") { S.keyCatFilter = actEl.dataset.cat || "ALL"; saveDisplayContainerState(); render(); return; }
       if (act === "toggle-reveal-key") { S.revealedKeyIds[actEl.dataset.id] = !S.revealedKeyIds[actEl.dataset.id]; render(); return; }
       if (act === "copy-key-secret") {
         const k = S.vaultKeys.find((x) => x.id === actEl.dataset.id);
@@ -6845,7 +7227,7 @@
         });
         return;
       }
-      if (act === "square-gold-type") { S.squareGoldUsed = actEl.dataset.used === "1"; render(); return; }
+      if (act === "square-gold-type") { S.squareGoldUsed = actEl.dataset.used === "1"; saveDisplayContainerState(); render(); return; }
       if (act === "pin-square") {
         const id = actEl.dataset.id;
         if (S.squarePinnedIds.includes(id)) S.squarePinnedIds = S.squarePinnedIds.filter((x) => x !== id);
@@ -6853,7 +7235,7 @@
         S.assets.squarePinnedIdsJson = JSON.stringify(S.squarePinnedIds);
         await pushAssetsSettings(); render(); return;
       }
-      if (act === "sms-tab") { S.smsTab = Number(actEl.dataset.tab || 0); render(); return; }
+      if (act === "sms-tab") { S.smsTab = clamp(Number(actEl.dataset.tab || 0), 0, 3); saveDisplayContainerState(); render(); return; }
       if (act === "analyze-sms-manual") {
         const body = document.getElementById("smsTestInput")?.value || "";
         S.smsTestInput = body;
@@ -6899,7 +7281,7 @@
         S.smsSync.dismissedFailedSmsIdsJson = JSON.stringify(S.dismissedFailedIds);
         await pushSmsSyncSettings(); render(); return;
       }
-      if (act === "theme-cat") { S.themeCatFilter = actEl.dataset.cat; render(); return; }
+      if (act === "theme-cat") { S.themeCatFilter = actEl.dataset.cat || "ALL"; saveDisplayContainerState(); render(); return; }
       if (act === "select-theme") {
         S.primary.designStyle = actEl.dataset.id;
         applyTheme();
@@ -6943,6 +7325,8 @@
       if (act === "clear-local-cache") {
         openConfirmModal(tr("Clear Local Browser Cache?", "مسح التخزين المحلي؟"), tr("This removes cached local browser state without affecting cloud data.", "سيتم مسح البيانات المخزنة مؤقتاً في المتصفح فقط."), () => {
           localStorage.removeItem(STORAGE_KEYS.LOCAL_STATE);
+          localStorage.removeItem(STORAGE_KEYS.DISPLAY_CONTAINERS);
+          localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE);
           showToast(tr("Local cache cleared", "تم مسح التخزين المحلي"));
         });
         return;
@@ -6952,12 +7336,20 @@
         location.reload(); return;
       }
       if (act === "sign-out") {
+        const prevCloudRealm = S.user?.uid ? `cloud_${String(S.user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
+        if (prevCloudRealm) clearDisplayRealmState(prevCloudRealm);
+        try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
         resetSessionState(true);
         S.user = null; S.isGuest = false;
         if (S.fbAuth) await signOut(S.fbAuth);
         render(); return;
       }
-      if (act === "open-auth") { S.isGuest = false; render(); return; }
+      if (act === "open-auth") {
+        try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
+        S.isGuest = false;
+        S.__activeDisplayRealmLoaded = null;
+        render(); return;
+      }
       if (act === "email-register") {
         const em = document.getElementById("meEmail")?.value?.trim();
         const pw = document.getElementById("mePass")?.value;
@@ -6975,26 +7367,36 @@
         const t = e.target.dataset.txType === "INCOME" ? "INCOME" : "EXPENSE";
         if (t === "INCOME") S.txSearchIncome = e.target.value;
         else S.txSearchExpense = e.target.value;
+        saveDisplayContainerState();
         const lh = document.getElementById("txListHost");
         if (lh) lh.innerHTML = renderTxListHtml(t);
         return;
       }
       if (e.target.id === "keySearchInput") {
         S.keySearch = e.target.value;
+        saveDisplayContainerState();
         const kh = document.getElementById("keysListHost");
         if (kh) kh.innerHTML = renderKeysListHtml();
         return;
       }
       if (e.target.id === "ccpSearchInput") {
         S.ccpSearch = e.target.value;
+        saveDisplayContainerState();
         const ch = document.getElementById("ccpsListHost");
         if (ch) ch.innerHTML = renderCcpsListHtml();
         return;
       }
       if (e.target.id === "squareSearchInput") {
         S.squareSearch = e.target.value;
+        saveDisplayContainerState();
         const sh = document.getElementById("squareFxHost");
         if (sh) sh.innerHTML = renderSquareFxGridHtml();
+        return;
+      }
+      if (e.target.id === "smsArchiveSearchInput") {
+        S.smsArchiveSearch = e.target.value;
+        saveDisplayContainerState();
+        render();
         return;
       }
       if (e.target.id === "calcAmt") { updateSquareCalc(); return; }
@@ -7002,15 +7404,34 @@
         const k = e.target.dataset.glassSlider;
         S.primary[k] = Number(e.target.value);
         applyTheme();
+        saveLocalSnapshot();
+        const valBadge = e.target.parentElement?.querySelector(".badge");
+        if (valBadge) {
+          const step = Number(e.target.step || 1);
+          valBadge.textContent = fmtNum(S.primary[k], step < 1 ? 2 : 0);
+        }
         const card = e.target.closest(".glass-card");
         if (card) {
           clearTimeout(window.__glassSaveT);
-          window.__glassSaveT = setTimeout(() => pushPrimarySettings(), 450);
+          window.__glassSaveT = setTimeout(() => { window.__glassSaveT = null; pushPrimarySettings(); }, 450);
         }
       }
     });
 
     document.addEventListener("change", async (e) => {
+      if (e.target.id === "txSortSelect") {
+        const t = e.target.dataset.txType === "INCOME" ? "INCOME" : "EXPENSE";
+        const val = VALID_TX_SORTS.has(e.target.value) ? e.target.value : "DATE_DESC";
+        if (t === "INCOME") S.txSortIncome = val;
+        else S.txSortExpense = val;
+        saveDisplayContainerState();
+        render(); return;
+      }
+      if (e.target.id === "debtSortSelect") {
+        S.debtSort = VALID_DEBT_SORTS.has(e.target.value) ? e.target.value : "DUE_ASC";
+        saveDisplayContainerState();
+        render(); return;
+      }
       if (e.target.id === "calcCur") { updateSquareCalc(); return; }
       if (e.target.id === "mcvSym") {
         const sym = e.target.value;
@@ -7244,10 +7665,29 @@
         const mode = e.target.dataset.mode;
         const amt = Number(document.getElementById("msvAmt").value || 0);
         const note = document.getElementById("msvNote").value.trim();
+        const fromExternal = mode === "DEPOSIT" && document.getElementById("msvSource")?.value === "EXTERNAL";
         if (amt > 0) {
-          if (mode === "DEPOSIT") S.primary.savingsWalletBalance = Number(S.primary.savingsWalletBalance || 0) + amt;
-          else S.primary.savingsWalletBalance = Math.max(0, Number(S.primary.savingsWalletBalance || 0) - amt);
-          S.savingsHistory.unshift({ id: uidGen(), type: mode, amount: amt, note, dateMillis: Date.now() });
+          if (mode === "DEPOSIT") {
+            S.primary.savingsWalletBalance = Number(S.primary.savingsWalletBalance || 0) + amt;
+            if (fromExternal) {
+              S.primary.savingsExternalBalance = Math.max(0, Number(S.primary.savingsExternalBalance || 0)) + amt;
+            }
+          } else {
+            S.primary.savingsWalletBalance = Math.max(0, Number(S.primary.savingsWalletBalance || 0) - amt);
+          }
+          S.savingsHistory.unshift({
+            id: uidGen(),
+            type: mode,
+            amount: amt,
+            title: mode === "DEPOSIT"
+              ? (fromExternal ? tr("External Deposit to Savings", "إيداع خارجي للادخار") : tr("Deposit to Savings", "إيداع للادخار"))
+              : mode === "WITHDRAW"
+                ? tr("Withdraw to Available", "سحب للمتاح")
+                : tr("Spent from Savings", "صرف من الادخار"),
+            note,
+            fromExternal,
+            dateMillis: Date.now()
+          });
           S.primary.savingsHistoryJson = JSON.stringify(S.savingsHistory);
           if (mode === "SPEND") {
             const tx = { id: uidGen(), type: "EXPENSE", amount: amt, category: "savings_expense", title: note || tr("Spent from Savings", "صرف من الادخار"), note: "", dateMillis: Date.now(), salaryCredit: false, paidFromSavings: true };
@@ -7457,6 +7897,9 @@
     document.getElementById("authGuestBtn")?.addEventListener("click", () => {
       S.isGuest = true;
       S.syncStatus = "Local";
+      try { localStorage.setItem(STORAGE_KEYS.GUEST_ACTIVE, "1"); } catch {}
+      loadDisplayContainerState("guest_local");
+      S.__activeDisplayRealmLoaded = "guest_local";
       render();
     });
     document.getElementById("lockSubmitBtn")?.addEventListener("click", async () => {
@@ -7530,6 +7973,9 @@
       document.getElementById("topInstallBtn")?.classList.add("hidden");
     });
     document.getElementById("lockSignOutBtn")?.addEventListener("click", async () => {
+      const prevCloudRealm = S.user?.uid ? `cloud_${String(S.user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}` : null;
+      if (prevCloudRealm) clearDisplayRealmState(prevCloudRealm);
+      try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
       resetSessionState(true);
       S.user = null; S.isGuest = false;
       if (S.fbAuth) await signOut(S.fbAuth);
@@ -7601,19 +8047,45 @@
     // Expose safe internal hook for automated crypto self-checks if needed
     window.__vaultixCrypto = vaultCrypto;
 
+    function flushPendingPersistence() {
+      saveDisplayContainerState();
+      saveLocalSnapshot();
+      if (window.__glassSaveT) {
+        clearTimeout(window.__glassSaveT);
+        window.__glassSaveT = null;
+        pushPrimarySettings();
+      }
+    }
+
     // ------------------------------------------------------------------
     // 18. BOOT APPLICATION
     // ------------------------------------------------------------------
     let lastAuthUid = null;
     async function boot() {
       await loadLocalSnapshot();
+      try {
+        if (localStorage.getItem(STORAGE_KEYS.GUEST_ACTIVE) === "1") {
+          S.isGuest = true;
+          loadDisplayContainerState("guest_local");
+          S.__activeDisplayRealmLoaded = "guest_local";
+        }
+      } catch {}
       applyTheme();
       initFirebase();
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       }
+      let scrollSaveTimer = null;
+      window.addEventListener("scroll", () => {
+        if (!activeDisplayRealmId()) return;
+        clearTimeout(scrollSaveTimer);
+        scrollSaveTimer = setTimeout(() => { saveDisplayContainerState(); }, 220);
+      }, { passive: true });
+      window.addEventListener("pagehide", flushPendingPersistence);
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && (S.user || S.isGuest)) {
+        if (document.hidden) {
+          flushPendingPersistence();
+        } else if (S.user || S.isGuest) {
           runAutoSalaryCheck();
           runAutoAddSmsTaxes();
           scheduleSquareAutoRefresh();
@@ -7624,18 +8096,29 @@
         onAuthStateChanged(S.fbAuth, async (user) => {
           const nextUid = user?.uid || null;
           if (lastAuthUid && lastAuthUid !== nextUid) {
+            clearDisplayRealmState(`cloud_${String(lastAuthUid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}`);
             resetSessionState(true);
           }
           lastAuthUid = nextUid;
           S.user = user || null;
           if (user) {
             S.isGuest = false;
+            try { localStorage.removeItem(STORAGE_KEYS.GUEST_ACTIVE); } catch {}
+            const cloudRealm = `cloud_${String(user.uid).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128)}`;
+            if (S.__activeDisplayRealmLoaded !== cloudRealm) {
+              loadDisplayContainerState(cloudRealm);
+              S.__activeDisplayRealmLoaded = cloudRealm;
+            }
             await setupCloudSync(user);
             scheduleSquareAutoRefresh();
             refreshAllMarkets(false);
           } else {
             clearCloudSubs();
             if (S.isGuest) {
+              if (S.__activeDisplayRealmLoaded !== "guest_local") {
+                loadDisplayContainerState("guest_local");
+                S.__activeDisplayRealmLoaded = "guest_local";
+              }
               runAutoSalaryCheck();
               runAutoAddSmsTaxes();
               scheduleSquareAutoRefresh();

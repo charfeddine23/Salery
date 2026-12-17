@@ -5,11 +5,15 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.BackupPayload
+import com.example.data.TransactionEntity
+import com.example.data.TransactionType
 import com.example.sms.AlgPosteSmsAnalyzer
 import com.example.ui.i18n.APP_VERSION
 import com.example.ui.i18n.DEVELOPER_NAME
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -263,6 +267,85 @@ class PermanentSmsArchiveRobolectricTest {
 
         vm.clearSavingsHistory()
         assertEquals("[]", vm.settings.value.savingsHistoryJson)
+    }
+
+    @Test
+    fun savingsWallet_externalDeposit_doesNotReduceWalletBalanceOrAddIncome() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        com.example.data.SessionMetaStore.setSessionRealm(app, com.example.data.SessionMetaStore.REALM_GUEST)
+        val prefs = PreferencesManager(app)
+        prefs.updateSettings(commitSync = true) {
+            it.copy(
+                salaryAutoCredit = false,
+                savingsWalletBalance = 0.0,
+                savingsExternalBalance = 0.0,
+                savingsHistoryJson = "[]"
+            )
+        }
+        val db = AppDatabase.getDatabase(app)
+        db.appDao().clearAllTransactions()
+        db.appDao().insertTransaction(
+            TransactionEntity(
+                type = TransactionType.INCOME,
+                amount = 100_000.0,
+                category = "salary",
+                title = "Salary",
+                dateMillis = System.currentTimeMillis()
+            )
+        )
+
+        val vm = VaultixViewModel(app)
+        val initialTxCount = db.appDao().getAllTransactionsList().size
+        val collectJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            vm.financialSummary.collect { }
+        }
+        try {
+            val initDeadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < initDeadline) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                if (vm.financialSummary.value.totalBalance >= 100_000.0) break
+                kotlinx.coroutines.delay(25)
+            }
+            assertEquals(100_000.0, vm.financialSummary.value.totalBalance, 0.01)
+
+            // Deposit from outside wallet
+            vm.depositToSavings(amount = 45_000.0, note = "Cash stash", fromExternal = true)
+            val extDeadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < extDeadline) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                if (vm.financialSummary.value.savingsBalance >= 45_000.0) break
+                kotlinx.coroutines.delay(25)
+            }
+
+            assertEquals(45_000.0, vm.settings.value.savingsWalletBalance, 0.01)
+            assertEquals(45_000.0, vm.settings.value.savingsExternalBalance, 0.01)
+            assertEquals(45_000.0, vm.financialSummary.value.savingsBalance, 0.01)
+            // Wallet available balance and total income must be 100% untouched
+            assertEquals(100_000.0, vm.financialSummary.value.totalBalance, 0.01)
+            assertEquals(100_000.0, vm.financialSummary.value.grossBalance, 0.01)
+            assertEquals(initialTxCount, db.appDao().getAllTransactionsList().size)
+
+            // Now deposit from wallet balance -> reduces available balance by 20,000
+            vm.depositToSavings(amount = 20_000.0, fromExternal = false)
+            val walletDeadline = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < walletDeadline) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                if (vm.financialSummary.value.savingsBalance >= 65_000.0) break
+                kotlinx.coroutines.delay(25)
+            }
+
+            assertEquals(65_000.0, vm.settings.value.savingsWalletBalance, 0.01)
+            assertEquals(45_000.0, vm.settings.value.savingsExternalBalance, 0.01)
+            assertEquals(80_000.0, vm.financialSummary.value.totalBalance, 0.01)
+
+            val history = com.example.data.SavingsHistoryCodec.parse(vm.settings.value.savingsHistoryJson)
+            assertEquals(2, history.size)
+            assertFalse(history[0].fromExternal)
+            assertTrue(history[1].fromExternal)
+            assertEquals(45_000.0, history[1].amount, 0.01)
+        } finally {
+            collectJob.cancel()
+        }
     }
 
     @Test

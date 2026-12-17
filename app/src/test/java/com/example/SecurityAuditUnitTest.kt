@@ -268,6 +268,7 @@ class SecurityAuditUnitTest {
             vaultKeysJson = "[{\"id\":\"vk1\",\"secret\":\"super-secret-pass\"}]",
             ccpAccountsJson = "[{\"id\":\"ccp1\",\"rip\":\"00799999001234567890\"}]",
             savingsWalletBalance = 50000.0,
+            savingsExternalBalance = 15000.0,
             localUsername = "Amine",
             localWilayaCode = "16",
             localWilayaName = "Alger",
@@ -289,6 +290,7 @@ class SecurityAuditUnitTest {
         assertEquals("[]", plainParsed.vaultKeysJson)
         assertEquals("[]", plainParsed.ccpAccountsJson)
         assertEquals(50000.0, plainParsed.savingsWalletBalance!!, 0.01)
+        assertEquals(15000.0, plainParsed.savingsExternalBalance!!, 0.01)
         assertEquals("16", plainParsed.localWilayaCode)
 
         val encrypted = VaultCryptoManager.encryptBackupWithPassphrase(
@@ -332,6 +334,7 @@ class SecurityAuditUnitTest {
             autoLockTimeoutSeconds = 60,
             hasCompletedPermissionsOnboarding = true,
             savingsWalletBalance = 35000.0,
+            savingsExternalBalance = 12000.0,
             savingsGoalAmount = 100000.0,
             language = "ar",
             themeMode = "LIGHT",
@@ -373,6 +376,7 @@ class SecurityAuditUnitTest {
         assertEquals(60, merged.autoLockTimeoutSeconds)
         assertTrue(merged.hasCompletedPermissionsOnboarding)
         assertEquals(35000.0, merged.savingsWalletBalance, 0.01)
+        assertEquals(12000.0, merged.savingsExternalBalance, 0.01)
         assertEquals("ar", merged.language)
         assertEquals("LIGHT", merged.themeMode)
         assertEquals("Charfeddine", merged.localUsername)

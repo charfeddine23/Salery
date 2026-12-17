@@ -1,4 +1,4 @@
-const CACHE_NAME = "vaultix-web-v2";
+const CACHE_NAME = "vaultix-web-v3";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-vaultix.svg"];
 
 self.addEventListener("install", (event) => {

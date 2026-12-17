@@ -14,11 +14,14 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -43,6 +46,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +57,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -101,6 +107,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,12 +128,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -134,7 +148,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.data.CcpAccountEntry
@@ -946,6 +962,61 @@ private fun AuthenticatedVaultContent(
                                     dockBackdropState.invalidateBackdrop()
                                 }
                                 val activeDockBackdrop = if (userSettings.powerSavingModeEnabled) null else dockBackdropState
+                                val density = LocalDensity.current
+                                val collapseTravelPx = with(density) { 215.dp.toPx() }
+                                val revealTravelPx = with(density) { 115.dp.toPx() }
+                                var classicTopBarTargetCollapse by remember { mutableFloatStateOf(0f) }
+                                var measuredClassicTopBarHeightPx by remember { mutableIntStateOf(0) }
+                                LaunchedEffect(currentRoute, isInsideCard, isDrawerVisible) {
+                                    classicTopBarTargetCollapse = 0f
+                                }
+                                val smoothedClassicTopBarCollapse by animateFloatAsState(
+                                    targetValue = if (isInsideCard && !isDrawerVisible) classicTopBarTargetCollapse else 0f,
+                                    animationSpec = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
+                                        snap()
+                                    } else {
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = 78f
+                                        )
+                                    },
+                                    label = "classic_top_bar_smooth_collapse"
+                                )
+                                val classicTopBarScrollConnection = remember(isInsideCard, collapseTravelPx, revealTravelPx) {
+                                    object : NestedScrollConnection {
+                                        override fun onPostScroll(
+                                            consumed: Offset,
+                                            available: Offset,
+                                            source: NestedScrollSource
+                                        ): Offset {
+                                            if (!isInsideCard || consumed.y == 0f) return Offset.Zero
+                                            classicTopBarTargetCollapse = if (consumed.y < 0f) {
+                                                // User swipes upward / scrolls down page -> fade & glide out slowly
+                                                (classicTopBarTargetCollapse - (consumed.y / collapseTravelPx)).coerceIn(0f, 1f)
+                                            } else {
+                                                // User pulls down / scrolls up -> return smoothly
+                                                (classicTopBarTargetCollapse - (consumed.y / revealTravelPx)).coerceIn(0f, 1f)
+                                            }
+                                            return Offset.Zero
+                                        }
+
+                                        override suspend fun onPostFling(
+                                            consumed: Velocity,
+                                            available: Velocity
+                                        ): Velocity {
+                                            if (!isInsideCard) return Velocity.Zero
+                                            val vy = consumed.y
+                                            classicTopBarTargetCollapse = when {
+                                                vy < -180f -> 1f
+                                                vy > 180f -> 0f
+                                                classicTopBarTargetCollapse >= 0.42f -> 1f
+                                                else -> 0f
+                                            }
+                                            return Velocity.Zero
+                                        }
+                                    }
+                                }
+                                val classicTopBarInteractionsEnabled = !isInsideCard || smoothedClassicTopBarCollapse < 0.6f
                                 Scaffold(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
@@ -962,88 +1033,119 @@ private fun AuthenticatedVaultContent(
                                             }
                                             topBarWrapper {
                                                 CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
-                                                    MainTopAppBar(
-                                                title = when (currentRoute) {
-                                                    "cards" -> activeStrings.cardsHubTitle
-                                                    "keys" -> if (isArabic) "المفاتيح" else "Keys"
-                                                    "ccps" -> if (isArabic) "الحسابات البريدية" else "CCP's"
-                                                    "square" -> if (isArabic) "السكوار" else "Square"
-                                                    "baridimob_sync" -> if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync"
-                                                    "settings_account" -> if (isArabic) "الحساب والسحابة" else "Account & Cloud"
-                                                    "settings_backups_restore" -> activeStrings.backupDriveTitle
-                                                    "settings_authorisation" -> if (isArabic) "التراخيص (Authorisation)" else "Authorisation"
-                                                    "settings_appearance" -> if (isArabic) "المظهر (Appearance)" else "Appearance"
-                                                    "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
-                                                    "settings_language" -> if (isArabic) "اللغة (Language)" else "Language"
-                                                    "settings_developer" -> if (isArabic) "المطور" else "Developer"
-                                                    "settings_web_version" -> "Web Version"
-                                                    "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
-                                                    "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
-                                                    "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
-                                                    "dashboard_details" -> if (isArabic) "لوحة التحكم" else "Dashboard"
-                                                    "visa_coming_soon" -> activeStrings.visaCardTitle
-                                                    "binance_wallet" -> if (isArabic) "محفظة بينانس" else "Binance Wallet"
-                                                    "income" -> activeStrings.navIncome
-                                                    "expenses" -> activeStrings.navExpenses
-                                                    "debts" -> activeStrings.navDebts
-                                                    "insights" -> if (isArabic) "الأصول والادخار" else "Assets & Saving"
-                                                    "assets_vault" -> if (isArabic) "إدارة الأصول" else "Manage Assets"
-                                                    "gold_asset_editor" -> if (editingGoldHoldingForRoute != null) {
-                                                        if (isArabic) "تعديل رصيد الذهب" else "Edit Gold"
-                                                    } else {
-                                                        if (isArabic) "إضافة ذهب" else "Add Gold"
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .onSizeChanged { measuredClassicTopBarHeightPx = it.height }
+                                                            .graphicsLayer {
+                                                                val p = if (isInsideCard) smoothedClassicTopBarCollapse else 0f
+                                                                val barPx = if (measuredClassicTopBarHeightPx > 0) {
+                                                                    measuredClassicTopBarHeightPx.toFloat()
+                                                                } else {
+                                                                    with(density) { 88.dp.toPx() }
+                                                                }
+                                                                translationY = -(barPx * 0.72f) * p
+                                                                alpha = (1f - (p * 1.18f)).coerceIn(0f, 1f)
+                                                                val scale = 1f - (0.025f * p)
+                                                                scaleX = scale
+                                                                scaleY = scale
+                                                            }
+                                                    ) {
+                                                        MainTopAppBar(
+                                                            title = when (currentRoute) {
+                                                                "cards" -> activeStrings.cardsHubTitle
+                                                                "keys" -> if (isArabic) "المفاتيح" else "Keys"
+                                                                "ccps" -> if (isArabic) "الحسابات البريدية" else "CCP's"
+                                                                "square" -> if (isArabic) "السكوار" else "Square"
+                                                                "baridimob_sync" -> if (isArabic) "مزامنة بريدي موب" else "BaridiMob SMS Sync"
+                                                                "settings_account" -> if (isArabic) "الحساب والسحابة" else "Account & Cloud"
+                                                                "settings_backups_restore" -> activeStrings.backupDriveTitle
+                                                                "settings_authorisation" -> if (isArabic) "التراخيص (Authorisation)" else "Authorisation"
+                                                                "settings_appearance" -> if (isArabic) "المظهر (Appearance)" else "Appearance"
+                                                                "settings_security" -> if (isArabic) "الأمان (Security)" else "Security"
+                                                                "settings_language" -> if (isArabic) "اللغة (Language)" else "Language"
+                                                                "settings_developer" -> if (isArabic) "المطور" else "Developer"
+                                                                "settings_web_version" -> "Web Version"
+                                                                "access_permissions" -> if (isArabic) "صلاحيات الوصول" else "Access Permissions"
+                                                                "theme_engine" -> if (isArabic) "محرك الثيمات" else "Theme Engine"
+                                                                "liquid_glass_demo" -> if (isArabic) "مختبر الزجاج السائل" else "Liquid Glass Lab"
+                                                                "dashboard_details" -> if (isArabic) "لوحة التحكم" else "Dashboard"
+                                                                "visa_coming_soon" -> activeStrings.visaCardTitle
+                                                                "binance_wallet" -> if (isArabic) "محفظة بينانس" else "Binance Wallet"
+                                                                "income" -> activeStrings.navIncome
+                                                                "expenses" -> activeStrings.navExpenses
+                                                                "debts" -> activeStrings.navDebts
+                                                                "insights" -> if (isArabic) "الأصول والادخار" else "Assets & Saving"
+                                                                "assets_vault" -> if (isArabic) "إدارة الأصول" else "Manage Assets"
+                                                                "gold_asset_editor" -> if (editingGoldHoldingForRoute != null) {
+                                                                    if (isArabic) "تعديل رصيد الذهب" else "Edit Gold"
+                                                                } else {
+                                                                    if (isArabic) "إضافة ذهب" else "Add Gold"
+                                                                }
+                                                                else -> APP_NAME
+                                                            },
+                                                            canGoBack = isSubScreen,
+                                                            onBackClick = {
+                                                                if (classicTopBarInteractionsEnabled) navigateBack()
+                                                            },
+                                                            onMenuClick = {
+                                                                if (classicTopBarInteractionsEnabled) {
+                                                                    scope.launch {
+                                                                        if (drawerState.isClosed) drawerState.open() else drawerState.close()
+                                                                    }
+                                                                }
+                                                            },
+                                                            totalBalance = summary.totalBalance,
+                                                            showMoneyBag = isInsideCard,
+                                                            onOpenInsights = {
+                                                                if (classicTopBarInteractionsEnabled) currentRoute = "insights"
+                                                            },
+                                                            showScreenshotShield = currentRoute == "cards",
+                                                            isScreenshotProtected = userSettings.screenshotProtectionEnabled,
+                                                            onShieldClick = {
+                                                                if (classicTopBarInteractionsEnabled) showScreenshotShieldDialog = true
+                                                            },
+                                                            updateUiState = updateUiState,
+                                                            onUpdateIndicatorClick = {
+                                                                if (classicTopBarInteractionsEnabled) viewModel.openUpdateDialogFromIndicator()
+                                                            },
+                                                            isStealthMode = userSettings.stealthMode,
+                                                            onToggleStealth = {
+                                                                if (classicTopBarInteractionsEnabled) viewModel.toggleStealthMode()
+                                                            },
+                                                            hasContextualActions = hasContextualVaultActions,
+                                                            onContextualEdit = {
+                                                                when (currentRoute) {
+                                                                    "keys" -> selectedKeyEntry?.let { entry ->
+                                                                        editRequestedKeyId = entry.id
+                                                                        selectedKeyIdForActions = null
+                                                                    }
+                                                                    "ccps" -> selectedCcpEntry?.let { acc ->
+                                                                        editRequestedCcpId = acc.id
+                                                                        selectedCcpIdForActions = null
+                                                                    }
+                                                                }
+                                                            },
+                                                            onContextualDelete = {
+                                                                when (currentRoute) {
+                                                                    "keys" -> selectedKeyEntry?.let { entry ->
+                                                                        deleteConfirmTargetKey = entry
+                                                                    }
+                                                                    "ccps" -> selectedCcpEntry?.let { acc ->
+                                                                        deleteConfirmTargetCcp = acc
+                                                                    }
+                                                                }
+                                                            },
+                                                            onClearContextualActions = {
+                                                                selectedKeyIdForActions = null
+                                                                selectedCcpIdForActions = null
+                                                            },
+                                                            frameless = true,
+                                                            floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute && !isInsideCard,
+                                                            solidOpaqueBackground = isInOpaqueSettingsRoute,
+                                                            forceLightForeground = isDemoRoute && LiquidGlassTheme.colors.isDark
+                                                        )
                                                     }
-                                                    else -> APP_NAME
-                                                },
-                                                canGoBack = isSubScreen,
-                                                onBackClick = { navigateBack() },
-                                                onMenuClick = {
-                                                    scope.launch {
-                                                        if (drawerState.isClosed) drawerState.open() else drawerState.close()
-                                                    }
-                                                },
-                                                totalBalance = summary.totalBalance,
-                                                showMoneyBag = isInsideCard,
-                                                onOpenInsights = { currentRoute = "insights" },
-                                                showScreenshotShield = currentRoute == "cards",
-                                                isScreenshotProtected = userSettings.screenshotProtectionEnabled,
-                                                onShieldClick = { showScreenshotShieldDialog = true },
-                                                updateUiState = updateUiState,
-                                                onUpdateIndicatorClick = { viewModel.openUpdateDialogFromIndicator() },
-                                                isStealthMode = userSettings.stealthMode,
-                                                onToggleStealth = { viewModel.toggleStealthMode() },
-                                                hasContextualActions = hasContextualVaultActions,
-                                                onContextualEdit = {
-                                                    when (currentRoute) {
-                                                        "keys" -> selectedKeyEntry?.let { entry ->
-                                                            editRequestedKeyId = entry.id
-                                                            selectedKeyIdForActions = null
-                                                        }
-                                                        "ccps" -> selectedCcpEntry?.let { acc ->
-                                                            editRequestedCcpId = acc.id
-                                                            selectedCcpIdForActions = null
-                                                        }
-                                                    }
-                                                },
-                                                onContextualDelete = {
-                                                    when (currentRoute) {
-                                                        "keys" -> selectedKeyEntry?.let { entry ->
-                                                            deleteConfirmTargetKey = entry
-                                                        }
-                                                        "ccps" -> selectedCcpEntry?.let { acc ->
-                                                            deleteConfirmTargetCcp = acc
-                                                        }
-                                                    }
-                                                },
-                                                onClearContextualActions = {
-                                                    selectedKeyIdForActions = null
-                                                    selectedCcpIdForActions = null
-                                                },
-                                                frameless = true,
-                                                floatingGlass = !isDemoRoute && !isInOpaqueSettingsRoute && !isInsideCard,
-                                                solidOpaqueBackground = isInOpaqueSettingsRoute,
-                                                forceLightForeground = isDemoRoute && LiquidGlassTheme.colors.isDark
-                                            )
                                                 }
                                             }
                                         }
@@ -1126,7 +1228,11 @@ private fun AuthenticatedVaultContent(
                                             }
                                         }
                                     }
-                                    Box(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .nestedScroll(classicTopBarScrollConnection)
+                                    ) {
                                     routeContainer {
                                         CompositionLocalProvider(LocalEdgeFadeOuterPadding provides innerPadding) {
                                             Box(
@@ -1869,7 +1975,9 @@ private fun AuthenticatedVaultContent(
                                     binanceHoldings = binanceHoldings,
                                     binancePrices = binancePrices,
                                     onBackClick = { currentRoute = "dashboard_details" },
-                                    onTransferToSavings = { viewModel.transferToSavings(it) },
+                                    onTransferToSavings = { amount, fromExternal ->
+                                        viewModel.depositToSavings(amount = amount, fromExternal = fromExternal)
+                                    },
                                     onWithdrawFromSavings = { viewModel.withdrawFromSavings(it) },
                                     onSpendFromSavings = { amount, title, category, note ->
                                         viewModel.spendFromSavings(amount, title, category, note)
@@ -1942,10 +2050,13 @@ private fun AuthenticatedVaultContent(
             }
             if (currentRoute != "liquid_glass_demo" && !isInOpaqueSettingsRoute) {
                 val hasFloatingBottomBar = !showNavRail && (isOnHubTabs || isInsideCard)
-                val topFadeHeight = if (currentRoute in setOf("cards", "keys", "ccps", "square")) {
-                    0.dp
-                } else {
-                    (innerPadding.calculateTopPadding() + 26.dp).coerceAtLeast(64.dp)
+                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val expandedTopFade = (innerPadding.calculateTopPadding() + 28.dp).coerceAtLeast(68.dp)
+                val collapsedTopFade = (statusBarTop + 34.dp).coerceAtLeast(46.dp)
+                val topFadeHeight = when {
+                    currentRoute in setOf("cards", "keys", "ccps", "square") -> 0.dp
+                    isInsideCard -> lerp(expandedTopFade, collapsedTopFade, smoothedClassicTopBarCollapse.coerceIn(0f, 1f))
+                    else -> expandedTopFade
                 }
                 val bottomFadeTarget = if (hasFloatingBottomBar) {
                     (innerPadding.calculateBottomPadding() + 28.dp).coerceAtLeast(72.dp)
@@ -1960,9 +2071,9 @@ private fun AuthenticatedVaultContent(
                     label = "edge_fade_bottom_height"
                 )
                 val subtleEdgeBlurRadius = if (userSettings.liquidGlassLabEnabled) {
-                    (userSettings.liquidGlassBlurRadiusDp * 0.45f).coerceIn(7f, 13f).dp
+                    (userSettings.liquidGlassBlurRadiusDp * 0.62f).coerceIn(11f, 18f).dp
                 } else {
-                    10.dp
+                    14.dp
                 }
                 LiquidGlassEdgeFadeOverlay(
                     topHeight = topFadeHeight,

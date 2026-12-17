@@ -34,6 +34,7 @@ data class BackupPayload(
     val vaultKeysJson: String = "[]",
     val ccpAccountsJson: String = "[]",
     val savingsWalletBalance: Double? = null,
+    val savingsExternalBalance: Double? = null,
     val savingsGoalAmount: Double? = null,
     val savingsHistoryJson: String? = null,
     val includeAssetsInSavingsTotal: Boolean? = null,
@@ -120,12 +121,14 @@ data class BackupPayload(
         // Savings & Assets Settings
         if (
             savingsWalletBalance != null ||
+            savingsExternalBalance != null ||
             savingsGoalAmount != null ||
             savingsHistoryJson != null ||
             includeAssetsInSavingsTotal != null
         ) {
             val savingsObj = JSONObject()
             if (savingsWalletBalance != null) savingsObj.put("walletBalance", savingsWalletBalance)
+            if (savingsExternalBalance != null) savingsObj.put("externalBalance", savingsExternalBalance)
             if (savingsGoalAmount != null) savingsObj.put("goalAmount", savingsGoalAmount)
             if (savingsHistoryJson != null) savingsObj.put("historyJson", savingsHistoryJson)
             if (includeAssetsInSavingsTotal != null) savingsObj.put("includeAssetsInTotal", includeAssetsInSavingsTotal)
@@ -322,6 +325,9 @@ data class BackupPayload(
                 val savingsObj = root.optJSONObject("savingsSettings")
                 val savingsWalletBalance = savingsObj?.takeIf { it.has("walletBalance") && !it.isNull("walletBalance") }
                     ?.optDouble("walletBalance", Double.NaN)
+                    ?.takeIf { it.isFinite() && it >= 0.0 }
+                val savingsExternalBalance = savingsObj?.takeIf { it.has("externalBalance") && !it.isNull("externalBalance") }
+                    ?.optDouble("externalBalance", Double.NaN)
                     ?.takeIf { it.isFinite() && it >= 0.0 }
                 val savingsGoalAmount = savingsObj?.takeIf { it.has("goalAmount") && !it.isNull("goalAmount") }
                     ?.optDouble("goalAmount", Double.NaN)
@@ -544,6 +550,7 @@ data class BackupPayload(
                     vaultKeysJson = vaultKeysJson,
                     ccpAccountsJson = ccpAccountsJson,
                     savingsWalletBalance = savingsWalletBalance,
+                    savingsExternalBalance = savingsExternalBalance,
                     savingsGoalAmount = savingsGoalAmount,
                     savingsHistoryJson = savingsHistoryJson,
                     includeAssetsInSavingsTotal = includeAssetsInSavingsTotal,
