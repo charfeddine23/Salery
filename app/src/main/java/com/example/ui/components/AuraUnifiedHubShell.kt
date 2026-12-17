@@ -58,9 +58,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -820,7 +823,7 @@ internal fun AuraUnifiedHubScaffold(
     ) {
         val screenHeightDp = maxHeight
         val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        var measuredHeaderTopPx by remember { mutableStateOf(0) }
+        var measuredHeaderTopPx by rememberSaveable { mutableIntStateOf(0) }
         val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
             with(density) { measuredHeaderTopPx.toDp() }
         } else {
@@ -840,7 +843,18 @@ internal fun AuraUnifiedHubScaffold(
         val maxCollapsePx = with(density) {
             (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx()
         }
+        var savedCollapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
         val collapseAnim = remember { Animatable(0f) }
+        LaunchedEffect(maxCollapsePx) {
+            val targetPx = savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx
+            if (!collapseAnim.isRunning && kotlin.math.abs(collapseAnim.value - targetPx) > 1f) {
+                collapseAnim.snapTo(targetPx)
+            }
+        }
+        LaunchedEffect(maxCollapsePx) {
+            snapshotFlow { (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f) }
+                .collect { fraction -> savedCollapseFraction = fraction }
+        }
 
         val nestedScrollConnection = remember(maxCollapsePx) {
             object : NestedScrollConnection {

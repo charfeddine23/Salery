@@ -66,14 +66,6 @@ fun LiquidGlassBackdropRecorder(
     enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
-    if (!enabled) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            content = content
-        )
-        return
-    }
-
     val scrollTracker = remember(backdropState) {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -89,9 +81,8 @@ fun LiquidGlassBackdropRecorder(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
+    val recordModifier = if (enabled) {
+        Modifier
             .onGloballyPositioned { coords ->
                 backdropState.originInRoot.value = coords.positionInRoot()
             }
@@ -102,7 +93,15 @@ fun LiquidGlassBackdropRecorder(
                     this@drawWithContent.drawContent()
                 }
                 drawLayer(backdropState.layer)
-            },
+            }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(recordModifier),
         content = content
     )
 }

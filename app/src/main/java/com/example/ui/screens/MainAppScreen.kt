@@ -44,6 +44,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -54,6 +55,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -118,6 +120,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -970,15 +973,28 @@ private fun AuthenticatedVaultContent(
                                 }
                                 val activeDockBackdrop = if (userSettings.powerSavingModeEnabled) null else dockBackdropState
                                 val density = LocalDensity.current
+                                val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                                val navBarBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                var rememberedNonHubTopPadding by remember { mutableStateOf(statusBarTopDp + 76.dp) }
+                                var rememberedHubBottomPadding by remember { mutableStateOf(navBarBottomDp + 84.dp) }
+                                var rememberedCardBottomPadding by remember { mutableStateOf(navBarBottomDp + 84.dp) }
+
                                 val collapseTravelPx = with(density) { 215.dp.toPx() }
                                 val revealTravelPx = with(density) { 115.dp.toPx() }
                                 var classicTopBarTargetCollapse by remember { mutableFloatStateOf(0f) }
                                 var measuredClassicTopBarHeightPx by remember { mutableIntStateOf(0) }
-                                LaunchedEffect(currentRoute, isInsideCard, isDrawerVisible) {
-                                    classicTopBarTargetCollapse = 0f
+                                LaunchedEffect(currentRoute, isDrawerVisible) {
+                                    if (currentRoute !in hubRoutes || isDrawerVisible) {
+                                        classicTopBarTargetCollapse = 0f
+                                    }
                                 }
                                 val smoothedClassicTopBarCollapse by animateFloatAsState(
-                                    targetValue = if (isInsideCard && !isDrawerVisible) classicTopBarTargetCollapse else 0f,
+                                    targetValue = when {
+                                        isDrawerVisible -> 0f
+                                        isInsideCard -> classicTopBarTargetCollapse
+                                        currentRoute in hubRoutes -> classicTopBarTargetCollapse
+                                        else -> 0f
+                                    },
                                     animationSpec = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                         snap()
                                     } else {
@@ -1023,12 +1039,27 @@ private fun AuthenticatedVaultContent(
                                         }
                                     }
                                 }
-                                val classicTopBarInteractionsEnabled = !isInsideCard || smoothedClassicTopBarCollapse < 0.6f
+                                val classicTopBarInteractionsEnabled = (currentRoute !in hubRoutes) &&
+                                    (!isInsideCard || smoothedClassicTopBarCollapse < 0.6f)
                                 Scaffold(
                                     modifier = Modifier.weight(1f),
                                     containerColor = Color.Transparent,
                                     topBar = {
-                                        if (currentRoute !in setOf("cards", "keys", "ccps", "square")) {
+                                        val topBarEnter = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
+                                            EnterTransition.None
+                                        } else {
+                                            fadeIn(tween(durationMillis = 190, delayMillis = 70, easing = FastOutSlowInEasing))
+                                        }
+                                        val topBarExit = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
+                                            ExitTransition.None
+                                        } else {
+                                            fadeOut(tween(durationMillis = 100, easing = FastOutSlowInEasing))
+                                        }
+                                        AnimatedVisibility(
+                                            visible = currentRoute !in hubRoutes,
+                                            enter = topBarEnter,
+                                            exit = topBarExit
+                                        ) {
                                             val isSubScreen = !isOnHubTabs
                                             val isDemoRoute = currentRoute == "liquid_glass_demo"
                                             val topBarWrapper: @Composable (@Composable () -> Unit) -> Unit = { barContent ->
@@ -1045,7 +1076,11 @@ private fun AuthenticatedVaultContent(
                                                             .fillMaxWidth()
                                                             .onSizeChanged { measuredClassicTopBarHeightPx = it.height }
                                                             .graphicsLayer {
-                                                                val p = if (isInsideCard) smoothedClassicTopBarCollapse else 0f
+                                                                val p = if (isInsideCard || currentRoute in hubRoutes) {
+                                                                    smoothedClassicTopBarCollapse
+                                                                } else {
+                                                                    0f
+                                                                }
                                                                 val barPx = if (measuredClassicTopBarHeightPx > 0) {
                                                                     measuredClassicTopBarHeightPx.toFloat()
                                                                 } else {
@@ -1103,7 +1138,7 @@ private fun AuthenticatedVaultContent(
                                                                 }
                                                             },
                                                             totalBalance = summary.totalBalance,
-                                                            showMoneyBag = isInsideCard,
+                                                            showMoneyBag = isInsideCard && currentRoute !in setOf("insights", "assets_vault", "gold_asset_editor"),
                                                             onOpenInsights = {
                                                                 if (classicTopBarInteractionsEnabled) {
                                                                     insightsReturnRoute = "dashboard_details"
@@ -1161,81 +1196,77 @@ private fun AuthenticatedVaultContent(
                                         }
                                     },
                                     bottomBar = {
+                                        val bottomDockMode = when {
+                                            showNavRail -> BottomDockMode.NONE
+                                            isOnHubTabs -> BottomDockMode.HUB
+                                            isInsideCard -> BottomDockMode.CARD_INNER
+                                            else -> BottomDockMode.NONE
+                                        }
                                         if (!showNavRail) {
                                             CompositionLocalProvider(LocalLiquidGlassBackdrop provides activeDockBackdrop) {
-                                                Box(modifier = Modifier.fillMaxWidth()) {
-                                                    val dockEnter = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
-                                                        EnterTransition.None
-                                                    } else {
-                                                        fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
-                                                    }
-                                                    val dockExit = if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
-                                                        ExitTransition.None
-                                                    } else {
-                                                        fadeOut() + slideOutVertically(targetOffsetY = { it / 2 })
-                                                    }
-                                                    androidx.compose.animation.AnimatedVisibility(
-                                                        visible = isOnHubTabs,
-                                                        enter = dockEnter,
-                                                        exit = dockExit
-                                                    ) {
-                                                        HubBottomBar(
-                                                            currentRoute = currentRoute,
-                                                            onRouteSelect = { currentRoute = it },
-                                                            onQuickAddClick = {
-                                                                editingHubTransaction = null
-                                                                addTransactionType = TransactionType.EXPENSE
-                                                                showAddTransactionDialog = true
-                                                            },
-                                                            frameless = true
-                                                        )
-                                                    }
-                                                    androidx.compose.animation.AnimatedVisibility(
-                                                        visible = isInsideCard,
-                                                        enter = dockEnter,
-                                                        exit = dockExit
-                                                    ) {
-                                                        LiquidGlassBottomBar(
-                                                            currentRoute = currentRoute,
-                                                            pendingSmsCount = pendingSmsSuggestions.size,
-                                                            onRouteSelect = { currentRoute = it }
-                                                        )
+                                                AnimatedContent(
+                                                    targetState = bottomDockMode,
+                                                    transitionSpec = {
+                                                        if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
+                                                            EnterTransition.None togetherWith ExitTransition.None
+                                                        } else {
+                                                            (fadeIn(tween(180, delayMillis = 80, easing = FastOutSlowInEasing)) +
+                                                                slideInVertically(
+                                                                    animationSpec = tween(200, delayMillis = 60, easing = FastOutSlowInEasing),
+                                                                    initialOffsetY = { it / 2 }
+                                                                ))
+                                                                .togetherWith(
+                                                                    fadeOut(tween(100, easing = FastOutSlowInEasing)) +
+                                                                        slideOutVertically(
+                                                                            animationSpec = tween(110, easing = FastOutSlowInEasing),
+                                                                            targetOffsetY = { it / 3 }
+                                                                        )
+                                                                )
+                                                        }
+                                                    },
+                                                    label = "bottom_dock_mode_transition",
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) { mode ->
+                                                    when (mode) {
+                                                        BottomDockMode.HUB -> {
+                                                            HubBottomBar(
+                                                                currentRoute = currentRoute,
+                                                                onRouteSelect = { currentRoute = it },
+                                                                onQuickAddClick = {
+                                                                    editingHubTransaction = null
+                                                                    addTransactionType = TransactionType.EXPENSE
+                                                                    showAddTransactionDialog = true
+                                                                },
+                                                                frameless = true
+                                                            )
+                                                        }
+                                                        BottomDockMode.CARD_INNER -> {
+                                                            LiquidGlassBottomBar(
+                                                                currentRoute = currentRoute,
+                                                                pendingSmsCount = pendingSmsSuggestions.size,
+                                                                onRouteSelect = { currentRoute = it }
+                                                            )
+                                                        }
+                                                        BottomDockMode.NONE -> {
+                                                            Spacer(modifier = Modifier.fillMaxWidth().height(0.dp))
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
                                 ) { innerPadding ->
-                                    val routeContainer: @Composable (@Composable () -> Unit) -> Unit = { body ->
-                                        when {
-                                            currentRoute == "liquid_glass_demo" -> {
-                                                Box(modifier = Modifier.fillMaxSize()) {
-                                                    body()
-                                                }
-                                            }
-                                            isInOpaqueSettingsRoute -> {
-                                                ProvideOpaqueSettingsSurface {
-                                                    val opaqueColors = LiquidGlassTheme.colors
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxSize()
-                                                            .background(opaqueColors.bgStart)
-                                                    ) {
-                                                        body()
-                                                    }
-                                                }
-                                            }
-                                            else -> {
-                                                LiquidGlassBackdropRecorder(
-                                                    backdropState = dockBackdropState,
-                                                    enabled = !userSettings.powerSavingModeEnabled,
-                                                    modifier = Modifier.fillMaxSize()
-                                                ) {
-                                                    GlassBackground(modifier = Modifier.fillMaxSize()) {
-                                                        body()
-                                                    }
-                                                }
-                                            }
+                                    val scaffoldTopPadding = innerPadding.calculateTopPadding()
+                                    val scaffoldBottomPadding = innerPadding.calculateBottomPadding()
+                                    LaunchedEffect(currentRoute, scaffoldTopPadding, scaffoldBottomPadding, showNavRail) {
+                                        if (currentRoute !in hubRoutes && scaffoldTopPadding > 0.dp) {
+                                            rememberedNonHubTopPadding = scaffoldTopPadding
+                                        }
+                                        if (!showNavRail && isOnHubTabs && scaffoldBottomPadding > navBarBottomDp) {
+                                            rememberedHubBottomPadding = scaffoldBottomPadding
+                                        }
+                                        if (!showNavRail && isInsideCard && scaffoldBottomPadding > navBarBottomDp) {
+                                            rememberedCardBottomPadding = scaffoldBottomPadding
                                         }
                                     }
                                     Box(
@@ -1243,14 +1274,12 @@ private fun AuthenticatedVaultContent(
                                             .fillMaxSize()
                                             .nestedScroll(classicTopBarScrollConnection)
                                     ) {
-                                    routeContainer {
-                                        CompositionLocalProvider(LocalEdgeFadeOuterPadding provides innerPadding) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .adaptiveContentWidth(dimens.contentMaxWidth),
-                                                contentAlignment = Alignment.TopCenter
-                                            ) {
+                                    LiquidGlassBackdropRecorder(
+                                        backdropState = dockBackdropState,
+                                        enabled = !userSettings.powerSavingModeEnabled && !isInOpaqueSettingsRoute && currentRoute != "liquid_glass_demo",
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        GlassBackground(modifier = Modifier.fillMaxSize()) {
                                             val hubTabOrder = remember { listOf("cards", "keys", "ccps", "square") }
                                             val isRtlLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
                                             val hubSaveableStateHolder = rememberSaveableStateHolder()
@@ -1265,6 +1294,9 @@ private fun AuthenticatedVaultContent(
                                             }
                             AnimatedContent(
                                 targetState = currentRoute,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clipToBounds(),
                                 transitionSpec = {
                                     if (userSettings.reduceMotionEnabled || userSettings.powerSavingModeEnabled) {
                                         fadeIn(tween(durationMillis = 0)).togetherWith(fadeOut(tween(durationMillis = 0)))
@@ -1280,26 +1312,86 @@ private fun AuthenticatedVaultContent(
                                             }
                                             val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                                             (slideInHorizontally(
-                                                animationSpec = tween(durationMillis = 300, easing = silkEase)
+                                                animationSpec = tween(durationMillis = 260, delayMillis = 25, easing = silkEase)
                                             ) { fullWidth -> (fullWidth * 0.055f * dir).roundToInt() } +
-                                                fadeIn(tween(durationMillis = 260, easing = silkEase)))
+                                                fadeIn(tween(durationMillis = 220, delayMillis = 25, easing = silkEase)))
                                                 .togetherWith(
                                                     slideOutHorizontally(
-                                                        animationSpec = tween(durationMillis = 260, easing = silkEase)
+                                                        animationSpec = tween(durationMillis = 200, easing = silkEase)
                                                     ) { fullWidth -> (-fullWidth * 0.035f * dir).roundToInt() } +
-                                                        fadeOut(tween(durationMillis = 210, delayMillis = 40, easing = FastOutSlowInEasing))
+                                                        fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
                                                 )
                                         } else {
-                                            (fadeIn(tween(durationMillis = 240, easing = FastOutSlowInEasing)) +
-                                                scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)))
+                                            (fadeIn(tween(durationMillis = 220, delayMillis = 70, easing = FastOutSlowInEasing)) +
+                                                scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 220, delayMillis = 70, easing = FastOutSlowInEasing)))
                                                 .togetherWith(
-                                                    fadeOut(tween(durationMillis = 160, easing = FastOutSlowInEasing))
+                                                    fadeOut(tween(durationMillis = 110, easing = FastOutSlowInEasing))
                                                 )
                                         }
                                     }
                                 },
                                 label = "vault_route_transition"
                             ) { activeRoute ->
+                                val activeOuterPadding = when {
+                                    activeRoute in hubRoutes -> PaddingValues(
+                                        top = 0.dp,
+                                        bottom = if (showNavRail) navBarBottomDp else rememberedHubBottomPadding
+                                    )
+                                    activeRoute in cardInnerRoutes -> PaddingValues(
+                                        top = rememberedNonHubTopPadding,
+                                        bottom = if (showNavRail) navBarBottomDp else rememberedCardBottomPadding
+                                    )
+                                    else -> PaddingValues(
+                                        top = rememberedNonHubTopPadding,
+                                        bottom = navBarBottomDp
+                                    )
+                                }
+                                val routeSurfaceWrapper: @Composable (@Composable () -> Unit) -> Unit = { routeBody ->
+                                    when {
+                                        activeRoute == "liquid_glass_demo" -> {
+                                            Box(modifier = Modifier.fillMaxSize()) {
+                                                routeBody()
+                                            }
+                                        }
+                                        activeRoute in allSettingsRoutes -> {
+                                            ProvideOpaqueSettingsSurface {
+                                                val opaqueColors = LiquidGlassTheme.colors
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(opaqueColors.bgStart),
+                                                    contentAlignment = Alignment.TopCenter
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .adaptiveContentWidth(dimens.contentMaxWidth),
+                                                        contentAlignment = Alignment.TopCenter
+                                                    ) {
+                                                        routeBody()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        else -> {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.TopCenter
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .adaptiveContentWidth(dimens.contentMaxWidth),
+                                                    contentAlignment = Alignment.TopCenter
+                                                ) {
+                                                    routeBody()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                CompositionLocalProvider(LocalEdgeFadeOuterPadding provides activeOuterPadding) {
+                                routeSurfaceWrapper {
                                 val wrapHubIfNeeded: @Composable (@Composable () -> Unit) -> Unit = { content ->
                                     if (activeRoute in hubRoutes) {
                                         hubSaveableStateHolder.SaveableStateProvider(activeRoute) {
@@ -1988,7 +2080,7 @@ private fun AuthenticatedVaultContent(
                                     squareSnapshot = squareSnapshot,
                                     binanceHoldings = binanceHoldings,
                                     binancePrices = binancePrices,
-                                    onBackClick = { currentRoute = "dashboard_details" },
+                                    onBackClick = navigateBack,
                                     onTransferToSavings = { amount, fromExternal ->
                                         viewModel.depositToSavings(amount = amount, fromExternal = fromExternal)
                                     },
@@ -2057,23 +2149,28 @@ private fun AuthenticatedVaultContent(
                                 )
                                 }
                                 }
+                                }
+                                }
                             }
                         }
                     }
-                }
-            }
             if (currentRoute != "liquid_glass_demo" && !isInOpaqueSettingsRoute) {
                 val hasFloatingBottomBar = !showNavRail && (isOnHubTabs || isInsideCard)
                 val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val expandedTopFade = (innerPadding.calculateTopPadding() + 28.dp).coerceAtLeast(68.dp)
+                val effectiveNonHubTop = maxOf(innerPadding.calculateTopPadding(), rememberedNonHubTopPadding)
+                val expandedTopFade = (effectiveNonHubTop + 28.dp).coerceAtLeast(68.dp)
                 val collapsedTopFade = (statusBarTop + 34.dp).coerceAtLeast(46.dp)
                 val topFadeHeight = when {
-                    currentRoute in setOf("cards", "keys", "ccps", "square") -> 0.dp
+                    currentRoute in hubRoutes -> 0.dp
                     isInsideCard -> lerp(expandedTopFade, collapsedTopFade, smoothedClassicTopBarCollapse.coerceIn(0f, 1f))
                     else -> expandedTopFade
                 }
                 val bottomFadeTarget = if (hasFloatingBottomBar) {
-                    (innerPadding.calculateBottomPadding() + 28.dp).coerceAtLeast(72.dp)
+                    val effectiveBottom = maxOf(
+                        innerPadding.calculateBottomPadding(),
+                        if (isOnHubTabs) rememberedHubBottomPadding else rememberedCardBottomPadding
+                    )
+                    (effectiveBottom + 28.dp).coerceAtLeast(72.dp)
                 } else {
                     0.dp
                 }
@@ -2262,6 +2359,7 @@ private fun AuthenticatedVaultContent(
                 )
             }
     }
+}
 }
 
 @Composable
@@ -3947,6 +4045,12 @@ fun LiquidGlassNavigationRail(
             }
         }
     }
+}
+
+private enum class BottomDockMode {
+    HUB,
+    CARD_INNER,
+    NONE
 }
 
 private data class NavigationItem(

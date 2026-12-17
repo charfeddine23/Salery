@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -405,7 +406,7 @@ fun CardsHubScreen(
         val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
         // Measure top bar + balance block height dynamically so the stacked deck & curved sheet anchor cleanly at mid-screen
-        var measuredHeaderTopPx by remember { mutableStateOf(0) }
+        var measuredHeaderTopPx by rememberSaveable { mutableIntStateOf(0) }
         val expandedHeaderTopDp = if (measuredHeaderTopPx > 0) {
             with(density) { measuredHeaderTopPx.toDp() }
         } else {
@@ -477,7 +478,18 @@ fun CardsHubScreen(
         val expandedSheetTopDp = androidx.compose.ui.unit.lerp(baseExpandedSheetTopDp, desiredRevealedSheetTop, revealEased) + overshootDp
         val deckTopOffsetDp = androidx.compose.ui.unit.lerp(baseDeckTopOffsetDp, revealedDeckTop, revealEased) + (overshootDp * 0.35f)
         val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx() }
+        var savedCollapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
         val collapseAnim = remember { Animatable(0f) }
+        LaunchedEffect(maxCollapsePx) {
+            val targetPx = savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx
+            if (!collapseAnim.isRunning && abs(collapseAnim.value - targetPx) > 1f) {
+                collapseAnim.snapTo(targetPx)
+            }
+        }
+        LaunchedEffect(maxCollapsePx) {
+            snapshotFlow { (collapseAnim.value / maxCollapsePx).coerceIn(0f, 1f) }
+                .collect { fraction -> savedCollapseFraction = fraction }
+        }
 
         fun handleUnifiedVerticalDrag(dy: Float, allowRevealOpen: Boolean = true): Float {
             if (dy == 0f) return 0f
