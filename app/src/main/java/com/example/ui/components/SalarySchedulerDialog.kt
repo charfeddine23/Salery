@@ -58,7 +58,7 @@ fun SalarySchedulerDialog(
     currentAutoCredit: Boolean,
     onDismiss: () -> Unit,
     onSave: (amount: Double, payday: Int, employer: String, autoCredit: Boolean) -> Unit,
-    onDepositNow: () -> Unit
+    onDepositNow: (amount: Double, payday: Int, employer: String, autoCredit: Boolean) -> Unit
 ) {
     val strings = AppStrings.current
     val isArabic = strings is ArabicStrings
@@ -227,13 +227,20 @@ fun SalarySchedulerDialog(
         Spacer(modifier = Modifier.height(18.dp))
 
         // Manual Deposit Now Button
+        val parsedAmount = amountText.toDoubleOrNull()
+        val hasValidAmount = parsedAmount != null && parsedAmount.isFinite() && parsedAmount > 0.0
+        val resolvedEmployer = employerText.trim().ifBlank {
+            currentEmployer.trim().ifBlank { if (isArabic) "الراتب" else "Salary" }
+        }
         AuraVioletActionButton(
             text = strings.salaryDepositNow,
             icon = Icons.Default.Paid,
+            enabled = hasValidAmount,
             accentOverride = colors.adaptiveEmerald,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                onDepositNow()
+                val safeAmount = parsedAmount ?: return@AuraVioletActionButton
+                onDepositNow(safeAmount, payday, resolvedEmployer, autoCredit)
                 onDismiss()
             }
         )
@@ -241,13 +248,13 @@ fun SalarySchedulerDialog(
         Spacer(modifier = Modifier.height(10.dp))
 
         // Save Config Button
-        val isValid = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && employerText.isNotBlank()
+        val isValid = hasValidAmount && employerText.isNotBlank()
         AuraVioletActionButton(
             text = strings.save,
             enabled = isValid,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                val amount = amountText.toDoubleOrNull() ?: currentAmount
+                val amount = parsedAmount ?: currentAmount
                 onSave(amount, payday, employerText.trim(), autoCredit)
                 onDismiss()
             }

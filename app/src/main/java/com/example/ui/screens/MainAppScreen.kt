@@ -2268,8 +2268,13 @@ private fun AuthenticatedVaultContent(
                     onSave = { amount, payday, employer, autoCredit ->
                         viewModel.updateSalarySettings(amount, payday, employer, autoCredit)
                     },
-                    onDepositNow = {
-                        viewModel.depositSalaryNowManually()
+                    onDepositNow = { amount, payday, employer, autoCredit ->
+                        viewModel.depositSalaryNowManually(
+                            amount = amount,
+                            payday = payday,
+                            employer = employer,
+                            autoCredit = autoCredit
+                        )
                     }
                 )
             }

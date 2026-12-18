@@ -58,10 +58,10 @@ interface AppDao {
     suspend fun clearAllDebts()
 
     // Backup queries
-    @Query("SELECT * FROM transactions")
+    @Query("SELECT * FROM transactions ORDER BY id ASC")
     suspend fun getAllTransactionsList(): List<TransactionEntity>
 
-    @Query("SELECT * FROM debts")
+    @Query("SELECT * FROM debts ORDER BY id ASC")
     suspend fun getAllDebtsList(): List<DebtEntity>
 
     // Permanent Non-Deletable ALG Poste SMS Archive (Append-Only & Study Re-Evaluation)
