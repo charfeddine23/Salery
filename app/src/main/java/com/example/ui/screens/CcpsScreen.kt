@@ -82,10 +82,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -323,8 +326,50 @@ fun CcpsScreen(
         val pinned = accounts.filter { it.isPinned }
         (if (pinned.isNotEmpty()) pinned else accounts).take(5)
     }
-    val deckPageCount = 1 + featuredAccounts.size
-    val deckPagerState = rememberPagerState(pageCount = { deckPageCount })
+    val deckItemIds = remember(featuredAccounts) {
+        listOf("summary") + featuredAccounts.map { "ccp_${it.id}" }
+    }
+    val deckPageCount = deckItemIds.size
+    val initialDeckPage = remember(realmKey, deckItemIds) {
+        if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = deckItemIds,
+                savedItemId = VaultDisplayStateStore.getCcpsDeckItemId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getCcpsDeckPageIndex(context, realmKey)
+            )
+        } else 0
+    }
+    val deckPagerState = key(realmKey) {
+        rememberPagerState(
+            initialPage = initialDeckPage,
+            pageCount = { deckPageCount }
+        )
+    }
+    var restoredDeckToken by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    LaunchedEffect(realmKey, deckItemIds) {
+        val target = if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = deckItemIds,
+                savedItemId = VaultDisplayStateStore.getCcpsDeckItemId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getCcpsDeckPageIndex(context, realmKey)
+            )
+        } else 0
+        if (deckPagerState.currentPage != target) {
+            deckPagerState.scrollToPage(target)
+        }
+        restoredDeckToken = realmKey to deckItemIds
+    }
+    LaunchedEffect(realmKey, deckItemIds, restoredDeckToken) {
+        if (realmKey.isEmpty() || deckItemIds.size <= 1 || restoredDeckToken != (realmKey to deckItemIds)) {
+            return@LaunchedEffect
+        }
+        snapshotFlow { deckPagerState.currentPage.coerceIn(0, deckItemIds.lastIndex) }
+            .distinctUntilChanged()
+            .collect { page ->
+                VaultDisplayStateStore.setCcpsDeckPageIndex(context, realmKey, page)
+                VaultDisplayStateStore.setCcpsDeckItemId(context, realmKey, deckItemIds[page])
+            }
+    }
 
     val ripRatio = if (accounts.isEmpty()) 0f else (withRipCount.toFloat() / accounts.size.toFloat()).coerceIn(0f, 1f)
     val ripPercent = (ripRatio * 100).toInt()
@@ -632,6 +677,10 @@ fun CcpsScreen(
                 onSwipeStep = if (deckPageCount > 1) { step ->
                     val next = (deckPagerState.currentPage + step).coerceIn(0, deckPageCount - 1)
                     if (next != deckPagerState.currentPage) {
+                        if (realmKey.isNotEmpty()) {
+                            VaultDisplayStateStore.setCcpsDeckPageIndex(context, realmKey, next)
+                            VaultDisplayStateStore.setCcpsDeckItemId(context, realmKey, deckItemIds[next])
+                        }
                         scope.launch { deckPagerState.animateScrollToPage(next) }
                     }
                 } else null

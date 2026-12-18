@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -200,6 +201,7 @@ import com.example.ui.theme.VaultixBrandOrange
 import com.example.ui.theme.VaultixBrandOrangeLight
 import com.example.ui.theme.contrastInk
 import com.example.viewmodel.AuthTransitionState
+import com.example.viewmodel.SyncState
 import com.example.viewmodel.VaultixViewModel
 import kotlinx.coroutines.launch
 
@@ -295,7 +297,7 @@ fun MainAppScreen(
         isAwaitingUnknownCloudLockGate -> AppRootStage.AWAITING_LOCK_GATE
         authTransitionState is AuthTransitionState.Active -> AppRootStage.AUTH_TRANSITION
         !userSettings.hasLocalAccount -> AppRootStage.AUTH_WELCOME
-        isRestoringCloudSession || isInitialCloudLaunchSyncPending -> AppRootStage.RESTORING_CLOUD
+        isRestoringCloudSession -> AppRootStage.RESTORING_CLOUD
         else -> AppRootStage.AUTHENTICATED_VAULT
     }
 
@@ -533,6 +535,10 @@ private fun AuthenticatedVaultContent(
     val googleDriveConfig by viewModel.googleDriveConfig.collectAsState()
     val isInitialCloudLaunchSyncPending by viewModel.isInitialCloudLaunchSyncPending.collectAsState()
     val isSigningOutWithCloudSync by viewModel.isSigningOutWithCloudSync.collectAsState()
+    val homeSyncState by viewModel.syncState.collectAsState()
+    val isHomeSyncing by viewModel.isSyncing.collectAsState()
+    val isHomeOnline by viewModel.isOnline.collectAsState()
+    val isHomeSynced by viewModel.isSynced.collectAsState()
     val binancePortfolioTotalUsd = remember(binanceHoldings, binancePrices) {
         com.example.crypto.BinanceCryptoCatalog.calculatePortfolioTotalUsd(binanceHoldings, binancePrices)
     }
@@ -654,14 +660,8 @@ private fun AuthenticatedVaultContent(
     val normalizedRealmKey = remember(activeVaultRealmKey) {
         VaultDisplayStateStore.normalizeRealmKey(activeVaultRealmKey).orEmpty()
     }
-    var currentRoute by remember(normalizedRealmKey) {
-        mutableStateOf(
-            if (normalizedRealmKey.isNotEmpty()) {
-                VaultDisplayStateStore.getCurrentRoute(context, normalizedRealmKey)
-            } else {
-                "cards"
-            }
-        )
+    var currentRoute by rememberSaveable(normalizedRealmKey) {
+        mutableStateOf("cards")
     }
     var highlightedDebtId by rememberSaveable { mutableStateOf<Long?>(null) }
     var routeBeforeSettings by remember(normalizedRealmKey) {
@@ -698,11 +698,6 @@ private fun AuthenticatedVaultContent(
     LaunchedEffect(normalizedRealmKey, currentRoute, restoredGoldHoldingId, goldHoldings) {
         if (currentRoute == "gold_asset_editor" && editingGoldHoldingForRoute == null && !restoredGoldHoldingId.isNullOrBlank()) {
             editingGoldHoldingForRoute = goldHoldings.firstOrNull { it.id == restoredGoldHoldingId }
-        }
-    }
-    LaunchedEffect(normalizedRealmKey, currentRoute) {
-        if (normalizedRealmKey.isNotEmpty()) {
-            VaultDisplayStateStore.setCurrentRoute(context, normalizedRealmKey, currentRoute)
         }
     }
     LaunchedEffect(normalizedRealmKey, routeBeforeSettings) {
@@ -1292,6 +1287,19 @@ private fun AuthenticatedVaultContent(
                                                     googlePhotoUrl
                                                 }
                                             }
+                                            val hubTransitionZTracker = remember {
+                                                object {
+                                                    var nextZ = 1f
+                                                    var lastRoute = currentRoute
+                                                    fun nextZFor(route: String): Float {
+                                                        if (route != lastRoute) {
+                                                            lastRoute = route
+                                                            nextZ += 1f
+                                                        }
+                                                        return nextZ
+                                                    }
+                                                }
+                                            }
                             AnimatedContent(
                                 targetState = currentRoute,
                                 modifier = Modifier
@@ -1311,16 +1319,16 @@ private fun AuthenticatedVaultContent(
                                                 if (forward) 1 else -1
                                             }
                                             val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-                                            (slideInHorizontally(
-                                                animationSpec = tween(durationMillis = 260, delayMillis = 25, easing = silkEase)
-                                            ) { fullWidth -> (fullWidth * 0.055f * dir).roundToInt() } +
-                                                fadeIn(tween(durationMillis = 220, delayMillis = 25, easing = silkEase)))
-                                                .togetherWith(
-                                                    slideOutHorizontally(
-                                                        animationSpec = tween(durationMillis = 200, easing = silkEase)
-                                                    ) { fullWidth -> (-fullWidth * 0.035f * dir).roundToInt() } +
-                                                        fadeOut(tween(durationMillis = 150, easing = FastOutSlowInEasing))
-                                                )
+                                            ContentTransform(
+                                                targetContentEnter = slideInHorizontally(
+                                                    animationSpec = tween(durationMillis = 210, easing = silkEase)
+                                                ) { fullWidth -> (fullWidth * 0.045f * dir).roundToInt() } +
+                                                    fadeIn(tween(durationMillis = 175, easing = silkEase)),
+                                                initialContentExit = fadeOut(
+                                                    animationSpec = tween(durationMillis = 45, delayMillis = 185, easing = FastOutSlowInEasing)
+                                                ),
+                                                targetContentZIndex = hubTransitionZTracker.nextZFor(targetState)
+                                            )
                                         } else {
                                             (fadeIn(tween(durationMillis = 220, delayMillis = 70, easing = FastOutSlowInEasing)) +
                                                 scaleIn(initialScale = 0.985f, animationSpec = tween(durationMillis = 220, delayMillis = 70, easing = FastOutSlowInEasing)))
@@ -1417,6 +1425,11 @@ private fun AuthenticatedVaultContent(
                                     hasAppUpdateAvailable = updateUiState is AppUpdateUiState.Available ||
                                         updateUiState is AppUpdateUiState.ReadyToInstall,
                                     isCloudSyncPending = isInitialCloudLaunchSyncPending,
+                                    isSyncing = isHomeSyncing,
+                                    syncState = homeSyncState,
+                                    isOnline = isHomeOnline,
+                                    isSynced = isHomeSynced,
+                                    onRetrySync = { viewModel.retryHomeCloudSync() },
                                     binancePortfolioTotalUsd = binancePortfolioTotalUsd,
                                     binanceHoldingsCount = binanceHoldings.size,
                                     onOpenDashboard = { currentRoute = "dashboard_details" },

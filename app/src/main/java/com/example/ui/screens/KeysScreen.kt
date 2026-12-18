@@ -85,9 +85,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -162,6 +164,7 @@ import com.example.ui.components.AuraUnifiedHubTopBar
 import com.example.ui.components.rememberCardHubPalette
 import com.example.ui.theme.adaptiveContentWidth
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private enum class KeysFilter {
@@ -357,8 +360,50 @@ fun KeysScreen(
     val pinnedKeys = remember(analyzedItems) {
         analyzedItems.filter { it.first.isPinned }.take(5)
     }
-    val deckPageCount = 1 + pinnedKeys.size
-    val deckPagerState = rememberPagerState(pageCount = { deckPageCount })
+    val deckItemIds = remember(pinnedKeys) {
+        listOf("audit") + pinnedKeys.map { "key_${it.first.id}" }
+    }
+    val deckPageCount = deckItemIds.size
+    val initialDeckPage = remember(realmKey, deckItemIds) {
+        if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = deckItemIds,
+                savedItemId = VaultDisplayStateStore.getKeysDeckItemId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getKeysDeckPageIndex(context, realmKey)
+            )
+        } else 0
+    }
+    val deckPagerState = key(realmKey) {
+        rememberPagerState(
+            initialPage = initialDeckPage,
+            pageCount = { deckPageCount }
+        )
+    }
+    var restoredDeckToken by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    LaunchedEffect(realmKey, deckItemIds) {
+        val target = if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = deckItemIds,
+                savedItemId = VaultDisplayStateStore.getKeysDeckItemId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getKeysDeckPageIndex(context, realmKey)
+            )
+        } else 0
+        if (deckPagerState.currentPage != target) {
+            deckPagerState.scrollToPage(target)
+        }
+        restoredDeckToken = realmKey to deckItemIds
+    }
+    LaunchedEffect(realmKey, deckItemIds, restoredDeckToken) {
+        if (realmKey.isEmpty() || deckItemIds.size <= 1 || restoredDeckToken != (realmKey to deckItemIds)) {
+            return@LaunchedEffect
+        }
+        snapshotFlow { deckPagerState.currentPage.coerceIn(0, deckItemIds.lastIndex) }
+            .distinctUntilChanged()
+            .collect { page ->
+                VaultDisplayStateStore.setKeysDeckPageIndex(context, realmKey, page)
+                VaultDisplayStateStore.setKeysDeckItemId(context, realmKey, deckItemIds[page])
+            }
+    }
 
     val searchAndFilterBlock: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -640,6 +685,10 @@ fun KeysScreen(
                 onSwipeStep = if (deckPageCount > 1) { step ->
                     val next = (deckPagerState.currentPage + step).coerceIn(0, deckPageCount - 1)
                     if (next != deckPagerState.currentPage) {
+                        if (realmKey.isNotEmpty()) {
+                            VaultDisplayStateStore.setKeysDeckPageIndex(context, realmKey, next)
+                            VaultDisplayStateStore.setKeysDeckItemId(context, realmKey, deckItemIds[next])
+                        }
                         scope.launch { deckPagerState.animateScrollToPage(next) }
                     }
                 } else null

@@ -844,7 +844,7 @@ internal fun AuraUnifiedHubScaffold(
             (expandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx()
         }
         var savedCollapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
-        val collapseAnim = remember { Animatable(0f) }
+        val collapseAnim = remember { Animatable(savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx) }
         LaunchedEffect(maxCollapsePx) {
             val targetPx = savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx
             if (!collapseAnim.isRunning && kotlin.math.abs(collapseAnim.value - targetPx) > 1f) {

@@ -3,6 +3,9 @@ package com.example.viewmodel
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -186,6 +189,12 @@ enum class StorageRealm {
     GUEST,
     CLOUD_MEMORY,
     SIGNED_OUT
+}
+
+enum class SyncState {
+    SYNCED,
+    SYNCING,
+    NO_SYNC_OFFLINE
 }
 
 data class SavedAuthAccount(
@@ -930,6 +939,93 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     )
     val isInitialCloudLaunchSyncPending: StateFlow<Boolean> = _isInitialCloudLaunchSyncPending.asStateFlow()
 
+    private val _hasCloudSessionSnapshotSynced = MutableStateFlow(false)
+    private val _isHomeRetrySyncing = MutableStateFlow(false)
+
+    private fun checkNetworkConnected(app: Application): Boolean {
+        return runCatching {
+            val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching true
+            val active = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }.getOrElse {
+            runCatching {
+                val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return@runCatching true
+                val active = cm.activeNetwork ?: return@runCatching false
+                val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            }.getOrDefault(true)
+        }
+    }
+
+    private val _isOnline = MutableStateFlow(checkNetworkConnected(application))
+    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    private var connectivityManagerRef: ConnectivityManager? = null
+    private var networkCallbackRef: ConnectivityManager.NetworkCallback? = null
+
+    val isSyncing: StateFlow<Boolean> = combine(
+        _storageRealm,
+        _isInitialCloudLaunchSyncPending,
+        _isRestoringCloudSession,
+        _isHomeRetrySyncing,
+        _cloudSyncState,
+        _hasCloudSessionSnapshotSynced
+    ) { values ->
+        val realm = values[0] as StorageRealm
+        val initialPending = values[1] as Boolean
+        val restoring = values[2] as Boolean
+        val retrySyncing = values[3] as Boolean
+        val cloudState = values[4] as CloudSyncUiState
+        val snapshotSynced = values[5] as Boolean
+        realm == StorageRealm.CLOUD_MEMORY && (
+            initialPending ||
+                restoring ||
+                retrySyncing ||
+                (cloudState is CloudSyncUiState.Syncing && !snapshotSynced)
+            )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        _storageRealm.value == StorageRealm.CLOUD_MEMORY
+    )
+
+    val isSynced: StateFlow<Boolean> = combine(
+        _storageRealm,
+        _hasCloudSessionSnapshotSynced,
+        _cloudSyncState
+    ) { realm, snapshotSynced, cloudState ->
+        when (realm) {
+            StorageRealm.GUEST -> true
+            StorageRealm.CLOUD_MEMORY -> snapshotSynced && cloudState !is CloudSyncUiState.Error
+            StorageRealm.SIGNED_OUT -> false
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        _storageRealm.value == StorageRealm.GUEST
+    )
+
+    val syncState: StateFlow<SyncState> = combine(
+        _storageRealm,
+        isSyncing,
+        isSynced
+    ) { realm, syncing, synced ->
+        when {
+            realm == StorageRealm.GUEST -> SyncState.SYNCED
+            syncing -> SyncState.SYNCING
+            synced -> SyncState.SYNCED
+            else -> SyncState.NO_SYNC_OFFLINE
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        if (_storageRealm.value == StorageRealm.CLOUD_MEMORY) SyncState.SYNCING else SyncState.SYNCED
+    )
+
     private val _lastCloudSyncMillis = MutableStateFlow(
         SessionMetaStore.getLastCloudSyncMillis(application)
     )
@@ -1154,6 +1250,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                     _activeCloudUid.value = ""
                     _storageRealm.value = StorageRealm.SIGNED_OUT
+                    _hasCloudSessionSnapshotSynced.value = false
                     prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
                     _isAppLocked.value = false
                     _isAwaitingUnknownCloudLockGate.value = false
@@ -1166,6 +1263,50 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
                 _isAwaitingUnknownCloudLockGate.value = false
                 _isInitialCloudLaunchSyncPending.value = false
+            }
+
+            runCatching {
+                val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                if (cm != null && networkCallbackRef == null) {
+                    val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(network: Network) {
+                            val wasOnline = _isOnline.value
+                            val nowOnline = checkNetworkConnected(appCtx)
+                            _isOnline.value = nowOnline
+                            if (!wasOnline && nowOnline &&
+                                _storageRealm.value == StorageRealm.CLOUD_MEMORY &&
+                                (!_hasCloudSessionSnapshotSynced.value || needsInitialCloudPullBeforePushForUid != null)
+                            ) {
+                                retryHomeCloudSync(silentIfAlreadySyncing = true)
+                            }
+                        }
+
+                        override fun onLost(network: Network) {
+                            _isOnline.value = checkNetworkConnected(appCtx)
+                        }
+
+                        override fun onCapabilitiesChanged(
+                            network: Network,
+                            networkCapabilities: NetworkCapabilities
+                        ) {
+                            val wasOnline = _isOnline.value
+                            val nowOnline = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                                (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
+                                    checkNetworkConnected(appCtx))
+                            _isOnline.value = nowOnline
+                            if (!wasOnline && nowOnline &&
+                                _storageRealm.value == StorageRealm.CLOUD_MEMORY &&
+                                (!_hasCloudSessionSnapshotSynced.value || needsInitialCloudPullBeforePushForUid != null)
+                            ) {
+                                retryHomeCloudSync(silentIfAlreadySyncing = true)
+                            }
+                        }
+                    }
+                    cm.registerDefaultNetworkCallback(callback)
+                    connectivityManagerRef = cm
+                    networkCallbackRef = callback
+                    _isOnline.value = checkNetworkConnected(appCtx)
+                }
             }
 
             if (auth != null) {
@@ -3368,6 +3509,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             SessionMetaStore.resetAuthUiPreferences(appCtx)
             _activeCloudUid.value = user.uid
             _storageRealm.value = StorageRealm.CLOUD_MEMORY
+            _hasCloudSessionSnapshotSynced.value = false
             _hiddenCcpIds.value = VaultDisplayStateStore.getHiddenCcpIds(appCtx, "cloud_${user.uid}")
             prefsManager.switchToCloudMemoryMode(cleanCloudSettings)
             _cloudSyncState.value = CloudSyncUiState.Idle
@@ -3382,6 +3524,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
 
         stopCloudProfileListener()
         resetSessionUiEphemeralState()
+        _hasCloudSessionSnapshotSynced.value = false
+        _isHomeRetrySyncing.value = false
         _cloudSyncState.value = CloudSyncUiState.Idle
         if (runCatching { firebaseAuth?.currentUser != null }.getOrDefault(false)) {
             runCatching { firebaseAuth?.signOut() }
@@ -3651,6 +3795,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                             SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
                             _activeCloudUid.value = ""
                             _storageRealm.value = StorageRealm.SIGNED_OUT
+                            _hasCloudSessionSnapshotSynced.value = false
+                            _isHomeRetrySyncing.value = false
                             prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
                             signOutSucceeded = true
                         } else {
@@ -3703,6 +3849,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
         _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.SIGNED_OUT
+        _hasCloudSessionSnapshotSynced.value = false
+        _isHomeRetrySyncing.value = false
         prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
 
         activeCloudTransitionJob = viewModelScope.launch {
@@ -4035,6 +4183,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
                 initialCloudHandshakeDoneForUid = uid
                 needsInitialCloudPullBeforePushForUid = null
+                _hasCloudSessionSnapshotSynced.value = true
             } else if (pendingCached != null) {
                 isApplyingCloudPull = true
                 try {
@@ -4632,6 +4781,8 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
         SessionMetaStore.setSessionRealm(appCtx, SessionMetaStore.REALM_NONE)
         _activeCloudUid.value = ""
         _storageRealm.value = StorageRealm.SIGNED_OUT
+        _hasCloudSessionSnapshotSynced.value = false
+        _isHomeRetrySyncing.value = false
         prefsManager.switchToSignedOutMode(resetAuthUiPreferences = true)
 
         if (activeUser == null) {
@@ -4963,6 +5114,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             }
             initialCloudHandshakeDoneForUid = user.uid
             needsInitialCloudPullBeforePushForUid = null
+            _hasCloudSessionSnapshotSynced.value = true
             val now = System.currentTimeMillis()
             recordLastCloudSyncMillis(now)
             val txCount = withContext(Dispatchers.IO) { activeDao().getAllTransactionsList().size }
@@ -5153,6 +5305,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                 }
                 initialCloudHandshakeDoneForUid = user.uid
                 needsInitialCloudPullBeforePushForUid = null
+                _hasCloudSessionSnapshotSynced.value = true
 
                 val hasExtraLocalDataToPush = guestMigration != null || pendingCached != null
                 if (hasExtraLocalDataToPush) {
@@ -5293,6 +5446,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
             // Pull confirmed Firestore is empty, so allow future immediate auto-syncs even if initial push fails transiently
             initialCloudHandshakeDoneForUid = user.uid
             needsInitialCloudPullBeforePushForUid = null
+            _hasCloudSessionSnapshotSynced.value = true
             val avatarB64 = withContext(Dispatchers.IO) { encodeAvatarFileToBase64(latestSettings.profileAvatarPath) }
             val pushResult = withContext(Dispatchers.IO) {
                 repo.pushVaultToCloud(
@@ -5438,6 +5592,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     }
                     initialCloudHandshakeDoneForUid = user.uid
                     needsInitialCloudPullBeforePushForUid = null
+                    _hasCloudSessionSnapshotSynced.value = true
                 } else if (pendingCached != null) {
                     isApplyingCloudPull = true
                     try {
@@ -5454,6 +5609,9 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     } finally {
                         isApplyingCloudPull = false
                     }
+                    _hasCloudSessionSnapshotSynced.value = true
+                } else {
+                    _hasCloudSessionSnapshotSynced.value = true
                 }
 
                 _cloudSyncState.value = CloudSyncUiState.Syncing
@@ -5497,6 +5655,7 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     lastSyncedArchivedSmsHash = smsList.hashCode()
                     lastSyncedAvatarBase64 = avatarB64
                     recordLastCloudSyncMillis(summary.syncedAtMillis)
+                    _hasCloudSessionSnapshotSynced.value = true
                     _cloudSyncState.value = CloudSyncUiState.Success(
                         syncedAtMillis = summary.syncedAtMillis,
                         transactionCount = summary.transactionCount,
@@ -5519,6 +5678,43 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
+        }
+    }
+
+    fun retryHomeCloudSync(silentIfAlreadySyncing: Boolean = false) {
+        val appCtx = getApplication<Application>()
+        _isOnline.value = checkNetworkConnected(appCtx)
+        if (_storageRealm.value != StorageRealm.CLOUD_MEMORY) return
+        val user = firebaseAuth?.currentUser ?: return
+        val isAr = settings.value.language == "ar"
+
+        if (_isInitialCloudLaunchSyncPending.value || _isHomeRetrySyncing.value) {
+            if (silentIfAlreadySyncing) return
+            return
+        }
+
+        if (!_hasCloudSessionSnapshotSynced.value || needsInitialCloudPullBeforePushForUid != null) {
+            viewModelScope.launch {
+                _isHomeRetrySyncing.value = true
+                _cloudSyncState.value = CloudSyncUiState.Syncing
+                try {
+                    val completed = withTimeoutOrNull(10_000L) {
+                        restoreCloudSessionOnLaunch(user)
+                        true
+                    }
+                    if (completed == null) {
+                        needsInitialCloudPullBeforePushForUid = user.uid
+                        _cloudSyncState.value = CloudSyncUiState.Error(
+                            if (isAr) "انتهت مهلة الاتصال بالسحابة" else "Cloud connection timed out"
+                        )
+                    }
+                } finally {
+                    _isHomeRetrySyncing.value = false
+                    _isOnline.value = checkNetworkConnected(appCtx)
+                }
+            }
+        } else {
+            syncNowWithCloud(showFeedback = true)
         }
     }
 
@@ -6026,6 +6222,14 @@ class VaultixViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         runCatching { flushPendingSettingsSync() }
         stopCloudProfileListener()
+        runCatching {
+            val cb = networkCallbackRef
+            if (cb != null) {
+                connectivityManagerRef?.unregisterNetworkCallback(cb)
+            }
+            networkCallbackRef = null
+            connectivityManagerRef = null
+        }
         runCatching {
             firebaseAuth?.removeAuthStateListener(firebaseAuthStateListener)
         }

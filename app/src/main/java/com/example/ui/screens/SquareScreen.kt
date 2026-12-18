@@ -39,11 +39,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +98,7 @@ import com.example.ui.theme.LocalAdaptiveLayoutInfo
 import com.example.ui.theme.LocalAdaptiveTypography
 import com.example.ui.theme.adaptiveContentWidth
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
@@ -504,7 +507,51 @@ fun SquareScreen(
         }
     }
 
-    val heroPagerState = rememberPagerState(pageCount = { heroSlides.size.coerceAtLeast(1) })
+    val heroSlideIds = remember(heroSlides) { heroSlides.map { it.id } }
+    val initialHeroPage = remember(realmKey, heroSlideIds) {
+        if (realmKey.isNotEmpty() && heroSlideIds.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = heroSlideIds,
+                savedItemId = VaultDisplayStateStore.getSquareHeroSlideId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getSquareHeroPageIndex(context, realmKey)
+            )
+        } else 0
+    }
+    val heroPagerState = key(realmKey) {
+        rememberPagerState(
+            initialPage = initialHeroPage,
+            pageCount = { heroSlides.size.coerceAtLeast(1) }
+        )
+    }
+    var restoredHeroToken by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    LaunchedEffect(realmKey, heroSlideIds) {
+        if (heroSlideIds.isEmpty()) {
+            restoredHeroToken = null
+            return@LaunchedEffect
+        }
+        val target = if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = heroSlideIds,
+                savedItemId = VaultDisplayStateStore.getSquareHeroSlideId(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getSquareHeroPageIndex(context, realmKey)
+            )
+        } else 0
+        if (heroPagerState.currentPage != target) {
+            heroPagerState.scrollToPage(target)
+        }
+        restoredHeroToken = realmKey to heroSlideIds
+    }
+    LaunchedEffect(realmKey, heroSlideIds, restoredHeroToken) {
+        if (realmKey.isEmpty() || heroSlideIds.size <= 1 || restoredHeroToken != (realmKey to heroSlideIds)) {
+            return@LaunchedEffect
+        }
+        snapshotFlow { heroPagerState.currentPage.coerceIn(0, heroSlideIds.lastIndex) }
+            .distinctUntilChanged()
+            .collect { page ->
+                VaultDisplayStateStore.setSquareHeroPageIndex(context, realmKey, page)
+                VaultDisplayStateStore.setSquareHeroSlideId(context, realmKey, heroSlideIds[page])
+            }
+    }
 
     fun formatCompactPrice(amount: Double): String {
         val symbols = DecimalFormatSymbols(Locale.US).apply { groupingSeparator = ',' }
@@ -626,6 +673,10 @@ fun SquareScreen(
                         onSwipeStep = if (heroSlides.size > 1) { step ->
                             val next = (heroPagerState.currentPage + step).coerceIn(0, heroSlides.lastIndex)
                             if (next != heroPagerState.currentPage) {
+                                if (realmKey.isNotEmpty()) {
+                                    VaultDisplayStateStore.setSquareHeroPageIndex(context, realmKey, next)
+                                    VaultDisplayStateStore.setSquareHeroSlideId(context, realmKey, heroSlideIds[next])
+                                }
                                 scope.launch { heroPagerState.animateScrollToPage(next) }
                             }
                         } else null

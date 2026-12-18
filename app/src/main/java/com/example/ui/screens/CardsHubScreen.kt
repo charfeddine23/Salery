@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,11 @@ import com.example.ui.components.CompactPeekingCardStrip
 import com.example.ui.components.EditCardDialog
 import com.example.ui.components.EditVisaCardDialog
 import com.example.ui.components.EmptyHubTransactionsCard
+import com.example.ui.components.HomeHeroBalanceSkeleton
+import com.example.ui.components.HomeOfflineSyncBanner
+import com.example.ui.components.HomeQuickActionsSkeletonRow
+import com.example.ui.components.HomeRecentTransactionRowSkeleton
+import com.example.ui.components.HomeRecentTransactionsHeaderSkeleton
 import com.example.ui.components.LocalEdgeFadeOuterPadding
 import com.example.ui.components.OfficialAddThirdCardFace
 import com.example.ui.components.OfficialClassicCardFace
@@ -118,6 +124,7 @@ import com.example.ui.components.ProvideFullBlurDialogSurface
 import com.example.ui.components.SafeCenteredDialogBackdrop
 import com.example.ui.components.StackedAuraHeroCardDeck
 import com.example.ui.components.StackedCardDisplayModel
+import com.example.ui.components.StackedEdahabiaCardSkeleton
 import com.example.ui.components.SwipeableHubTransactionRow
 import com.example.ui.components.VaultixEdgeToEdgeDialog
 import com.example.ui.components.formatCardDigitsDisplay
@@ -134,7 +141,9 @@ import com.example.ui.theme.LocalPowerSavingMode
 import com.example.ui.theme.LocalReduceMotionEnabled
 import com.example.ui.theme.adaptiveContentWidth
 import com.example.viewmodel.FinancialSummary
+import com.example.viewmodel.SyncState
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.abs
@@ -206,6 +215,11 @@ fun CardsHubScreen(
     onEditTransaction: (TransactionEntity) -> Unit = {},
     onDeleteTransaction: (TransactionEntity) -> Unit = {},
     isCloudSyncPending: Boolean = false,
+    isSyncing: Boolean = isCloudSyncPending,
+    syncState: SyncState = if (isCloudSyncPending) SyncState.SYNCING else SyncState.SYNCED,
+    isOnline: Boolean = true,
+    isSynced: Boolean = !isCloudSyncPending,
+    onRetrySync: () -> Unit = {},
     outerContentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
@@ -216,6 +230,7 @@ fun CardsHubScreen(
     val dimens = LocalAdaptiveDimens.current
     val palette = rememberCardHubPalette(isDark)
     val font = hubDisplayFont(isArabic)
+    val showSyncLoadingSkeleton = isSyncing || syncState == SyncState.NO_SYNC_OFFLINE || (!isOnline && !isSynced)
 
     val context = LocalContext.current
     val realmKey = LocalVaultRealmKey.current
@@ -369,29 +384,50 @@ fun CardsHubScreen(
         transactions.sortedByDescending { it.dateMillis }.take(30)
     }
 
-    var savedPageIndex by remember(realmKey) {
-        mutableIntStateOf(
-            if (realmKey.isNotEmpty()) VaultDisplayStateStore.getCardHubPageIndex(context, realmKey) else 0
+    val orderedSlotIds = remember(orderedSlots) { orderedSlots.map { it.name } }
+    val initialCardPage = remember(realmKey, orderedSlotIds) {
+        if (realmKey.isNotEmpty() && orderedSlotIds.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = orderedSlotIds,
+                savedItemId = VaultDisplayStateStore.getCardHubSlotName(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getCardHubPageIndex(context, realmKey)
+            )
+        } else 0
+    }
+    val pagerState = key(realmKey) {
+        rememberPagerState(
+            initialPage = initialCardPage,
+            pageCount = { orderedSlots.size }
         )
     }
-    val pagerState = rememberPagerState(
-        initialPage = savedPageIndex.coerceIn(0, (orderedSlots.size - 1).coerceAtLeast(0)),
-        pageCount = { orderedSlots.size }
-    )
-    LaunchedEffect(realmKey, orderedSlots.size) {
-        val target = (if (realmKey.isNotEmpty()) {
-            VaultDisplayStateStore.getCardHubPageIndex(context, realmKey)
-        } else 0).coerceIn(0, (orderedSlots.size - 1).coerceAtLeast(0))
-        savedPageIndex = target
+    var restoredCardDeckToken by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    LaunchedEffect(realmKey, orderedSlotIds) {
+        if (orderedSlotIds.isEmpty()) {
+            restoredCardDeckToken = null
+            return@LaunchedEffect
+        }
+        val target = if (realmKey.isNotEmpty()) {
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = orderedSlotIds,
+                savedItemId = VaultDisplayStateStore.getCardHubSlotName(context, realmKey),
+                savedIndex = VaultDisplayStateStore.getCardHubPageIndex(context, realmKey)
+            )
+        } else 0
         if (pagerState.currentPage != target) {
             pagerState.scrollToPage(target)
         }
+        restoredCardDeckToken = realmKey to orderedSlotIds
     }
-    LaunchedEffect(realmKey, pagerState.currentPage) {
-        savedPageIndex = pagerState.currentPage
-        if (realmKey.isNotEmpty()) {
-            VaultDisplayStateStore.setCardHubPageIndex(context, realmKey, pagerState.currentPage)
+    LaunchedEffect(realmKey, orderedSlotIds, restoredCardDeckToken) {
+        if (realmKey.isEmpty() || orderedSlotIds.size <= 1 || restoredCardDeckToken != (realmKey to orderedSlotIds)) {
+            return@LaunchedEffect
         }
+        snapshotFlow { pagerState.currentPage.coerceIn(0, orderedSlotIds.lastIndex) }
+            .distinctUntilChanged()
+            .collect { page ->
+                VaultDisplayStateStore.setCardHubPageIndex(context, realmKey, page)
+                VaultDisplayStateStore.setCardHubSlotName(context, realmKey, orderedSlotIds[page])
+            }
     }
     val listState = rememberLazyListState()
     val localOuterPadding = LocalEdgeFadeOuterPadding.current
@@ -479,7 +515,7 @@ fun CardsHubScreen(
         val deckTopOffsetDp = androidx.compose.ui.unit.lerp(baseDeckTopOffsetDp, revealedDeckTop, revealEased) + (overshootDp * 0.35f)
         val maxCollapsePx = with(density) { (baseExpandedSheetTopDp - collapsedSheetTopDp).coerceAtLeast(1.dp).toPx() }
         var savedCollapseFraction by rememberSaveable { mutableFloatStateOf(0f) }
-        val collapseAnim = remember { Animatable(0f) }
+        val collapseAnim = remember { Animatable(savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx) }
         LaunchedEffect(maxCollapsePx) {
             val targetPx = savedCollapseFraction.coerceIn(0f, 1f) * maxCollapsePx
             if (!collapseAnim.isRunning && abs(collapseAnim.value - targetPx) > 1f) {
@@ -1013,47 +1049,61 @@ fun CardsHubScreen(
 
             val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             val balanceSwipeThresholdPx = with(density) { 42.dp.toPx() }
-            AnimatedHeroBalanceDisplay(
-                balance = heroDisplay.balance,
-                currencyCode = heroDisplay.currencyCode,
-                monthlyDeltaPercent = heroDisplay.deltaPercent,
-                isArabic = isArabic,
-                collapseFraction = collapseFraction,
-                onToggleStealth = onToggleStealth,
-                balanceLabel = heroDisplay.label,
-                secondaryStatusText = heroDisplay.statusText,
-                onSecondaryStatusClick = heroDisplay.statusClick,
-                revealFraction = revealEased,
-                modifier = Modifier.pointerInput(orderedSlots.size, isRtl) {
-                    var totalDragX = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { totalDragX = 0f },
-                        onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
-                        onDragEnd = {
-                            if (abs(totalDragX) >= balanceSwipeThresholdPx && orderedSlots.size > 1) {
-                                val step = if (totalDragX < 0f) {
-                                    if (isRtl) -1 else 1
-                                } else {
-                                    if (isRtl) 1 else -1
-                                }
-                                val nextPage = (pagerState.currentPage + step).coerceIn(0, orderedSlots.lastIndex)
-                                if (nextPage != pagerState.currentPage) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(nextPage)
+            if (showSyncLoadingSkeleton) {
+                HomeHeroBalanceSkeleton(
+                    isArabic = isArabic,
+                    collapseFraction = collapseFraction,
+                    syncState = syncState,
+                    isOnline = isOnline,
+                    palette = palette
+                )
+            } else {
+                AnimatedHeroBalanceDisplay(
+                    balance = heroDisplay.balance,
+                    currencyCode = heroDisplay.currencyCode,
+                    monthlyDeltaPercent = heroDisplay.deltaPercent,
+                    isArabic = isArabic,
+                    collapseFraction = collapseFraction,
+                    onToggleStealth = onToggleStealth,
+                    balanceLabel = heroDisplay.label,
+                    secondaryStatusText = heroDisplay.statusText,
+                    onSecondaryStatusClick = heroDisplay.statusClick,
+                    revealFraction = revealEased,
+                    modifier = Modifier.pointerInput(orderedSlots.size, isRtl) {
+                        var totalDragX = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalDragX = 0f },
+                            onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
+                            onDragEnd = {
+                                if (abs(totalDragX) >= balanceSwipeThresholdPx && orderedSlots.size > 1) {
+                                    val step = if (totalDragX < 0f) {
+                                        if (isRtl) -1 else 1
+                                    } else {
+                                        if (isRtl) 1 else -1
+                                    }
+                                    val nextPage = (pagerState.currentPage + step).coerceIn(0, orderedSlots.lastIndex)
+                                    if (nextPage != pagerState.currentPage) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (realmKey.isNotEmpty()) {
+                                            VaultDisplayStateStore.setCardHubPageIndex(context, realmKey, nextPage)
+                                            VaultDisplayStateStore.setCardHubSlotName(context, realmKey, orderedSlotIds[nextPage])
+                                        }
+                                        scope.launch {
+                                            pagerState.animateScrollToPage(nextPage)
+                                        }
                                     }
                                 }
-                            }
-                            totalDragX = 0f
-                        },
-                        onDragCancel = { totalDragX = 0f }
-                    )
-                }
-            )
+                                totalDragX = 0f
+                            },
+                            onDragCancel = { totalDragX = 0f }
+                        )
+                    }
+                )
+            }
         }
 
-        // Compact Peeking Card Strip shown only when scrolled/collapsed
-        if (peekAlpha > 0.02f) {
+        // Compact Peeking Card Strip shown only when scrolled/collapsed and synced
+        if (peekAlpha > 0.02f && !showSyncLoadingSkeleton) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1101,76 +1151,108 @@ fun CardsHubScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    item(key = "hub_quick_actions") {
-                        CardHubQuickActionsRow(
-                            isArabic = isArabic,
-                            palette = palette,
-                            onDepositClick = onQuickDeposit,
-                            onSwitchCardsClick = { showManageCardsDialog = true },
-                            onWithdrawClick = onQuickWithdraw
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-
-                    item(key = "hub_recent_tx_header") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isArabic) "أحدث المعاملات" else "Recent Transactions",
-                                color = palette.textPrimary,
-                                fontFamily = font,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                    if (!isOnline || syncState == SyncState.NO_SYNC_OFFLINE) {
+                        item(key = "hub_offline_sync_banner") {
+                            HomeOfflineSyncBanner(
+                                isArabic = isArabic,
+                                isOnline = isOnline,
+                                syncState = syncState,
+                                isSyncing = isSyncing,
+                                palette = palette,
+                                onRetrySync = onRetrySync
                             )
-                            Text(
-                                text = if (isArabic) "عرض الكل" else "View All",
-                                color = palette.viewAllLink,
-                                fontFamily = font,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClick = onOpenDashboard)
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                                    .testTag("cards_hub_view_all_btn")
-                            )
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
-                    if (recentTransactions.isEmpty()) {
-                        item(key = "hub_empty_tx") {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            EmptyHubTransactionsCard(
-                                isArabic = isArabic,
-                                palette = palette,
-                                onAddDeposit = onQuickDeposit
-                            )
+                    if (showSyncLoadingSkeleton) {
+                        item(key = "hub_quick_actions_skeleton") {
+                            HomeQuickActionsSkeletonRow(palette = palette)
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        item(key = "hub_recent_tx_header_skeleton") {
+                            HomeRecentTransactionsHeaderSkeleton(palette = palette)
+                        }
+
+                        items(
+                            count = 5,
+                            key = { idx -> "hub_tx_skeleton_$idx" }
+                        ) {
+                            HomeRecentTransactionRowSkeleton(palette = palette)
                         }
                     } else {
-                        items(
-                            items = recentTransactions,
-                            key = { tx -> "hub_tx_${tx.id}" }
-                        ) { tx ->
-                            SwipeableHubTransactionRow(
-                                transaction = tx,
-                                currencyCode = strings.currencyCode,
+                        item(key = "hub_quick_actions") {
+                            CardHubQuickActionsRow(
                                 isArabic = isArabic,
                                 palette = palette,
-                                isOpened = openedSwipeTxId == tx.id,
-                                onRevealChange = { open ->
-                                    openedSwipeTxId = if (open) tx.id else if (openedSwipeTxId == tx.id) null else openedSwipeTxId
-                                },
-                                onEdit = { onEditTransaction(tx) },
-                                onDelete = {
-                                    if (openedSwipeTxId == tx.id) openedSwipeTxId = null
-                                    onDeleteTransaction(tx)
-                                }
+                                onDepositClick = onQuickDeposit,
+                                onSwitchCardsClick = { showManageCardsDialog = true },
+                                onWithdrawClick = onQuickWithdraw
                             )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        item(key = "hub_recent_tx_header") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isArabic) "أحدث المعاملات" else "Recent Transactions",
+                                    color = palette.textPrimary,
+                                    fontFamily = font,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isArabic) "عرض الكل" else "View All",
+                                    color = palette.viewAllLink,
+                                    fontFamily = font,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(onClick = onOpenDashboard)
+                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                        .testTag("cards_hub_view_all_btn")
+                                )
+                            }
+                        }
+
+                        if (recentTransactions.isEmpty()) {
+                            item(key = "hub_empty_tx") {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                EmptyHubTransactionsCard(
+                                    isArabic = isArabic,
+                                    palette = palette,
+                                    onAddDeposit = onQuickDeposit
+                                )
+                            }
+                        } else {
+                            items(
+                                items = recentTransactions,
+                                key = { tx -> "hub_tx_${tx.id}" }
+                            ) { tx ->
+                                SwipeableHubTransactionRow(
+                                    transaction = tx,
+                                    currencyCode = strings.currencyCode,
+                                    isArabic = isArabic,
+                                    palette = palette,
+                                    isOpened = openedSwipeTxId == tx.id,
+                                    onRevealChange = { open ->
+                                        openedSwipeTxId = if (open) tx.id else if (openedSwipeTxId == tx.id) null else openedSwipeTxId
+                                    },
+                                    onEdit = { onEditTransaction(tx) },
+                                    onDelete = {
+                                        if (openedSwipeTxId == tx.id) openedSwipeTxId = null
+                                        onDeleteTransaction(tx)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1181,7 +1263,7 @@ fun CardsHubScreen(
         if (cardAlpha > 0.02f) {
             val resolvedDeckTopDp = (deckTopOffsetDp - (with(density) { collapseAnim.value.toDp() } * 0.55f))
                 .coerceAtLeast(statusBarTopDp + 52.dp)
-            if (revealEased > 0.02f && !isCloudSyncPending) {
+            if (revealEased > 0.02f && !showSyncLoadingSkeleton) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1213,10 +1295,11 @@ fun CardsHubScreen(
                     },
                 contentAlignment = Alignment.TopCenter
             ) {
-                if (isCloudSyncPending) {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        CloudCardShimmerPlaceholder(isDark = true, index = 0)
-                    }
+                if (showSyncLoadingSkeleton) {
+                    StackedEdahabiaCardSkeleton(
+                        revealFraction = revealFraction,
+                        palette = palette
+                    )
                 } else {
                     StackedAuraHeroCardDeck(
                         pagerState = pagerState,
@@ -1522,130 +1605,4 @@ private fun ManageAndReorderCardsDialog(
     }
 }
 
-
-@Composable
-private fun CloudCardShimmerPlaceholder(
-    isDark: Boolean,
-    index: Int
-) {
-    val colors = LiquidGlassTheme.colors
-    val reduceOrPowerSaving = com.example.ui.theme.LocalReduceMotionEnabled.current ||
-        com.example.ui.theme.LocalPowerSavingMode.current
-    val shimmerProgress: Float = if (reduceOrPowerSaving) {
-        0.5f
-    } else {
-        val infinite = rememberInfiniteTransition(label = "card_shimmer_$index")
-        val animated by infinite.animateFloat(
-            initialValue = -0.35f,
-            targetValue = 1.35f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1250, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "card_shimmer_sweep_$index"
-        )
-        animated
-    }
-    val baseColor = if (isDark) colors.glassCard.copy(alpha = 0.68f) else Color.White.copy(alpha = 0.85f)
-    val highlightColor = if (isDark) colors.adaptiveCyan.copy(alpha = 0.14f) else Color(0xFFE0F2FE).copy(alpha = 0.85f)
-    val shimmerBrush = Brush.linearGradient(
-        colors = listOf(baseColor, highlightColor, baseColor),
-        start = Offset((shimmerProgress - 0.35f) * 900f, 0f),
-        end = Offset((shimmerProgress + 0.35f) * 900f, 520f)
-    )
-    val barBrush = Brush.horizontalGradient(
-        colors = listOf(
-            colors.textMuted.copy(alpha = 0.14f),
-            colors.primaryNeon.copy(alpha = 0.22f),
-            colors.textMuted.copy(alpha = 0.14f)
-        )
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 560.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .width(156.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(barBrush)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(shimmerBrush)
-                .border(
-                    width = 1.dp,
-                    color = colors.glassBorderSubtle.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(22.dp)
-                )
-                .padding(18.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(104.dp)
-                            .height(22.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(barBrush)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(width = 46.dp, height = 28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(barBrush)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(width = 44.dp, height = 30.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(barBrush)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.72f)
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(barBrush)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(118.dp)
-                                .height(13.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(barBrush)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(54.dp)
-                                .height(13.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(barBrush)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 

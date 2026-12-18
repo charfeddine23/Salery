@@ -129,4 +129,39 @@ class VaultDisplayStateUnitTest {
             0.001f
         )
     }
+
+    @Test
+    fun stickyWindowResolverTracksSwipedWindowAcrossReordersAndFallbacks() {
+        val slides = listOf("fx_EUR", "fx_USD", "fx_GBP", "gold_24")
+
+        // Matches saved window ID even if its position shifted after reorder/pinning
+        assertEquals(
+            2,
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = listOf("fx_EUR", "fx_CAD", "fx_GBP", "gold_24"),
+                savedItemId = "fx_GBP",
+                savedIndex = 1
+            )
+        )
+
+        // Falls back to clamped saved index if saved window ID was removed
+        assertEquals(
+            3,
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = slides,
+                savedItemId = "key_deleted",
+                savedIndex = 9
+            )
+        )
+
+        // Empty list returns 0 safely
+        assertEquals(
+            0,
+            VaultDisplayStateStore.resolveStickyWindowIndex(
+                itemIds = emptyList(),
+                savedItemId = "fx_USD",
+                savedIndex = 2
+            )
+        )
+    }
 }

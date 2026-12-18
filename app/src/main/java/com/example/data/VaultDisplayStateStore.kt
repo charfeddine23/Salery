@@ -108,6 +108,20 @@ object VaultDisplayStateStore {
         return enumValues<T>().firstOrNull { it.name == clean } ?: default
     }
 
+    internal fun resolveStickyWindowIndex(
+        itemIds: List<String>,
+        savedItemId: String?,
+        savedIndex: Int
+    ): Int {
+        if (itemIds.isEmpty()) return 0
+        val cleanId = savedItemId?.trim().orEmpty()
+        if (cleanId.isNotEmpty()) {
+            val byId = itemIds.indexOf(cleanId)
+            if (byId >= 0) return byId
+        }
+        return savedIndex.coerceIn(0, itemIds.lastIndex)
+    }
+
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -199,6 +213,12 @@ object VaultDisplayStateStore {
     fun setCardHubPageIndex(context: Context, realmKey: String, index: Int) =
         setInt(context, realmKey, "card_hub_page_index", index.coerceAtLeast(0))
 
+    fun getCardHubSlotName(context: Context, realmKey: String): String? =
+        getNullableString(context, realmKey, "card_hub_slot_name")
+
+    fun setCardHubSlotName(context: Context, realmKey: String, slotName: String?) =
+        setString(context, realmKey, "card_hub_slot_name", slotName?.takeIf { it.isNotBlank() })
+
     fun getCardHubRevealed(context: Context, realmKey: String): Boolean =
         getBoolean(context, realmKey, "card_hub_revealed", false)
 
@@ -272,6 +292,18 @@ object VaultDisplayStateStore {
     fun setSquareSyncDialogSection(context: Context, realmKey: String, section: Int) =
         setInt(context, realmKey, "square_sync_dialog_section", section.coerceIn(0, 1))
 
+    fun getSquareHeroPageIndex(context: Context, realmKey: String): Int =
+        getInt(context, realmKey, "square_hero_page_index", 0).coerceAtLeast(0)
+
+    fun setSquareHeroPageIndex(context: Context, realmKey: String, index: Int) =
+        setInt(context, realmKey, "square_hero_page_index", index.coerceAtLeast(0))
+
+    fun getSquareHeroSlideId(context: Context, realmKey: String): String? =
+        getNullableString(context, realmKey, "square_hero_slide_id")
+
+    fun setSquareHeroSlideId(context: Context, realmKey: String, slideId: String?) =
+        setString(context, realmKey, "square_hero_slide_id", slideId?.takeIf { it.isNotBlank() })
+
     // Debt Ledger Containers
     fun getDebtActiveTab(context: Context, realmKey: String): String =
         getString(context, realmKey, "debt_active_tab", "OWED_BY_ME")
@@ -329,11 +361,35 @@ object VaultDisplayStateStore {
     fun setKeysActiveFilter(context: Context, realmKey: String, filterName: String) =
         setString(context, realmKey, "keys_active_filter", filterName)
 
+    fun getKeysDeckPageIndex(context: Context, realmKey: String): Int =
+        getInt(context, realmKey, "keys_deck_page_index", 0).coerceAtLeast(0)
+
+    fun setKeysDeckPageIndex(context: Context, realmKey: String, index: Int) =
+        setInt(context, realmKey, "keys_deck_page_index", index.coerceAtLeast(0))
+
+    fun getKeysDeckItemId(context: Context, realmKey: String): String? =
+        getNullableString(context, realmKey, "keys_deck_item_id")
+
+    fun setKeysDeckItemId(context: Context, realmKey: String, itemId: String?) =
+        setString(context, realmKey, "keys_deck_item_id", itemId?.takeIf { it.isNotBlank() })
+
     fun getCcpsActiveFilter(context: Context, realmKey: String): String =
         getString(context, realmKey, "ccps_active_filter", "ALL")
 
     fun setCcpsActiveFilter(context: Context, realmKey: String, filterName: String) =
         setString(context, realmKey, "ccps_active_filter", filterName)
+
+    fun getCcpsDeckPageIndex(context: Context, realmKey: String): Int =
+        getInt(context, realmKey, "ccps_deck_page_index", 0).coerceAtLeast(0)
+
+    fun setCcpsDeckPageIndex(context: Context, realmKey: String, index: Int) =
+        setInt(context, realmKey, "ccps_deck_page_index", index.coerceAtLeast(0))
+
+    fun getCcpsDeckItemId(context: Context, realmKey: String): String? =
+        getNullableString(context, realmKey, "ccps_deck_item_id")
+
+    fun setCcpsDeckItemId(context: Context, realmKey: String, itemId: String?) =
+        setString(context, realmKey, "ccps_deck_item_id", itemId?.takeIf { it.isNotBlank() })
 
     fun getHiddenCcpIds(context: Context, realmKey: String): Set<String> =
         decodeStringSet(getString(context, realmKey, "hidden_ccp_ids", ""))
